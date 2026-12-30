@@ -296,6 +296,46 @@ describe('文章的畫面', () => {
     await waitFor(() => expect(document.querySelector('.tline.playing')).toBeNull());
   });
 
+  it('連播到一半換模式：同一個畫面沒有卸載，聲音也要停', async () => {
+    const s = services();
+    await open(s, '#/de/text/tx001');
+    await voiceReady(s);
+    fireEvent.click(screen.getByRole('button', { name: '▶ 連播' }));
+    act(() => s.speech.begin());
+    expect(s.speech.queued()).toHaveLength(5);
+
+    // 點「重述」：只有網址的 mode 變了。
+    act(() => {
+      window.location.hash = '#/de/text/tx001?mode=retell';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    await waitFor(() => expect(screen.getByText('這一篇有 5 行。')).toBeTruthy());
+    expect(s.speech.queued()).toEqual([]);
+    expect(screen.queryByRole('button', { name: '■ 停止' })).toBeNull();
+  });
+
+  it('沒有在播的時候換模式：不會去叫瀏覽器停', async () => {
+    const s = services();
+    await open(s, '#/de/text/tx001');
+    act(() => {
+      window.location.hash = '#/de/text/tx001?mode=listen';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    await waitFor(() => expect(screen.getByRole('button', { name: '顯示原文' })).toBeTruthy());
+    expect(s.speech.cancels).toBe(0);
+  });
+
+  it('重述：打開原文連播，再把原文蓋回去，聲音就停', async () => {
+    const s = services();
+    await open(s, '#/de/text/tx001?mode=retell');
+    await voiceReady(s);
+    fireEvent.click(screen.getByRole('button', { name: '顯示原文' }));
+    fireEvent.click(screen.getByRole('button', { name: '▶ 連播' }));
+    expect(s.speech.queued()).toHaveLength(5);
+    fireEvent.click(screen.getByRole('button', { name: '把原文蓋回去' }));
+    expect(s.speech.queued()).toEqual([]);
+  });
+
   it('離開畫面就停，不會在下一個畫面繼續念', async () => {
     const s = services();
     const view = await open(s, '#/de/text/tx001');

@@ -142,6 +142,29 @@ describe('createTts', () => {
     expect(ended).toBe(3);
   });
 
+  it('cancel：有東西在念或排隊才去叫瀏覽器停；沒在念就不叫（有些 Safari 會連下一句一起取消）', () => {
+    const mock = createMockSpeech(GERMAN_VOICES);
+    const tts = createTts(mock.env);
+    tts.cancel();
+    expect(mock.cancels).toBe(0);
+
+    tts.speakNow('eins', DE);
+    tts.enqueue('zwei', DE);
+    tts.cancel();
+    expect(mock.cancels).toBe(1);
+    expect(mock.queued()).toEqual([]);
+
+    // 停了之後再叫一次：已經沒有東西在念。
+    tts.cancel();
+    expect(mock.cancels).toBe(1);
+
+    // 念完之後也一樣。
+    tts.speakNow('drei', DE);
+    mock.finish();
+    tts.cancel();
+    expect(mock.cancels).toBe(1);
+  });
+
   it('沒有語音、或沒有東西要念：不會有任何通知', () => {
     const mock = createMockSpeech([{ name: 'Samantha', lang: 'en-US' }]);
     const tts = createTts(mock.env);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { TextItem, TextLine } from '../content/schema/shared';
 import { tokenizeLine, type GlossHit } from '../core/gloss';
 import { advanceRole, defaultRole, speakersOf, startRole } from './roleplay.logic';
@@ -10,6 +10,7 @@ import './views.css';
 //   retell  重述：隱藏原文，只給關鍵字。
 //   speak   你來說：對方的台詞自動播，我的台詞只給中文（對話才有）。
 // 沒有計時，也不批改；不出題、不寫作答紀錄。播音由外面傳進來的 callback 負責。
+// 會播音的那一塊（行列表、你來說）從畫面上拿掉時會通知外面停，所以不會有「聽得到、但畫面上找不到停止鍵」的時候。
 
 export const TEXT_MODES = ['read', 'listen', 'retell', 'speak'] as const;
 export type TextMode = (typeof TEXT_MODES)[number];
@@ -46,6 +47,18 @@ export interface TextReaderProps {
 /** 這篇能不能「你來說」：要是對話，而且至少兩個說話者。 */
 export function canRoleplay(text: TextItem): boolean {
   return text.kind === 'dialogue' && speakersOf(text.lines).length >= 2;
+}
+
+/**
+ * 會播音的那一塊從畫面上拿掉時（換模式、把原文蓋回去、換文章），通知外面停。
+ * 換模式只是網址的 mode 變了，整個畫面不會卸載；不在這裡停的話，聲音會把整篇念完，
+ * 而新的畫面上不一定有地方可以按停止。
+ * 用 layout effect：它的收尾在拿掉的當下就跑，一般的 effect 會晚一點。
+ */
+function useStopWhenRemoved(onStop: () => void): void {
+  const latest = useRef(onStop);
+  latest.current = onStop;
+  useLayoutEffect(() => () => latest.current(), []);
 }
 
 // ───────── 一行 ─────────
@@ -141,6 +154,7 @@ function Lines({ props, masked }: { props: TextReaderProps; masked: boolean }) {
   const [revealed, setRevealed] = useState<ReadonlySet<number>>(new Set());
   // 讀：全部顯示中文。聽：全部顯示原文。
   const [all, setAll] = useState(false);
+  useStopWhenRemoved(props.onStop);
 
   const playAll = () => {
     props.onPlayAll(
@@ -231,6 +245,7 @@ function Roleplay({ props }: { props: TextReaderProps }) {
   const [revealed, setRevealed] = useState(false);
   const [playing, setPlaying] = useState<number | null>(null);
   const currentRef = useRef<HTMLLIElement>(null);
+  useStopWhenRemoved(props.onStop);
 
   useEffect(() => {
     currentRef.current?.scrollIntoView?.({ block: 'nearest' });

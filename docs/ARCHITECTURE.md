@@ -363,7 +363,12 @@ reduceRound(state: RoundState, event: RoundEvent): RoundState;   // 作答 → �
 - 沒有該語言的 voice 時回傳 `no-voice`，畫面顯示提示，不報錯。voice 清單還沒載入時照念，讓瀏覽器依語言挑。
 - 回合裡「答完念一次正解」：`onAnswer` 在同一個同步呼叫裡先判題、再 `speakNow()`，寫入 IndexedDB 放在後面，不先 `await`。自評的練習改在 `onReveal`（按「看答案」）的同一個呼叫裡念。
 - `SpeakOptions` 可以帶 `onStart`、`onEnd`（念完或出錯都算結束）。連播靠它標出現在念到哪一行；它們是瀏覽器的語音事件，不是計時器。
-- 檢視的播音由 `src/app/speaker.ts` 的 `useSpeaker()` 提供：`speak(text)` 念一句、`playAll(texts, { line, done })` 連播（第一句 `speakNow()`，其餘 `enqueue()`，都在同一個點擊裡排好）、`stop()`。離開畫面時自動停。檢視只拿到這三個 callback。
+- 檢視的播音由 `src/app/speaker.ts` 的 `useSpeaker()` 提供：`speak(text)` 念一句、`playAll(texts, { line, done })` 連播（第一句 `speakNow()`，其餘 `enqueue()`，都在同一個點擊裡排好）、`stop()`。檢視只拿到這三個 callback。
+- 播音什麼時候停：
+  - 按「■ 停止」，或開始念別的（`speakNow()` 會打斷正在念的）。
+  - 離開畫面：`useSpeaker()` 卸載時停。
+  - 文章裡會播音的那一塊從畫面上拿掉：換模式、重述時把原文蓋回去、換一篇。換模式只是網址的 `mode` 變了，畫面不會卸載，所以由 `TextReader` 在那一塊（行列表、你來說）卸載時呼叫 `onStop`。這樣不會有「聽得到、但畫面上沒有停止鍵」的時候。
+  - `cancel()` 只在有東西在念或排隊時才去叫瀏覽器停；沒在念就不叫（理由和 `speakNow()` 一樣：有些 Safari 會連接下來那一句一起取消）。
 
 ## 11. 畫面與路由
 
@@ -416,6 +421,7 @@ hash 路由（GitHub Pages 沒有 SPA fallback，這樣 deep link 不會 404）�
   - 讀：每行可播、可連播。點一個字看註解：題庫對得到的名詞、動詞詞形帶出原形和中文，對不到的只顯示整句中文與備註。
   - 聽：原文先遮住，連播時標出念到哪一行，每行可以個別打開。
   - 重述：隱藏原文，只給關鍵字；說完再打開原文對照。
+  - 換模式、或把原文蓋回去，正在播的會停（見第 10 節）。
   - 你來說（`dialogue` 才有）：選自己是哪個說話者。對方的台詞和旁白自動播並顯示，我的台詞只給中文；按「看答案」顯示並念出來，再按「下一句」。流程在 `src/views/roleplay.logic.ts`。
   - 可理解度百分比是 1C 的事。
 - **點字註解**（`src/core/gloss.ts`，純函式）

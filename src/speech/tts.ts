@@ -225,7 +225,9 @@ export function createTts(env: SpeechEnv): Tts {
     },
     cancel() {
       try {
-        synth?.cancel();
+        // 和 speakNow 一樣：沒在念、也沒有排隊的，就不去叫 cancel()（有些 Safari 會連接下來那一句一起取消）。
+        // 文章換模式時都會來這裡停一次，大部分時候其實沒有東西在念。
+        if (synth && (synth.speaking || synth.pending)) synth.cancel();
       } catch {
         // 不支援就算了
       }

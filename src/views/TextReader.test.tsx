@@ -329,6 +329,71 @@ describe('文章：你來說', () => {
   });
 });
 
+describe('文章：正在播的那一塊從畫面上拿掉就停', () => {
+  // 換模式時整個畫面不會卸載，所以要由檢視自己通知外面停，不然聲音會把整篇念完。
+  it('讀的時候連播到一半，換到重述：通知外面停（重述畫面上沒有停止鍵）', () => {
+    const p = player();
+    const { rerender } = render(<TextReader {...props('tx001', p)} />);
+    fireEvent.click(screen.getByRole('button', { name: '▶ 連播' }));
+    p.line(1);
+    expect(p.onStop).not.toHaveBeenCalled();
+    rerender(<TextReader {...props('tx001', { mode: 'retell', ...p })} />);
+    expect(p.onStop).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: '■ 停止' })).toBeNull();
+  });
+
+  it('讀和聽之間切換也會停，新的畫面上沒有殘留的標示', () => {
+    const p = player();
+    const { rerender } = render(<TextReader {...props('tx001', p)} />);
+    fireEvent.click(screen.getByRole('button', { name: '▶ 連播' }));
+    p.line(2);
+    rerender(<TextReader {...props('tx001', { mode: 'listen', ...p })} />);
+    expect(p.onStop).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('.tline.playing')).toBeNull();
+  });
+
+  it('重述：打開原文連播，再把原文蓋回去，就停', () => {
+    const p = player();
+    render(<TextReader {...props('tx001', { mode: 'retell', ...p })} />);
+    fireEvent.click(screen.getByRole('button', { name: '顯示原文' }));
+    fireEvent.click(screen.getByRole('button', { name: '▶ 連播' }));
+    expect(p.onStop).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '把原文蓋回去' }));
+    expect(p.onStop).toHaveBeenCalledTimes(1);
+  });
+
+  it('你來說：對方的台詞自動播到一半，換到別的模式就停', () => {
+    const p = player();
+    const { rerender } = render(<TextReader {...props('tx001', { mode: 'speak', ...p })} />);
+    fireEvent.click(screen.getByRole('button', { name: '開始' }));
+    expect(p.onPlayAll).toHaveBeenCalledTimes(1);
+    rerender(<TextReader {...props('tx001', { mode: 'read', ...p })} />);
+    expect(p.onStop).toHaveBeenCalledTimes(1);
+  });
+
+  it('換一篇文章、或整個檢視拿掉，也會停', () => {
+    const p = player();
+    const { rerender, unmount } = render(<TextReader {...props('tx001', p)} />);
+    fireEvent.click(screen.getByRole('button', { name: '▶ 連播' }));
+    rerender(<TextReader {...props('tx010', p)} />);
+    expect(p.onStop).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(p.onStop).toHaveBeenCalledTimes(2);
+  });
+
+  it('同一個模式裡只是畫面更新（點字、標出念到哪一行）不會停', () => {
+    const p = player();
+    const { rerender } = render(<TextReader {...props('tx001', p)} />);
+    fireEvent.click(screen.getByRole('button', { name: '▶ 連播' }));
+    p.line(0);
+    fireEvent.click(word('Tisch'));
+    fireEvent.click(screen.getByRole('button', { name: '顯示中文' }));
+    rerender(<TextReader {...props('tx001', p)} />);
+    expect(p.onStop).not.toHaveBeenCalled();
+    expect(lines()[0]?.classList.contains('playing')).toBe(true);
+  });
+});
+
 describe('文章清單', () => {
   it('分兩級，列出標題、種類、行數，連到那一篇', () => {
     render(<TextList texts={TEXTS} hrefFor={(id) => `#/de/text/${id}`} />);
