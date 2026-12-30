@@ -83,10 +83,21 @@ function run(input = fixture()) {
   return { ...out, files, byId };
 }
 
+/** 轉換不產生 texts.json（文章是另外組的）；驗證整包時補一個空的。 */
+function validate(files: Record<string, unknown>) {
+  return validateDe({ ...files, texts: [] });
+}
+
 describe('migrateDe', () => {
   it('轉出來的內容通過德文語言包的驗證', () => {
     const { files } = run();
-    expect(validateDe(files).issues).toEqual([]);
+    expect(validate(files).issues).toEqual([]);
+  });
+
+  it('不產生 texts.json：文章是另外組的，重跑轉換不會蓋掉它', () => {
+    const { files } = run();
+    expect(files).not.toHaveProperty('texts');
+    expect(Object.keys(serializeDe(files))).not.toContain('texts.json');
   });
 
   it('id 原樣保留，照 order 排', () => {
@@ -277,7 +288,7 @@ describe('改寫表（含個資的項目）', () => {
     expect(byId('sentences', 's001')).not.toHaveProperty('original');
     expect(byId('orders', 'o001')).toMatchObject({ answer: 'Ich lerne Deutsch.' });
     expect(report.overridden).toEqual(['s001', 'o001']);
-    expect(validateDe(files).issues).toEqual([]);
+    expect(validate(files).issues).toEqual([]);
     // 原文不能留在任何地方。
     expect(JSON.stringify(files)).not.toContain('Ich habe einen Tisch.');
   });
@@ -286,7 +297,7 @@ describe('改寫表（含個資的項目）', () => {
     const input = fixture();
     input.overrides = { o001: { answer: 'Ich lerne morgen Deutsch.', alt: null } };
     const { files } = run(input);
-    expect(validateDe(files).issues.some((i) => i.id === 'o001' && i.path === 'tokens')).toBe(true);
+    expect(validate(files).issues.some((i) => i.id === 'o001' && i.path === 'tokens')).toBe(true);
   });
 
   it('改寫表指到不存在的 id：直接失敗', () => {

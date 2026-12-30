@@ -1,0 +1,506 @@
+/* 檢視共用的樣式：句子庫、文法卡、錯誤模式、週計畫、文章。 */
+
+.view-note {
+  color: var(--ink2);
+  font-size: 13px;
+}
+
+/* 一排篩選用的連結 */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg2);
+  color: var(--ink2);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.chip-link[aria-current='true'] {
+  background: var(--acc-soft);
+  border-color: transparent;
+  color: var(--acc);
+  font-weight: 600;
+}
+
+.chip-link .n {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 6px 0 8px;
+}
+
+.group-head h2 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink2);
+  letter-spacing: 0.02em;
+}
+
+.group-head .n {
+  font-size: 12px;
+  color: var(--ink2);
+}
+
+.group-head a {
+  margin-left: auto;
+  font-size: 14px;
+}
+
+/* 共用的 .list 用在 <ul> 上時，拿掉項目符號和內縮 */
+ul.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* 清單裡的一筆：上面是內容，右邊是喇叭 */
+.entry {
+  padding: 12px 14px;
+}
+
+.entry-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.entry-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.entry-de {
+  font-family: var(--serif);
+  font-size: 19px;
+  line-height: 1.35;
+}
+
+.entry-zh {
+  color: var(--ink2);
+  font-size: 14px;
+}
+
+.entry-title {
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.entry-rule {
+  font-size: 15px;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.tag.err {
+  border-color: transparent;
+  background: var(--weak-soft);
+  color: var(--weak);
+}
+
+.tag.own {
+  border-color: transparent;
+  background: var(--acc-soft);
+  color: var(--acc);
+}
+
+.say {
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  font-size: 16px;
+  touch-action: manipulation;
+}
+
+.say.small {
+  width: 36px;
+  height: 36px;
+  font-size: 14px;
+}
+
+details.more {
+  margin-top: 8px;
+}
+
+details.more > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--acc);
+  font-size: 14px;
+  cursor: pointer;
+  list-style: none;
+}
+
+details.more > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.more > summary::after {
+  content: ' ▸';
+  white-space: pre;
+}
+
+details.more[open] > summary::after {
+  content: ' ▾';
+}
+
+.more-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+  font-size: 14px;
+}
+
+.drow {
+  display: flex;
+  gap: 8px;
+}
+
+.drow .dlab {
+  flex: none;
+  width: 4.5em;
+  color: var(--ink2);
+  font-size: 13px;
+}
+
+.struck {
+  text-decoration: line-through;
+  color: var(--ink2);
+}
+
+.pre {
+  white-space: pre-line;
+}
+
+.go {
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+/* ───────── 文法卡 ───────── */
+
+.example {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.example .entry-de {
+  font-size: 17px;
+}
+
+/* ───────── 錯誤模式 ───────── */
+
+.err-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.err-table th,
+.err-table td {
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: top;
+  border-top: 1px solid var(--line);
+}
+
+.err-table thead th {
+  border-top: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+
+.err-table .num {
+  width: 4.2em;
+  text-align: right;
+  font-family: var(--serif);
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.err-table thead .num {
+  font-family: var(--sans);
+  font-size: 12px;
+}
+
+.err-table .family th {
+  background: var(--bg);
+  font-size: 13px;
+  color: var(--ink2);
+}
+
+.err-table .none {
+  color: var(--ink2);
+  opacity: 0.6;
+}
+
+.err-label {
+  font-weight: 600;
+}
+
+.fix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+}
+
+.fix .arrow {
+  color: var(--ink2);
+}
+
+.fix .date {
+  margin-left: auto;
+  color: var(--ink2);
+  font-size: 12px;
+}
+
+/* ───────── 週計畫 ───────── */
+
+.segment {
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.segment.now {
+  border-color: var(--acc);
+}
+
+.segment > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 10px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.segment > summary::-webkit-details-marker {
+  display: none;
+}
+
+.segment-n {
+  color: var(--ink2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.segment-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.task {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.task input[type='checkbox'] {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 2px 0 0;
+  accent-color: var(--acc);
+}
+
+.task label {
+  flex: 1;
+  min-width: 0;
+}
+
+.task.done label {
+  color: var(--ink2);
+}
+
+.task.check {
+  background: var(--gold-soft);
+}
+
+.task-note {
+  display: block;
+  color: var(--ink2);
+  font-size: 13px;
+}
+
+.segment-note {
+  padding: 0 14px 10px;
+  color: var(--ink2);
+  font-size: 13px;
+}
+
+/* ───────── 文章 ───────── */
+
+.tlines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.tline {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.tline + .tline {
+  border-top: 1px solid var(--line);
+}
+
+.tline.playing {
+  background: var(--acc-soft);
+}
+
+.tline.mine {
+  background: var(--gold-soft);
+}
+
+.tspeaker {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-top: 3px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--ink2);
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tspeaker.me {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--on-acc);
+}
+
+.tbody {
+  flex: 1;
+  min-width: 0;
+}
+
+.ttext {
+  font-family: var(--serif);
+  font-size: 20px;
+  line-height: 1.6;
+}
+
+.tword {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dotted transparent;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  touch-action: manipulation;
+}
+
+.tword.sel {
+  border-bottom-color: var(--acc);
+  color: var(--acc);
+}
+
+.tmask {
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: var(--radius-s);
+  border: 1px dashed var(--line);
+  background: var(--bg);
+  color: var(--ink2);
+  font-size: 14px;
+}
+
+.tgloss {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: var(--radius-s);
+  background: var(--bg);
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tgloss .hit .lemma {
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 500;
+  margin-right: 6px;
+}
+
+.tzh {
+  color: var(--ink2);
+  font-size: 14px;
+}
+
+.keywords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.keywords span {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--acc-soft);
+  color: var(--acc);
+  font-family: var(--serif);
+  font-size: 17px;
+}

@@ -17,7 +17,13 @@ export interface LoadedPack {
 }
 
 export interface ContentService {
+  /** 語言包定義、pack.json、週計畫，加上有練習在用的型態。語言首頁和回合只等這些。 */
   load(lang: LangId): Promise<LoadedPack>;
+  /**
+   * 某個型態的全部項目。沒有練習在用的型態（文法卡、錯誤模式、文章）走這裡，檢視打開時才等。
+   * 語言包沒有這個型態就回空的。
+   */
+  loadItems(lang: LangId, type: string): Promise<readonly ItemBase[]>;
 }
 
 export function buildLoadedPack(
@@ -37,11 +43,15 @@ export function createContentService(
   loadDef: (lang: LangId) => Promise<LangPack> = loadLangPack,
 ): ContentService {
   const cache = new Map<LangId, Promise<LoadedPack>>();
+  /** 鍵是「語言|型態」。 */
+  const extras = new Map<string, Promise<readonly ItemBase[]>>();
+
+  const drillTypes = (def: LangPack): string[] => [...new Set(def.drills.map((d) => d.itemType))];
 
   const loadFresh = async (lang: LangId): Promise<LoadedPack> => {
     const def = await loadDef(lang);
-    // 只載有 drill 在用的型態；其他型態等對應的檢視做出來再載（1B）。
-    const types = [...new Set(def.drills.map((d) => d.itemType))];
+    // 先只載有 drill 在用的型態；其他的由 loadItems() 載。
+    const types = drillTypes(def);
     const [metaRaw, planRaw, ...lists] = await Promise.all([
       fetchContent(baseUrl, lang, 'pack', fetchImpl),
       def.planFile ? fetchContent(baseUrl, lang, def.planFile, fetchImpl) : Promise.resolve(undefined),
@@ -53,16 +63,42 @@ export function createContentService(
     return buildLoadedPack(def, meta, planRaw as Plan | undefined, items);
   };
 
-  return {
-    load(lang) {
-      let pending = cache.get(lang);
-      if (!pending) {
-        pending = loadFresh(lang);
-        cache.set(lang, pending);
+  const load = (lang: LangId): Promise<LoadedPack> => {
+    let pending = cache.get(lang);
+    if (!pending) {
+      pending = loadFresh(lang);
+      cache.set(lang, pending);
+      pending.then(
+        // 其他型態在背景先抓一次：Service Worker 就有離線的版本，檢視也不用再等。
+        // 背景抓失敗不報錯（loadItems 會把失敗的從快取拿掉），用到時再試。
+        (pack) => {
+          const loaded = drillTypes(pack.def);
+          for (const type of Object.keys(pack.def.files)) {
+            if (!loaded.includes(type)) loadItems(lang, type).catch(() => undefined);
+          }
+        },
         // 失敗的不留在快取裡，下次才會重試。
-        pending.catch(() => cache.delete(lang));
-      }
-      return pending;
-    },
+        () => cache.delete(lang),
+      );
+    }
+    return pending;
   };
+
+  const loadItems = (lang: LangId, type: string): Promise<readonly ItemBase[]> => {
+    const key = `${lang}|${type}`;
+    let pending = extras.get(key);
+    if (!pending) {
+      pending = load(lang).then(async (pack) => {
+        if (drillTypes(pack.def).includes(type)) return pack.itemsOf(type);
+        const file = pack.def.files[type];
+        if (file === undefined) return [];
+        return asItemArray<ItemBase>(await fetchContent(baseUrl, lang, file, fetchImpl), file);
+      });
+      extras.set(key, pending);
+      pending.catch(() => extras.delete(key));
+    }
+    return pending;
+  };
+
+  return { load, loadItems };
 }

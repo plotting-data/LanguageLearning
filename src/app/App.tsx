@@ -3,10 +3,15 @@ import type { ThemeChoice } from '../core/types';
 import { hasLangPack } from '../packs/registry';
 import { useSettings } from './hooks';
 import { hashFor, useRoute } from './router';
+import { ErrorsScreen } from './screens/Errors';
+import { GrammarScreen } from './screens/Grammar';
 import { Home } from './screens/Home';
 import { LangHome } from './screens/LangHome';
+import { PlanScreen } from './screens/Plan';
 import { RoundScreen } from './screens/Round';
+import { SentencesScreen } from './screens/Sentences';
 import { Settings } from './screens/Settings';
+import { TextScreen, TextsScreen } from './screens/Texts';
 
 const THEME_COLORS = { light: '#F3F4F6', dark: '#141821' } as const;
 
@@ -54,6 +59,16 @@ export function App() {
   if (hasLangPack(first) && rest.length === 0) {
     if (second === undefined) return <LangHome lang={first} />;
     if (second === 'round') return <RoundScreen lang={first} query={route.query} />;
+    // 檢視：只看、只聽，不出題。
+    if (second === 'texts') return <TextsScreen lang={first} />;
+    if (second === 'sentences') return <SentencesScreen lang={first} query={route.query} />;
+    if (second === 'grammar') return <GrammarScreen lang={first} query={route.query} />;
+    if (second === 'errors') return <ErrorsScreen lang={first} />;
+    if (second === 'plan') return <PlanScreen lang={first} />;
+  }
+  if (hasLangPack(first) && second === 'text' && rest.length === 1) {
+    // key：換一篇文章時整個畫面重來。
+    return <TextScreen key={rest[0]} lang={first} id={rest[0] as string} query={route.query} />;
   }
   return <NotFound />;
 }

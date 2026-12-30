@@ -21,6 +21,10 @@ export interface SpeakOptions {
   voiceUri?: string | undefined;
   /** 0.75／1／1.25。 */
   rate: number;
+  /** 這一句開始念了。連播時用來標出念到哪一行。 */
+  onStart?: (() => void) | undefined;
+  /** 這一句結束了：念完、出錯、或被打斷，都只通知一次。 */
+  onEnd?: (() => void) | undefined;
 }
 
 /** spoken：送出去念了。no-voice：這台裝置沒有這個語言的語音。unsupported：瀏覽器不支援。empty：沒有東西要念。 */
@@ -172,7 +176,14 @@ export function createTts(env: SpeechEnv): Tts {
     const voice = chosen === undefined ? undefined : all.find((v) => (v.voiceURI || v.name) === chosen);
     if (voice) utterance.voice = voice;
 
-    const release = () => active.delete(utterance);
+    let ended = false;
+    const release = () => {
+      active.delete(utterance);
+      if (ended) return;
+      ended = true;
+      options.onEnd?.();
+    };
+    utterance.onstart = () => options.onStart?.();
     utterance.onend = release;
     utterance.onerror = release;
     active.add(utterance);

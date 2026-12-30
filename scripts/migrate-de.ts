@@ -50,7 +50,10 @@ const { files, report } = migrateDe({
 
 console.log(formatReport(report));
 
-const { issues } = validateDe(files);
+// 文章（texts.json）不是這支轉出來的。已經有的話一起驗：重轉之後它指到的句子還要在。
+const textsPath = join(outDir, 'texts.json');
+const existingTexts = existsSync(textsPath) ? readJson(textsPath) : [];
+const { issues } = validateDe({ ...files, texts: existingTexts });
 if (issues.length > 0) {
   console.error(`\n轉出來的內容沒過驗證（${issues.length} 個問題），沒有寫檔：`);
   for (const issue of issues.slice(0, 50)) {

@@ -1,6 +1,7 @@
 import type { ComponentType } from 'preact';
 import type { PackMeta } from '../content/schema/shared';
 import type { DrillLogic, Question, Verdict } from '../core/drill';
+import type { LexEntry } from '../core/gloss';
 import type { Day, ItemBase, LangId } from '../core/types';
 
 // Drill 加上畫面的完整形狀，以及語言包的定義。
@@ -14,6 +15,12 @@ export interface DrillViewProps<P = unknown, R = unknown> {
   verdict?: Verdict | undefined;
   /** 使用者送出答案。要在點擊或按鍵的同步呼叫裡叫，引擎才能在同一個呼叫裡發聲。 */
   onAnswer(response: R): void;
+  /**
+   * 自評的練習用：答案已經顯示出來了。
+   * 要在「看答案」那個點擊（或按鍵）的同步呼叫裡叫，引擎才能在同一個呼叫裡念出正解。
+   * 練習自己不碰語音。
+   */
+  onReveal?(): void;
 }
 
 /**
@@ -24,8 +31,8 @@ export interface DrillViewProps<P = unknown, R = unknown> {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export interface Drill<I extends ItemBase = any, P = any, R = any> extends DrillLogic<I, P, R, PackMeta> {
   render: ComponentType<DrillViewProps<P, R>>;
-  /** 語言首頁把這個練習依哪個條件分組列出（例如名詞依 theme）。沒寫就只列「全部」。 */
-  browseBy?: string;
+  /** 語言首頁把這個練習依哪些條件分組列出（例如名詞依 theme）。沒寫就只列「全部」。 */
+  browseBy?: readonly string[];
 }
 
 /** 用名字猜預設 voice 的線索。 */
@@ -53,6 +60,8 @@ export interface LangPack {
   drills: readonly Drill[];
   mainMode: MainMode;
   speech: SpeechHints;
+  /** 文章點字註解用的詞條：題庫裡哪些項目、會以哪些字形出現。沒有就不提供點字註解。 */
+  lexicon?(itemsOf: (type: string) => readonly ItemBase[]): LexEntry[];
   /** Phase 3：這個項目今天能不能出（英文「只練教過的」）。沒有就是全部能出。 */
   gate?(item: ItemBase, today: Day): boolean;
 }

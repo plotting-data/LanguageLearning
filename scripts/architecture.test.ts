@@ -63,10 +63,12 @@ const ALLOWED: Record<string, string[]> = {
   core: ['core'],
   content: ['core', 'content'],
   packs: ['core', 'content', 'packs'],
+  // 檢視只拿資料和 callback：碰不到 storage、speech、packs。
+  views: ['core', 'content', 'views'],
   storage: ['core', 'storage'],
   speech: ['speech'],
   ui: ['ui'],
-  app: ['core', 'content', 'packs', 'storage', 'speech', 'ui', 'app'],
+  app: ['core', 'content', 'packs', 'views', 'storage', 'speech', 'ui', 'app'],
 };
 
 /** 可以用哪些套件。 */
@@ -74,6 +76,7 @@ const PACKAGES: Record<string, RegExp> = {
   core: /^$/,
   content: /^zod$/,
   packs: /^(zod|preact|preact\/hooks)$/,
+  views: /^(preact|preact\/hooks)$/,
   storage: /^(zod|idb)$/,
   speech: /^$/,
   app: /^(preact|preact\/hooks|virtual:pwa-register|@fontsource\/.+)$/,
@@ -92,7 +95,7 @@ describe('模組邊界', () => {
     expect(FILES).toContain('src/core/round.ts');
   });
 
-  it('依賴只能往左指：core ← content ← packs ← app；storage、speech 只依賴 core 的型別', () => {
+  it('依賴只能往左指：core ← content ← packs ← app；core ← content ← views ← app；storage、speech 只依賴 core 的型別', () => {
     const problems: string[] = [];
     for (const file of FILES) {
       const layer = layerOf(file);
@@ -130,6 +133,21 @@ describe('模組邊界', () => {
     for (const file of FILES.filter((f) => layerOf(f) === 'packs')) {
       const text = read(file);
       expect(text, file).not.toMatch(/indexedDB|speechSynthesis|SpeechSynthesisUtterance|localStorage/);
+    }
+  });
+
+  it('檢視（views）只依賴 core 和 content，而且拿 content 的東西只拿型別', () => {
+    const views = FILES.filter((f) => layerOf(f) === 'views');
+    expect(views.length).toBeGreaterThan(5);
+    for (const file of views) {
+      for (const imp of importsOf(file)) {
+        if (!imp.target || imp.target.endsWith('.css')) continue;
+        expect(['core', 'content', 'views'], `${file} → ${imp.target}`).toContain(layerOf(imp.target));
+        if (layerOf(imp.target) === 'content') expect(imp.typeOnly, `${file} → ${imp.target}`).toBe(true);
+      }
+      expect(read(file), file).not.toMatch(/indexedDB|speechSynthesis|SpeechSynthesisUtterance|localStorage/);
+      // 檢視不分語言：內容是哪個語言由 lang 傳進來。
+      expect(read(file), file).not.toMatch(/lang="(de|es|en|ja)"/);
     }
   });
 
@@ -176,13 +194,29 @@ describe('硬規則', () => {
     expect(read('src/app/main.tsx')).toContain('import.meta.env.BASE_URL');
   });
 
-  it('練習和回合裡沒有計時器、倒數、量時間的東西', () => {
+  it('練習、回合、檢視裡沒有計時器、倒數、量時間的東西', () => {
     const scoped = FILES.filter(
-      (f) => f.startsWith('src/core/') || f.startsWith('src/packs/') || f === 'src/app/screens/Round.tsx' || f === 'src/app/services/round.ts',
+      (f) =>
+        f.startsWith('src/core/') ||
+        f.startsWith('src/packs/') ||
+        f.startsWith('src/views/') ||
+        f === 'src/app/screens/Round.tsx' ||
+        f === 'src/app/services/round.ts' ||
+        f === 'src/app/speaker.ts',
     );
-    expect(scoped.length).toBeGreaterThan(10);
+    expect(scoped.length).toBeGreaterThan(30);
     for (const file of scoped) {
       expect(strip(read(file)), file).not.toMatch(/setTimeout|setInterval|requestAnimationFrame|performance\.now|Date\.now|elapsed|countdown|stopwatch/i);
+    }
+  });
+
+  it('檢視不出題、不寫作答紀錄：整個 app 只有回合服務寫作答紀錄和回合紀錄', () => {
+    const writes = /\b(recordAnswer|markAnswer|saveRound|setItemState)\(/;
+    const writers = FILES.filter((f) => (layerOf(f) === 'app' || layerOf(f) === 'views' || layerOf(f) === 'packs') && writes.test(strip(read(f))));
+    expect(writers).toEqual(['src/app/services/round.ts']);
+    // 檢視也不判題、不抽題。
+    for (const file of FILES.filter((f) => layerOf(f) === 'views')) {
+      expect(strip(read(file)), file).not.toMatch(/\.judge\(|planRound\(|prepareRound\(|applyAnswer\(/);
     }
   });
 
@@ -206,7 +240,7 @@ describe('硬規則', () => {
   it('純邏輯的檔都在不含 DOM 的 tsconfig 裡', () => {
     const pure = JSON.parse(read('tsconfig.pure.json')) as { compilerOptions: { lib: string[] }; include: string[] };
     expect(pure.compilerOptions.lib.some((l) => /dom/i.test(l))).toBe(false);
-    expect(pure.include).toEqual(expect.arrayContaining(['src/core', 'src/content/schema', 'src/packs/**/*.logic.ts']));
+    expect(pure.include).toEqual(expect.arrayContaining(['src/core', 'src/content/schema', 'src/packs/**/*.logic.ts', 'src/views/**/*.logic.ts']));
   });
 });
 

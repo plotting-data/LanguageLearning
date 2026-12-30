@@ -21,6 +21,12 @@ describe('norm（沿用舊頁面的比對規則）', () => {
     expect(norm('Tisch .')).toBe('tisch');
   });
 
+  it('標點前後多打的空白、用三個點代替「…」，都不會多出一格', () => {
+    expect(norm('Hallo , du')).toBe('hallo du');
+    expect(norm('steige ... ein')).toBe('steige ein');
+    expect(norm('Wie bitte ?  Eine was ?')).toBe('wie bitte eine was');
+  });
+
   it('全形空白也算空白', () => {
     expect(norm('der　Tisch')).toBe('der tisch');
   });

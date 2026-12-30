@@ -58,6 +58,7 @@
     "person": {"ich": "ich", "du": "du", "er": "er / sie / es", "wir": "wir", "ihr": "ihr", "sie": "sie / Sie"},
     "caseType": {"nom": "主格", "akk": "受格", "dat": "第三格"},
     "artType": {"def": "der/die/das", "indef": "ein", "neg": "kein", "contr": "介詞+冠詞"},
+    "source": {"own": "我寫的", "textbook": "課本", "claude": "對話裡的"},
     "planKind": {"verbs": "動詞", "nouns": "名詞", "grammar": "文法", "output": "輸出", "check": "驗收"}
   },
   "options": {

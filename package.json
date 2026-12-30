@@ -15,7 +15,9 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.pure.json && tsc -p tsconfig.node.json",
     "validate:content": "tsx scripts/validate-content.ts",
     "check:private": "tsx scripts/check-private.ts",
-    "migrate:de": "tsx scripts/migrate-de.ts"
+    "migrate:de": "tsx scripts/migrate-de.ts",
+    "migrate:de:progress": "tsx scripts/migrate-de-progress.ts",
+    "texts:de": "tsx scripts/build-de-texts.ts"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans": "^6.0.1",

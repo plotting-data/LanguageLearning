@@ -51,7 +51,13 @@ export interface DrillLogic<I extends ItemBase = ItemBase, P = unknown, R = unkn
   itemType: string;
   label: string;
   axis: Axis;
+  /** type 打字；arrange 排字塊（不用鍵盤）；speak 說出來（也可以打）。 */
   input: 'type' | 'arrange' | 'speak';
+  /**
+   * 自評：使用者先看答案，再自己按對或錯。
+   * 答案在作答前就看過了，所以引擎寫完紀錄直接到下一題，不再停在回饋。
+   */
+  selfRated?: boolean;
   /** 這個範圍裡可以出的項目。 */
   pool(items: readonly I[], where?: Where): I[];
   /** 把一個項目變成一題。隨機性只能來自 ctx.rng。 */

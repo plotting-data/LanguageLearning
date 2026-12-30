@@ -1,0 +1,150 @@
+/* 德文各練習自己的樣式。共用的在 src/packs/drill.css，名詞性別的在 noun.css。 */
+
+/* ───────── 動詞反射 ───────── */
+
+.verb-forms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: 14px;
+  color: var(--ink2);
+}
+
+.verb-forms .now {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* ───────── 格填空 ───────── */
+
+.case-sentence {
+  font-size: 24px;
+}
+
+.case-blank {
+  display: inline-block;
+  min-width: 2.6em;
+  margin: 0 2px;
+  padding: 0 6px;
+  border-bottom: 2px solid var(--acc);
+  text-align: center;
+  color: var(--acc);
+}
+
+.case-blank.filled {
+  border-bottom-color: transparent;
+  border-radius: 7px;
+  background: var(--known-soft);
+  color: var(--known);
+}
+
+.case-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.case-options span {
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg2);
+  font-family: var(--serif);
+  font-size: 17px;
+}
+
+/* ───────── 語序 ───────── */
+
+.order-built {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 64px;
+  padding: 10px;
+  border-radius: var(--radius-s);
+  border: 1.5px dashed var(--line);
+  background: var(--bg2);
+}
+
+.order-built.ok {
+  border-style: solid;
+  border-color: var(--known);
+}
+
+.order-built.bad {
+  border-style: solid;
+  border-color: var(--weak);
+}
+
+.order-empty {
+  color: var(--ink2);
+  font-size: 13px;
+}
+
+.order-pool {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.chip {
+  min-height: var(--tap);
+  padding: 6px 14px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--line);
+  background: var(--bg2);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 19px;
+  touch-action: manipulation;
+}
+
+.chip.placed {
+  border-color: var(--acc);
+  background: var(--acc-soft);
+}
+
+.chip.used {
+  opacity: 0.3;
+}
+
+.chip:disabled {
+  cursor: default;
+}
+
+/* ───────── 時間、數字 ───────── */
+
+.readout-display {
+  font-family: var(--serif);
+  font-size: 44px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ───────── 句子 ───────── */
+
+.sentence-prompt {
+  font-size: 22px;
+}
+
+.sentence-answer {
+  font-size: 22px;
+}
+
+.btn.rate-bad {
+  border-color: var(--weak);
+  color: var(--weak);
+  background: var(--weak-soft);
+  font-weight: 600;
+}
+
+.btn.rate-ok {
+  border-color: var(--known);
+  color: var(--known);
+  background: var(--known-soft);
+  font-weight: 600;
+}

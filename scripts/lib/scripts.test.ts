@@ -101,6 +101,8 @@ describe('content/ 的驗證', () => {
       grammar: count('grammar'),
       errors: count('errors'),
     }).toEqual({ nouns: 308, verbs: 103, cases: 78, orders: 41, times: 24, numbers: 30, sentences: 144, grammar: 55, errors: 19 });
+    // 文章是 1B 從句子組出來的，不在舊資料裡。
+    expect(count('texts')).toBe(17);
     const ids = (name: string) => (files[name] as { id: string }[]).map((x) => x.id);
     expect(ids('nouns')[0]).toBe('n001');
     expect(ids('nouns').at(-1)).toBe('n308');
@@ -116,7 +118,7 @@ describe('content/ 的驗證', () => {
     const root = tempDir();
     const de = join(root, 'de');
     mkdirSync(de);
-    for (const name of ['pack', 'plan', 'nouns', 'verbs', 'cases', 'orders', 'times', 'numbers', 'sentences', 'grammar', 'errors']) {
+    for (const name of ['pack', 'plan', 'nouns', 'verbs', 'cases', 'orders', 'times', 'numbers', 'sentences', 'grammar', 'errors', 'texts']) {
       writeFileSync(join(de, `${name}.json`), readFileSync(resolve('content/de', `${name}.json`)));
     }
     const nouns = JSON.parse(readFileSync(join(de, 'nouns.json'), 'utf8')) as Record<string, unknown>[];
@@ -143,7 +145,7 @@ describe('content/ 的驗證', () => {
     mkdirSync(de);
     const load = (name: string) => JSON.parse(readFileSync(resolve('content/de', `${name}.json`), 'utf8')) as Record<string, unknown>[];
     const data: Record<string, unknown> = {};
-    for (const name of ['pack', 'plan', 'nouns', 'verbs', 'cases', 'orders', 'times', 'numbers', 'sentences', 'grammar', 'errors']) data[name] = load(name);
+    for (const name of ['pack', 'plan', 'nouns', 'verbs', 'cases', 'orders', 'times', 'numbers', 'sentences', 'grammar', 'errors', 'texts']) data[name] = load(name);
 
     (data.nouns as Record<string, unknown>[])[0]!.sentenceIds = ['s999'];
     (data.orders as Record<string, unknown>[])[0]!.answer = 'Das passt nicht.';

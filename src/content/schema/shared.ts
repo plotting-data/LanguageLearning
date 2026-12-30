@@ -4,7 +4,7 @@ import { CONTENT_SCHEMA_VERSION } from '../version';
 import { DaySchema, IdSchema, TextSchema, itemSchema } from './base';
 import { DrillLinkSchema, LinkSchema } from './link';
 
-// 跨語言共用的型態：句子、文法卡、錯誤模式、週計畫、語言包設定。
+// 跨語言共用的型態：句子、文法卡、錯誤模式、文章、週計畫、語言包設定。
 // 欄位名用語言中立的（text），不用 de／es。
 //
 // 這個檔和其他 schema 檔在執行期不載入（app 只 import type）。
@@ -62,8 +62,42 @@ export const ErrorPatternSchema = itemSchema('error', {
   /** 次數就是這個陣列的長度，不另外存。 */
   examples: z.array(z.strictObject({ wrong: TextSchema, right: TextSchema, date: DaySchema })).min(1),
   grammarIds: z.array(IdSchema).min(1).optional(),
+  /**
+   * 比對規則：這個範圍裡的練習錯題歸到這個模式，同時也是這個模式的「去練」。
+   * 形狀和去練連結一樣。打錯字、大小寫這類對不到練習的模式就不寫。
+   */
+  match: DrillLinkSchema.optional(),
 });
 export type ErrorPattern = z.infer<typeof ErrorPatternSchema>;
+
+// ───────── 文章（text）─────────
+
+export const TEXT_KINDS = ['dialogue', 'prose'] as const;
+
+export const TextLineSchema = z.strictObject({
+  /** 這個語言的一行。 */
+  text: TextSchema,
+  zh: TextSchema,
+  /** 誰講的（A、B…）。有寫的行才算對話；dialogue 裡沒寫的是旁白或獨白。 */
+  speaker: z.string().regex(/^\S{1,12}$/, '說話者寫短短的代號，例如 A').optional(),
+  /** 來源句的 id。 */
+  from: IdSchema.optional(),
+  /** 點開這一行時顯示的備註。 */
+  note: TextSchema.optional(),
+});
+
+export const TextItemSchema = itemSchema('text', {
+  title: TextSchema,
+  /** dialogue 對話（可以「你來說」）；prose 短文或句組。 */
+  kind: z.enum(TEXT_KINDS),
+  /** 難度分兩級。 */
+  level: z.union([z.literal(1), z.literal(2)]),
+  lines: z.array(TextLineSchema).min(1),
+  /** 重述時給的關鍵字。 */
+  keywords: z.array(TextSchema).min(1).optional(),
+});
+export type TextItem = z.infer<typeof TextItemSchema>;
+export type TextLine = z.infer<typeof TextLineSchema>;
 
 // ───────── 週計畫 ─────────
 

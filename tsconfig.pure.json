@@ -11,6 +11,7 @@
     "src/packs/**/schema.ts",
     "src/packs/**/consts.ts",
     "src/packs/**/*.logic.ts",
+    "src/views/**/*.logic.ts",
     "src/storage/adapter.ts",
     "src/storage/memory.ts",
     "src/storage/export-schema.ts"

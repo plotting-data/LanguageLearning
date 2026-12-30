@@ -96,8 +96,9 @@ export function testPack(nouns: readonly Noun[] = TEST_NOUNS, plan: Plan | undef
   return buildLoadedPack(TEST_DEF, TEST_META, plan, new Map<string, readonly ItemBase[]>([['noun', nouns]]));
 }
 
-export function testContent(pack: LoadedPack = testPack()): ContentService {
-  return { load: async () => pack };
+/** extra：沒有練習在用的型態（文法卡、錯誤模式、文章）的項目，鍵是型態。 */
+export function testContent(pack: LoadedPack = testPack(), extra: Readonly<Record<string, readonly ItemBase[]>> = {}): ContentService {
+  return { load: async () => pack, loadItems: async (_lang, type) => extra[type] ?? pack.itemsOf(type) };
 }
 
 /** 可以手動撥動的時鐘。 */

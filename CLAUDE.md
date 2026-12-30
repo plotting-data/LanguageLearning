@@ -38,6 +38,7 @@ npm run validate:content && npm test && npm run build
 | `src/core/` | 純邏輯：日期、比對、SRS、回合、匯出合併 | 無 DOM、無 IndexedDB、無 Preact |
 | `src/content/` | 共用型態的 schema、載入 | schema 是純的 |
 | `src/packs/<lang>/` | 語言專屬 schema、drill（`*.logic.ts` 加 `*.view.tsx`） | `*.logic.ts` 無 DOM |
+| `src/views/` | 檢視：句子庫、文法卡、錯誤模式、週計畫、文章 | 只依賴 core 與 content 的型別；資料和 callback（包含播音）由 `src/app/` 傳進去；不分語言 |
 | `src/storage/` | `StorageAdapter` 介面與實作 | 只依賴 core 的型別 |
 | `src/speech/` | 語音 | 不依賴其他模組 |
 | `src/app/` | 路由、畫面、services | 只有這一層同時碰 storage 與 speech；drill 和 view 不行 |
