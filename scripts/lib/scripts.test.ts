@@ -179,6 +179,62 @@ describe('content/ 的驗證', () => {
     expect(lines).toHaveLength(4);
   });
 
+  it('核心集：名單裡的 id 都要出得了題、不重複、不超過上限', () => {
+    const root = tempDir();
+    const de = join(root, 'de');
+    mkdirSync(de);
+    const names = ['pack', 'plan', 'nouns', 'verbs', 'cases', 'orders', 'times', 'numbers', 'sentences', 'grammar', 'errors', 'texts'];
+    for (const name of names) writeFileSync(join(de, `${name}.json`), readFileSync(resolve('content/de', `${name}.json`)));
+    const pack = JSON.parse(readFileSync(join(de, 'pack.json'), 'utf8')) as { core: { limit: number; ids: string[] } };
+
+    // repo 裡的名單：先放 45 題左右，上限 60；每一題都在內容裡。
+    expect(pack.core.limit).toBe(60);
+    expect(pack.core.ids.length).toBeGreaterThanOrEqual(40);
+    expect(pack.core.ids.length).toBeLessThanOrEqual(50);
+    expect(new Set(pack.core.ids).size).toBe(pack.core.ids.length);
+
+    const write = (core: { limit: number; ids: string[] }) => writeFileSync(join(de, 'pack.json'), JSON.stringify({ ...pack, core }));
+    const lines = () => validateContentDir(root).flatMap((r) => r.issues.map((issue) => formatIssue(r.lang, issue)));
+
+    write({ limit: 60, ids: ['s002', 'x999', 'g01', 's002'] });
+    expect(lines()).toEqual([
+      'content/de/pack.json › core.ids.1：x999 不在內容裡',
+      'content/de/pack.json › core.ids.2：g01 是 grammar.json 的項目，沒有練習會出它',
+      'content/de/pack.json › core.ids.3：s002 重複',
+    ]);
+
+    write({ limit: 2, ids: ['s002', 'c038', 'v001'] });
+    expect(lines()).toHaveLength(1);
+    expect(lines()[0]).toContain('核心集有 3 題，超過上限 2');
+
+    // 沒有核心集也可以。
+    writeFileSync(join(de, 'pack.json'), JSON.stringify({ ...pack, core: undefined }));
+    expect(lines()).toEqual([]);
+  });
+
+  it('文章的 say：指到不存在的行會被擋', () => {
+    const root = tempDir();
+    const de = join(root, 'de');
+    mkdirSync(de);
+    const names = ['pack', 'plan', 'nouns', 'verbs', 'cases', 'orders', 'times', 'numbers', 'sentences', 'grammar', 'errors', 'texts'];
+    for (const name of names) writeFileSync(join(de, `${name}.json`), readFileSync(resolve('content/de', `${name}.json`)));
+    const texts = JSON.parse(readFileSync(join(de, 'texts.json'), 'utf8')) as { id: string; lines: unknown[]; say?: unknown }[];
+    const first = texts[0]!;
+    const lines = () => validateContentDir(root).flatMap((r) => r.issues.map((issue) => formatIssue(r.lang, issue)));
+
+    first.say = { line: first.lines.length, hint: '換成你自己的事' };
+    writeFileSync(join(de, 'texts.json'), JSON.stringify(texts));
+    expect(lines()).toEqual([]);
+
+    first.say = { line: first.lines.length + 1 };
+    writeFileSync(join(de, 'texts.json'), JSON.stringify(texts));
+    expect(lines()).toEqual([`content/de/texts.json › ${first.id} › say.line：這一篇只有 ${first.lines.length} 行，沒有第 ${first.lines.length + 1} 行`]);
+
+    first.say = { line: 0 };
+    writeFileSync(join(de, 'texts.json'), JSON.stringify(texts));
+    expect(lines().some((l) => l.includes(`texts.json › ${first.id} › say.line`))).toBe(true);
+  });
+
   it('還沒登記驗證器的語言資料夾會被擋', () => {
     const root = tempDir();
     mkdirSync(join(root, 'fr'));

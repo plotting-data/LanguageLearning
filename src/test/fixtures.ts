@@ -92,8 +92,12 @@ export const TEST_DEF: LangPack = {
   speech: { locale: 'de-DE', prefer: ['Anna'], avoid: ['Markus'], sample: 'Guten Tag!' },
 };
 
-export function testPack(nouns: readonly Noun[] = TEST_NOUNS, plan: Plan | undefined = TEST_PLAN): LoadedPack {
-  return buildLoadedPack(TEST_DEF, TEST_META, plan, new Map<string, readonly ItemBase[]>([['noun', nouns]]));
+export function testPack(
+  nouns: readonly Noun[] = TEST_NOUNS,
+  plan: Plan | undefined = TEST_PLAN,
+  meta: PackMeta = TEST_META,
+): LoadedPack {
+  return buildLoadedPack(TEST_DEF, meta, plan, new Map<string, readonly ItemBase[]>([['noun', nouns]]));
 }
 
 /** extra：沒有練習在用的型態（文法卡、錯誤模式、文章）的項目，鍵是型態。 */

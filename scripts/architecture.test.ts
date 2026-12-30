@@ -202,7 +202,12 @@ describe('硬規則', () => {
         f.startsWith('src/views/') ||
         f === 'src/app/screens/Round.tsx' ||
         f === 'src/app/services/round.ts' ||
-        f === 'src/app/speaker.ts',
+        f === 'src/app/speaker.ts' ||
+        // 首頁和今天的路：今天做到哪是從紀錄推導的，不靠計時。
+        f === 'src/app/screens/Home.tsx' ||
+        f === 'src/app/screens/Today.tsx' ||
+        f === 'src/app/services/today.ts' ||
+        f === 'src/app/services/reading.ts',
     );
     expect(scoped.length).toBeGreaterThan(30);
     for (const file of scoped) {
@@ -218,6 +223,30 @@ describe('硬規則', () => {
     for (const file of FILES.filter((f) => layerOf(f) === 'views')) {
       expect(strip(read(file)), file).not.toMatch(/\.judge\(|planRound\(|prepareRound\(|applyAnswer\(/);
     }
+  });
+
+  it('三種時間互不引用：週表（schedule）、週計畫（plan）、複習到期（srs）', () => {
+    const times = ['src/core/schedule.ts', 'src/core/plan.ts', 'src/core/srs.ts'];
+    for (const file of times) {
+      expect(FILES, file).toContain(file);
+      const others = times.filter((t) => t !== file);
+      for (const imp of importsOf(file)) expect(others, `${file} → ${String(imp.target)}`).not.toContain(imp.target);
+    }
+    // 今天的路和讀聽紀錄只吃呼叫端查好的事實，不自己去看這三種時間。
+    // 把它們合起來的地方是 src/app/services/today.ts。
+    for (const file of ['src/core/daily.ts', 'src/core/reading.ts']) {
+      expect(FILES, file).toContain(file);
+      for (const imp of importsOf(file)) expect(times, `${file} → ${String(imp.target)}`).not.toContain(imp.target);
+    }
+  });
+
+  it('讀聽紀錄只有 services/reading.ts 寫；首頁只寫「今天碰過」和週表', () => {
+    const strip2 = (text: string) => text.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+    const packWriters = FILES.filter((f) => layerOf(f) === 'app' && /\bsetPackState\(/.test(strip2(read(f))));
+    expect(packWriters.sort()).toEqual(['src/app/services/plan.ts', 'src/app/services/reading.ts']);
+    const home = strip2(read('src/app/screens/Home.tsx'));
+    expect(home).not.toMatch(/setPackState\(|recordSeen\(|recordSaid\(/);
+    expect(strip2(read('src/app/services/today.ts'))).not.toMatch(/\b(set\w+|patch\w+|touch|record\w+|save\w+)\(/);
   });
 
   it('使用者資料的型別裡沒有作答時間長度', () => {

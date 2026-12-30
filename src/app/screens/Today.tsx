@@ -1,0 +1,169 @@
+import type { ComponentChildren } from 'preact';
+import { useCallback, useEffect, useState } from 'preact/hooks';
+import type { TextItem } from '../../content/schema/shared';
+import { toDay } from '../../core/day';
+import type { PathStage } from '../../core/reading';
+import type { LangId } from '../../core/types';
+import { SayStep, TextPath } from '../../views/TextPath';
+import { useApp } from '../context';
+import { useForeground, useLoad } from '../hooks';
+import { hashFor } from '../router';
+import { recordSaid, recordSeen } from '../services/reading';
+import { loadLangToday } from '../services/today';
+import { useSpeaker } from '../speaker';
+import { useGloss } from './Texts';
+import { ViewPending, ViewShell } from './ViewShell';
+
+// 今天的路的第二、三步：聽讀今天這一篇、說一句，然後是結束畫面。
+//
+// 現在該顯示哪一步，全部從讀聽紀錄推導（src/core/reading.ts 的 pickToday），
+// 所以中途離開再回來，會接在還沒做的那一步。
+// 這個畫面只寫讀聽紀錄，不出題、不寫作答紀錄。
+//
+// 「今天」是進來這個畫面時的那一天，回到前景時才重算。做到一半跨過半夜也照原本那一天
+// 做完、記在那一天：不然按了「說了」會找不到那一筆，或是做完馬上跳到隔天的下一次。
+
+const TITLE = '今天這一篇';
+
+const STAGE_NOTE: Record<PathStage, string> = {
+  first: '第一次：聽、讀、再聽。',
+  again: '第二次：這次只聽。',
+  retell: '重述：不看原文，用自己的話說一次。',
+};
+
+/** 結束畫面上的一句：這一篇下一次會做什麼。 */
+const NEXT_NOTE: Record<PathStage, string> = {
+  first: '下一次，這一篇改成只聽。',
+  again: '大約一週後，會請你重述這一篇。',
+  retell: '這一篇重述過了。',
+};
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export function TodayScreen({ lang }: { lang: LangId }) {
+  const { storage, content, clock } = useApp();
+  const foreground = useForeground();
+  const [today, setToday] = useState(() => toDay(clock.now()));
+  useEffect(() => {
+    setToday(toDay(clock.now()));
+  }, [clock, foreground]);
+  const loaded = useLoad(
+    () => loadLangToday({ storage, content }, lang, today, false),
+    [storage, content, lang, today],
+    ['packState', 'rounds'],
+  );
+  const pack = loaded.status === 'ready' ? loaded.value.pack : undefined;
+  const speaker = useSpeaker(lang, pack?.def.speech);
+  const gloss = useGloss(pack);
+  const [saveError, setSaveError] = useState<string>();
+  const home = { href: hashFor([]), label: '首頁' };
+
+  const save = useCallback((work: Promise<void>) => {
+    setSaveError(undefined);
+    work.catch((error: unknown) => setSaveError(messageOf(error)));
+  }, []);
+
+  if (loaded.status !== 'ready') return <ViewPending lang={lang} title={TITLE} state={loaded} />;
+  const { texts, text } = loaded.value;
+  const langName = loaded.value.pack.def.name;
+  const find = (id: string): TextItem | undefined => texts.find((t) => t.id === id);
+
+  const shell = (title: string, body: ComponentChildren) => (
+    <ViewShell lang={lang} title={title} back={home} langName={langName} noVoice={speaker.noVoice}>
+      {saveError !== undefined && <p class="notice bad">這一步沒有存成功：{saveError}</p>}
+      {body}
+    </ViewShell>
+  );
+
+  const main = text?.main;
+  const mainText = main ? find(main.id) : undefined;
+  if (!main || !mainText) {
+    return shell(
+      TITLE,
+      <>
+        <p class="empty">{langName}還沒有可以聽讀的文章。</p>
+        <a class="btn" href={home.href}>
+          回首頁
+        </a>
+      </>,
+    );
+  }
+
+  // 到了該重述的另一篇：排在今天這一篇的前面先做。
+  const before = text?.before && !text.before.done ? find(text.before.id) : undefined;
+  if (before) {
+    return shell(
+      before.title,
+      <>
+        <p class="view-note">先把上次那一篇重述一次，再開今天這一篇。</p>
+        <TextPath
+          key={`${before.id}:retell`}
+          lang={lang}
+          text={before}
+          stage="retell"
+          gloss={gloss}
+          onSpeak={speaker.speak}
+          onPlayAll={speaker.playAll}
+          onStop={speaker.stop}
+          onDone={() => save(recordSeen(storage, clock, lang, before.id, { stage: 'retell' }, today))}
+        />
+      </>,
+    );
+  }
+
+  if (!main.done) {
+    return shell(
+      mainText.title,
+      <>
+        <p class="view-note">{STAGE_NOTE[main.stage]}</p>
+        <TextPath
+          key={`${mainText.id}:${main.stage}`}
+          lang={lang}
+          text={mainText}
+          stage={main.stage}
+          gloss={gloss}
+          onSpeak={speaker.speak}
+          onPlayAll={speaker.playAll}
+          onStop={speaker.stop}
+          onDone={() => save(recordSeen(storage, clock, lang, mainText.id, { stage: main.stage }, today))}
+        />
+      </>,
+    );
+  }
+
+  if (!main.said) {
+    return shell(
+      '說一句',
+      <SayStep
+        lang={lang}
+        text={mainText}
+        onSpeak={speaker.speak}
+        onDone={() => save(recordSaid(storage, clock, lang, mainText.id, today, main.stage))}
+      />,
+    );
+  }
+
+  // 走完了：一個結束畫面，不再給更多選項。
+  // 直接從別的地方進來、今天的複習還沒做的話，唯一的按鈕是去做複習。
+  const reviewLeft = loaded.value.path.steps[0]?.done === false;
+  return shell(
+    reviewLeft ? '聽讀做完了' : '今天做完了',
+    <>
+      <p class="notice good">{reviewLeft ? '今天這一篇聽讀完了，也說了一句。' : '今天做完了。'}</p>
+      <p class="view-note">
+        聽讀的是「{mainText.title}」。{NEXT_NOTE[main.stage]}
+      </p>
+      {reviewLeft ? (
+        <a class="btn pri" href={hashFor([lang, 'round'], { src: 'due', path: '1' })}>
+          做今天的複習
+        </a>
+      ) : (
+        <a class="btn pri" href={home.href}>
+          回首頁
+        </a>
+      )}
+    </>,
+  );
+}

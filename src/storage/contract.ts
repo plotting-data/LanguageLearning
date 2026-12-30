@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ExportFile } from '../core/transfer';
+import { EXPORT_VERSION, type ExportFile } from '../core/transfer';
 import { DEFAULT_SETTINGS, type Attempt, type ItemState, type LangId, type RoundRecord } from '../core/types';
 import type { StorageAdapter, StorageChange } from './adapter';
 
@@ -102,6 +102,19 @@ export function storageContract(name: string, make: () => Promise<StorageAdapter
       await s.recordAnswer({ attempt: attempt('a1'), state: state('n001') });
       expect(await s.listAttempts({ lang: 'de' })).toEqual([attempt('a1')]);
       expect(await s.getItemStates('de')).toEqual([state('n001')]);
+    });
+
+    it('recordAnswer 不給狀態：只寫作答紀錄，這一題還是沒有狀態', async () => {
+      const s = await make();
+      const seen: StorageChange[] = [];
+      s.subscribe((change) => seen.push(change));
+      const fresh = attempt('a1', { ok: false, typed: '', fresh: true });
+      await s.recordAnswer({ attempt: fresh });
+      expect(await s.listAttempts({ lang: 'de' })).toEqual([fresh]);
+      expect(await s.getItemStates('de')).toEqual([]);
+      expect(seen).toEqual([{ stores: ['attempts'] }]);
+      // 作答紀錄還是算有碰過。
+      expect(await s.lastActivity()).toEqual({ de: '2026-12-30' });
     });
 
     it('同一題再答一次是更新狀態，不是多一筆', async () => {
@@ -225,7 +238,7 @@ export function storageContract(name: string, make: () => Promise<StorageAdapter
       const a = await make();
       await seed(a);
       const file = await a.exportAll(INFO);
-      expect(file).toMatchObject({ format: 'langapp.export', version: 1, appVersion: 'test', exportedAt: INFO.now });
+      expect(file).toMatchObject({ format: 'langapp.export', version: EXPORT_VERSION, appVersion: 'test', exportedAt: INFO.now });
 
       const b = await make();
       const report = await b.importAll(JSON.parse(JSON.stringify(file)) as ExportFile, 'replace');

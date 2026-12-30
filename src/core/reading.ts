@@ -1,0 +1,200 @@
+import { diffDays } from './day';
+import type { Day } from './types';
+
+// 文章的讀聽紀錄，以及「今天這一篇」怎麼挑。全是純函式，日期由呼叫端傳進來。
+// 這個模組不引用 srs、plan、schedule。
+//
+// 同一篇在不同的日子遇到三次：
+//   first  聽 → 讀 → 再聽
+//   again  只聽；是對話就接「你來說」
+//   retell 重述（again 之後過了 RETELL_AFTER_DAYS 天）
+
+/** packState 的 kind。id 是文章的 id。 */
+export const TEXT_LOG_KIND = 'text';
+
+/** 今天的路記的三種。 */
+export type PathStage = 'first' | 'again' | 'retell';
+/** free：自己從文章清單打開、按了「讀完了」或「聽完了」。 */
+export type TextStage = PathStage | 'free';
+
+export const PATH_STAGES: readonly PathStage[] = ['first', 'again', 'retell'];
+
+/** again 之後隔幾天才重述。週三只聽，下週二就滿 6 天。 */
+export const RETELL_AFTER_DAYS = 6;
+
+export interface TextSeen {
+  day: Day;
+  stage: TextStage;
+  /** free 才有：讀還是聽。 */
+  mode?: 'read' | 'listen';
+  /** 那一天的第三步「說一句」做了。 */
+  said?: true;
+}
+
+export interface TextLog {
+  seen: TextSeen[];
+}
+
+function isPathStage(stage: unknown): stage is PathStage {
+  return (PATH_STAGES as readonly unknown[]).includes(stage);
+}
+
+function isDayLike(value: unknown): value is Day {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+/** 存著的值不一定是對的形狀（匯入檔、舊版）：只留看得懂的。 */
+export function readTextLog(value: unknown): TextLog {
+  const raw = (value as { seen?: unknown } | null | undefined)?.seen;
+  if (!Array.isArray(raw)) return { seen: [] };
+  const seen: TextSeen[] = [];
+  for (const entry of raw as unknown[]) {
+    const e = entry as Partial<TextSeen> | null;
+    if (!e || !isDayLike(e.day)) continue;
+    if (!isPathStage(e.stage) && e.stage !== 'free') continue;
+    const clean: TextSeen = { day: e.day, stage: e.stage };
+    if (e.stage === 'free' && (e.mode === 'read' || e.mode === 'listen')) clean.mode = e.mode;
+    if (e.said === true) clean.said = true;
+    seen.push(clean);
+  }
+  return { seen: sortSeen(seen) };
+}
+
+function seenKey(entry: TextSeen): string {
+  return `${entry.day}|${entry.stage}|${entry.mode ?? ''}`;
+}
+
+function sortSeen(seen: readonly TextSeen[]): TextSeen[] {
+  return [...seen].sort((a, b) => (seenKey(a) < seenKey(b) ? -1 : seenKey(a) > seenKey(b) ? 1 : 0));
+}
+
+/** 記一筆。同一天同一種只記一次。 */
+export function addSeen(log: TextLog, entry: TextSeen): TextLog {
+  return mergeTextLogs(log, { seen: [entry] });
+}
+
+/**
+ * 把 day 那天今天的路記的那一筆標成「說了」。那天沒有就不動。
+ * stage 有給就只標那一種（合併匯入之後，同一天可能有兩種）。
+ */
+export function markSaid(log: TextLog, day: Day, stage?: PathStage): TextLog {
+  let done = false;
+  const seen = log.seen.map((entry) => {
+    if (done || entry.day !== day || !isPathStage(entry.stage)) return entry;
+    if (stage !== undefined && entry.stage !== stage) return entry;
+    done = true;
+    return { ...entry, said: true as const };
+  });
+  return done ? { seen } : log;
+}
+
+/** 合併兩份紀錄：聯集；同一筆只要有一邊說了就算說了。 */
+export function mergeTextLogs(a: TextLog, b: TextLog): TextLog {
+  const map = new Map<string, TextSeen>();
+  for (const entry of [...a.seen, ...b.seen]) {
+    const key = seenKey(entry);
+    const have = map.get(key);
+    if (!have) map.set(key, { ...entry });
+    else if (entry.said) map.set(key, { ...have, said: true });
+  }
+  return { seen: sortSeen([...map.values()]) };
+}
+
+/** 今天的路記的那幾筆，照日子排。 */
+function pathSeen(log: TextLog | undefined): TextSeen[] {
+  return (log?.seen ?? []).filter((entry) => isPathStage(entry.stage)).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+}
+
+export interface TextLike {
+  id: string;
+  order: number;
+}
+
+export interface TodayText {
+  /** 今天這一篇。沒有文章就沒有。 */
+  main?: { id: string; stage: PathStage; done: boolean; said: boolean };
+  /** 到了該重述的另一篇，排在今天這一篇的前面先做。 */
+  before?: { id: string; stage: 'retell'; done: boolean };
+}
+
+/**
+ * 今天這一篇，以及它做到哪。
+ *
+ * 先看「今天開始之前」每一篇做到哪，決定今天該做什麼；再看今天的紀錄，標出做完了沒。
+ * 所以同一天不管打開幾次，挑到的都是同一篇。
+ *
+ * - 有等著做 again 的（上一次是 first）：做它。等最久的先。
+ * - 沒有：開新的一篇，照 order。
+ * - 都開過了：做到了該重述的那一篇；連那個也沒有，就拿最久沒碰的再重述一次。
+ * - 到了該重述的另一篇（again 之後滿 RETELL_AFTER_DAYS 天），排在今天這一篇的前面。
+ */
+export function pickToday(texts: readonly TextLike[], logs: ReadonlyMap<string, TextLog>, today: Day): TodayText {
+  const ordered = [...texts].sort((a, b) => a.order - b.order);
+  const todayOf = (id: string) => pathSeen(logs.get(id)).filter((entry) => entry.day === today);
+  /** 今天開始之前最後做的那一次。 */
+  const lastBefore = (id: string): TextSeen | undefined => {
+    const earlier = pathSeen(logs.get(id)).filter((entry) => entry.day < today);
+    return earlier[earlier.length - 1];
+  };
+  /** 等最久的那一篇；一樣久就照 order。 */
+  const oldest = (list: readonly TextLike[]): TextLike | undefined =>
+    [...list].sort((a, b) => {
+      const da = (lastBefore(a.id) as TextSeen).day;
+      const db = (lastBefore(b.id) as TextSeen).day;
+      return da < db ? -1 : da > db ? 1 : a.order - b.order;
+    })[0];
+
+  const waitingAgain = oldest(ordered.filter((t) => lastBefore(t.id)?.stage === 'first'));
+  const retellDue = oldest(
+    ordered.filter((t) => {
+      const last = lastBefore(t.id);
+      return last?.stage === 'again' && diffDays(last.day, today) >= RETELL_AFTER_DAYS;
+    }),
+  );
+  const unopened = ordered.find((t) => lastBefore(t.id) === undefined);
+
+  let main: { id: string; stage: PathStage } | undefined;
+  if (waitingAgain) main = { id: waitingAgain.id, stage: 'again' };
+  else if (unopened) main = { id: unopened.id, stage: 'first' };
+  else if (retellDue) main = { id: retellDue.id, stage: 'retell' };
+  else {
+    const any = oldest(ordered);
+    if (any) main = { id: any.id, stage: 'retell' };
+  }
+  if (!main) return {};
+
+  const mainToday = todayOf(main.id).find((entry) => entry.stage === (main as { stage: PathStage }).stage);
+  const out: TodayText = {
+    main: { ...main, done: mainToday !== undefined, said: mainToday?.said === true },
+  };
+  if (retellDue && retellDue.id !== main.id) {
+    const done = todayOf(retellDue.id).some((entry) => entry.stage === 'retell');
+    out.before = { id: retellDue.id, stage: 'retell', done };
+  }
+  return out;
+}
+
+/** 讀到這一篇的日子（可以點字的那幾種）：first，以及自己打開來讀的。 */
+export function readDays(log: TextLog | undefined): Day[] {
+  const days = new Set<Day>();
+  for (const entry of log?.seen ?? []) {
+    if (entry.stage === 'first' || (entry.stage === 'free' && entry.mode === 'read')) days.add(entry.day);
+  }
+  return [...days].sort();
+}
+
+/** 有讀聽紀錄的日子。 */
+export function seenDays(logs: Iterable<TextLog>): Set<Day> {
+  const days = new Set<Day>();
+  for (const log of logs) for (const entry of log.seen) days.add(entry.day);
+  return days;
+}
+
+/** since（含）之後聽讀了幾篇：同一篇同一天算一次。 */
+export function countSeenSince(logs: ReadonlyMap<string, TextLog>, since: Day): number {
+  let n = 0;
+  for (const log of logs.values()) {
+    n += new Set(log.seen.filter((entry) => entry.day >= since).map((entry) => entry.day)).size;
+  }
+  return n;
+}

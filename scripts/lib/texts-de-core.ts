@@ -26,6 +26,8 @@ export interface TextSeed {
   level: TextItem['level'];
   /** 重述時給的關鍵字。 */
   keywords?: readonly string[];
+  /** 今天的路第三步「說一句」用哪一行（從 1 算），和一句中文提示。 */
+  say?: { line: number; hint?: string };
   /** 排序。沒寫就照在表裡的位置（從 1 起）。表裡的篇不是從頭連號時要寫。 */
   order?: number;
   /** 加入的日期。沒寫就用執行時給的那一天。 */
@@ -133,6 +135,7 @@ export function buildTexts(input: BuildTextsInput): BuildTextsOutput {
       level: seed.level,
       lines,
       ...(seed.keywords && seed.keywords.length > 0 ? { keywords: [...seed.keywords] } : {}),
+      ...(seed.say ? { say: { ...seed.say } } : {}),
       order: seed.order ?? index + 1,
       addedOn: seed.addedOn ?? input.addedOn,
       rev: 1,

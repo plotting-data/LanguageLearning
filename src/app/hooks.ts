@@ -44,6 +44,32 @@ export function useLoad<T>(load: () => Promise<T>, deps: readonly unknown[], wat
   return state;
 }
 
+/**
+ * 回到前景的次數：頁面從背景回來、從上一頁回來、視窗重新拿到焦點時加一。
+ *
+ * 手機上這個站常常整晚留在記憶體裡。隔天打開時畫面沒有重新載入，
+ * 「今天」就還是昨天。把這個數放進 useLoad 的 deps，回到前景時就會重算。
+ * 靠的是瀏覽器的事件，不是計時器。
+ */
+export function useForeground(): number {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    const bump = () => setCount((n) => n + 1);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') bump();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pageshow', bump);
+    window.addEventListener('focus', bump);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pageshow', bump);
+      window.removeEventListener('focus', bump);
+    };
+  }, []);
+  return count;
+}
+
 /** 一個語言的內容與定義。 */
 export function usePack(lang: LangId): Loadable<LoadedPack> {
   const { content } = useApp();

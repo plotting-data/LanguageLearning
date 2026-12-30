@@ -5,6 +5,9 @@ import { stateKey, type Axis, type Day, type DrillId, type ItemId, type ItemStat
 /** 一輪的題數上限，也是每日建議量。 */
 export const ROUND_SIZE = 10;
 
+/** 今天的複習一輪最多幾題沒練過的。 */
+export const NEW_PER_ROUND = 3;
+
 /** 一個可以出的 (項目, drill)。 */
 export interface Candidate {
   itemId: ItemId;
@@ -17,8 +20,12 @@ export interface PlanRoundInput {
   mode: 'due' | 'scope';
   /** 範圍內可出的題。 */
   candidates: readonly Candidate[];
-  /** 只給 due 模式：到期不滿時，從這裡挑沒練過的補。 */
+  /** 只給 due 模式：核心集，照新題進來的順序。 */
+  core?: readonly ItemId[];
+  /** 只給 due 模式：還有位置時，從這裡挑沒練過的加進來。 */
   fill?: readonly Candidate[];
+  /** 只給 due 模式：一輪最多幾題沒練過的。預設 3。 */
+  newLimit?: number;
   /** 鍵是 stateKey(itemId, axis)。 */
   states: ReadonlyMap<string, ItemState>;
   today: Day;
@@ -43,7 +50,12 @@ function uniqueByItem(list: readonly Candidate[]): Candidate[] {
 /**
  * 決定這一輪出哪些題、照什麼順序。
  *
- * - due：到期的先出，等最久的優先；不滿時用 fill 裡沒練過的補。
+ * - due（今天的複習），依序填到上限：
+ *   1. 核心集裡到期的，等最久的先。
+ *   2. 核心集裡還沒練過的，照名單的順序。
+ *   3. 其他到期的，等最久的先。
+ *   4. fill 裡沒練過的。
+ *   第 2 和第 4 合起來最多 newLimit 題。
  * - scope：到期的先出，再來是沒練過的，最後依「最久沒出」排。
  *   這樣排就等於「範圍內每題各出一次才重複」，跨回合也成立。
  * - 上限 10，一輪內同一題不重複。
@@ -61,16 +73,38 @@ export function planRound(input: PlanRoundInput): Candidate[] {
 
   let picked: Candidate[];
   if (input.mode === 'due') {
-    picked = pool
+    const coreRank = new Map((input.core ?? []).map((id, i) => [id, i] as const));
+    const newLimit = Math.max(0, input.newLimit ?? NEW_PER_ROUND);
+    const taken = new Set<ItemId>();
+    picked = [];
+    /** 從 list 的前面拿，最多 max 題，回傳拿了幾題。 */
+    const take = (list: readonly Candidate[], max: number): number => {
+      let n = 0;
+      for (const c of list) {
+        if (picked.length >= size || n >= max) break;
+        if (taken.has(c.itemId)) continue;
+        taken.add(c.itemId);
+        picked.push(c);
+        n++;
+      }
+      return n;
+    };
+
+    const due = pool
       .filter((c) => isDue(stateOf(c), today))
-      .sort((a, b) => compare((stateOf(a) as ItemState).due, (stateOf(b) as ItemState).due))
-      .slice(0, size);
-    if (picked.length < size && input.fill) {
-      const taken = new Set(picked.map((c) => c.itemId));
-      const fresh = shuffle(uniqueByItem(input.fill), rng).filter(
-        (c) => !taken.has(c.itemId) && stateOf(c) === undefined && (!only || only.has(c.itemId)),
+      .sort((a, b) => compare((stateOf(a) as ItemState).due, (stateOf(b) as ItemState).due));
+    const unseenCore = pool
+      .filter((c) => coreRank.has(c.itemId) && stateOf(c) === undefined)
+      .sort((a, b) => (coreRank.get(a.itemId) as number) - (coreRank.get(b.itemId) as number));
+
+    take(due.filter((c) => coreRank.has(c.itemId)), size);
+    const fresh = take(unseenCore, newLimit);
+    take(due.filter((c) => !coreRank.has(c.itemId)), size);
+    if (input.fill && picked.length < size && fresh < newLimit) {
+      const unseen = shuffle(uniqueByItem(input.fill), rng).filter(
+        (c) => stateOf(c) === undefined && (!only || only.has(c.itemId)),
       );
-      picked = picked.concat(fresh.slice(0, size - picked.length));
+      take(unseen, newLimit - fresh);
     }
   } else {
     const rank = (c: Candidate): number => {
@@ -123,40 +157,68 @@ export function interleave(list: readonly Candidate[], rng: Rng): Candidate[] {
 }
 
 // ───────── 回合的流程：作答 → 回饋 → … → 結算 ─────────
+//
+// 新題（開始這一輪時沒有狀態的題）第一次見面就答錯，不算弱：
+// 排在這一輪的最後再問一次。這是「一輪內同一題不重複」唯一的例外。
 
 export type RoundPhase = 'ask' | 'feedback' | 'summary';
 
 export interface RoundResult {
+  /** 這一輪的第幾次作答（含再問的），也是它在 results 裡的位置。 */
   index: number;
   itemId: ItemId;
   /** drill 判的對錯。 */
   ok: boolean;
   /** 結算頁的覆寫。和判定相同就不存。 */
   mark?: Status;
+  /** 新題。新題不算進這一輪的分數。 */
+  isNew?: true;
+  /** 新題第一次見面就答錯的那一次。 */
+  fresh?: true;
+  /** 再問的那一次。 */
+  again?: true;
 }
 
 export interface RoundState {
+  /** 原本排了幾題。 */
+  base: number;
+  /** 加上要再問的之後共幾題。 */
   total: number;
   index: number;
   phase: RoundPhase;
   results: RoundResult[];
+  /** 要再問一次的題：它原本排在第幾題。 */
+  reasks: number[];
 }
 
 export type RoundEvent =
-  | { type: 'answered'; itemId: ItemId; ok: boolean }
+  | { type: 'answered'; itemId: ItemId; ok: boolean; isNew?: boolean }
   | { type: 'next' }
   | { type: 'marked'; index: number; mark: Status | undefined };
 
 export function startRoundState(total: number): RoundState {
-  return { total, index: 0, phase: total > 0 ? 'ask' : 'summary', results: [] };
+  return { base: total, total, index: 0, phase: total > 0 ? 'ask' : 'summary', results: [], reasks: [] };
+}
+
+/** 第 position 次作答出的是原本排的第幾題。再問的那幾次會指回原本的位置。 */
+export function sourceIndex(state: RoundState, position: number): number {
+  if (position < state.base) return position;
+  return state.reasks[position - state.base] ?? position;
 }
 
 export function reduceRound(state: RoundState, event: RoundEvent): RoundState {
   switch (event.type) {
     case 'answered': {
       if (state.phase !== 'ask') return state;
+      const again = state.index >= state.base;
+      const fresh = event.isNew === true && !again && !event.ok;
       const result: RoundResult = { index: state.index, itemId: event.itemId, ok: event.ok };
-      return { ...state, phase: 'feedback', results: [...state.results, result] };
+      if (event.isNew) result.isNew = true;
+      if (fresh) result.fresh = true;
+      if (again) result.again = true;
+      const next: RoundState = { ...state, phase: 'feedback', results: [...state.results, result] };
+      if (!fresh) return next;
+      return { ...next, total: state.total + 1, reasks: [...state.reasks, state.index] };
     }
     case 'next': {
       if (state.phase !== 'feedback') return state;
@@ -164,7 +226,9 @@ export function reduceRound(state: RoundState, event: RoundEvent): RoundState {
       return index < state.total ? { ...state, index, phase: 'ask' } : { ...state, phase: 'summary' };
     }
     case 'marked': {
-      if (!state.results.some((r) => r.index === event.index)) return state;
+      const target = state.results.find((r) => r.index === event.index);
+      // 新題第一次答錯的那一筆不能改標：要改就改它再問的那一次。
+      if (!target || target.fresh) return state;
       const results = state.results.map((r) => {
         if (r.index !== event.index) return r;
         const { mark: _old, ...rest } = r;
@@ -181,13 +245,34 @@ export function effectiveOk(r: RoundResult): boolean {
   return r.mark ? r.mark === 'known' : r.ok;
 }
 
-export function roundScore(state: RoundState): { correct: number; total: number } {
-  return { correct: state.results.filter(effectiveOk).length, total: state.results.length };
+/** 每一題最後一次作答的結果，照第一次出現的順序。結算頁一題一列。 */
+export function finalResults(state: RoundState): RoundResult[] {
+  const last = new Map<ItemId, RoundResult>();
+  for (const r of state.results) last.set(r.itemId, r);
+  return [...last.values()];
 }
 
-/** 「只重測錯題」要出的項目。 */
+/** 這一輪的分數。只算不是新題的。 */
+export function roundScore(state: RoundState): { correct: number; total: number } {
+  const regular = state.results.filter((r) => !r.isNew);
+  return { correct: regular.filter(effectiveOk).length, total: regular.length };
+}
+
+/** 新題另外算：共幾題、第一次就會幾題、再問一次才會幾題。 */
+export function newItemScore(state: RoundState): { total: number; first: number; later: number } {
+  const finals = finalResults(state).filter((r) => r.isNew);
+  return {
+    total: finals.length,
+    first: finals.filter((r) => !r.again && effectiveOk(r)).length,
+    later: finals.filter((r) => r.again && effectiveOk(r)).length,
+  };
+}
+
+/** 「只重測錯題」要出的項目：最後一次作答還是錯的。 */
 export function wrongItemIds(state: RoundState): ItemId[] {
-  return state.results.filter((r) => !effectiveOk(r)).map((r) => r.itemId);
+  return finalResults(state)
+    .filter((r) => !effectiveOk(r))
+    .map((r) => r.itemId);
 }
 
 /** 最後一題已經答完（回饋中或已結算）。 */

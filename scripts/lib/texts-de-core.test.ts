@@ -20,6 +20,7 @@ const SEEDS: TextSeed[] = [
     kind: 'dialogue',
     level: 1,
     keywords: ['Wer?', 'Wie alt?'],
+    say: { line: 2, hint: '換成你自己的名字' },
     lines: [
       { from: 'tb001', speaker: 'A' },
       { from: 'tb002', speaker: 'B' },
@@ -79,6 +80,14 @@ describe('buildTexts', () => {
     expect(texts[0]).toMatchObject({ type: 'text', addedOn: '2026-12-30', rev: 1, keywords: ['Wer?', 'Wie alt?'] });
     expect(texts[0]).not.toHaveProperty('checkedOn');
     expect(texts[1]).not.toHaveProperty('keywords');
+  });
+
+  it('第三步說哪一句（say）：表裡有寫就帶過去，排在關鍵字後面；沒寫就沒有', () => {
+    const { texts } = build();
+    expect(texts[0]?.say).toEqual({ line: 2, hint: '換成你自己的名字' });
+    expect(texts[1]).not.toHaveProperty('say');
+    const keys = Object.keys(texts[0] as object);
+    expect(keys.indexOf('say')).toBe(keys.indexOf('keywords') + 1);
   });
 
   it('組稿表可以自己寫 order 和 addedOn（表裡的篇不是從頭連號時）；沒寫的照位置和執行那天', () => {
@@ -176,6 +185,15 @@ describe('德文的組稿表', () => {
       const speakers = new Set(text.lines.flatMap((l) => (l.speaker ? [l.speaker] : [])));
       expect(text.kind, text.id).toBe(speakers.size >= 2 ? 'dialogue' : 'prose');
       expect(text.keywords?.length ?? 0, text.id).toBeGreaterThan(0);
+    }
+  });
+
+  it('每篇都寫了第三步說哪一句，而且那一行存在', () => {
+    for (const text of texts as TextItem[]) {
+      expect(text.say, text.id).toBeDefined();
+      expect(text.say?.line, text.id).toBeGreaterThanOrEqual(1);
+      expect(text.say?.line, text.id).toBeLessThanOrEqual(text.lines.length);
+      expect(text.say?.hint, text.id).toBeTruthy();
     }
   });
 });

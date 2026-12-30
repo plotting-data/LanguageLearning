@@ -72,10 +72,40 @@ describe('mergeData', () => {
   });
 
   it('其他 packState：updatedAt 較新的贏', () => {
-    const a: PackState = { lang: 'de', kind: 'text', id: 'tx001', value: { read: 1 }, updatedAt: '2026-12-30T00:00:00Z' };
-    const b: PackState = { ...a, value: { read: 2 }, updatedAt: '2026-12-31T00:00:00Z' };
-    expect(mergeData(data({ packStates: [a] }), data({ packStates: [b] })).packStates[0]?.value).toEqual({ read: 2 });
-    expect(mergeData(data({ packStates: [b] }), data({ packStates: [a] })).packStates[0]?.value).toEqual({ read: 2 });
+    const a: PackState = { lang: 'de', kind: 'unit', id: 'u01', value: { passed: 1 }, updatedAt: '2026-12-30T00:00:00Z' };
+    const b: PackState = { ...a, value: { passed: 2 }, updatedAt: '2026-12-31T00:00:00Z' };
+    expect(mergeData(data({ packStates: [a] }), data({ packStates: [b] })).packStates[0]?.value).toEqual({ passed: 2 });
+    expect(mergeData(data({ packStates: [b] }), data({ packStates: [a] })).packStates[0]?.value).toEqual({ passed: 2 });
+  });
+
+  it('文章的讀聽紀錄：聯集，同一筆只要有一邊說了就算說了', () => {
+    const phone: PackState = {
+      lang: 'de',
+      kind: 'text',
+      id: 'tx016',
+      value: { seen: [{ day: '2026-12-29', stage: 'first' }, { day: '2026-12-30', stage: 'again', said: true }] },
+      updatedAt: '2026-12-30T08:00:00Z',
+    };
+    const laptop: PackState = {
+      ...phone,
+      value: { seen: [{ day: '2026-12-29', stage: 'first', said: true }, { day: '2026-12-31', stage: 'free', mode: 'read' }] },
+      updatedAt: '2026-12-31T08:00:00Z',
+    };
+    const expected = {
+      seen: [
+        { day: '2026-12-29', stage: 'first', said: true },
+        { day: '2026-12-30', stage: 'again', said: true },
+        { day: '2026-12-31', stage: 'free', mode: 'read' },
+      ],
+    };
+    const ab = mergeData(data({ packStates: [phone] }), data({ packStates: [laptop] })).packStates[0];
+    const ba = mergeData(data({ packStates: [laptop] }), data({ packStates: [phone] })).packStates[0];
+    expect(ab?.value).toEqual(expected);
+    expect(ba?.value).toEqual(expected);
+    expect(ab?.updatedAt).toBe('2026-12-31T08:00:00Z');
+    // 同一份合併兩次，結果一樣。
+    const again = mergeData(data({ packStates: [ab as PackState] }), data({ packStates: [laptop] })).packStates[0];
+    expect(again?.value).toEqual(expected);
   });
 
   it('有疑問：at 較新的贏；今天碰過：聯集', () => {

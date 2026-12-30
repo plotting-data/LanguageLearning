@@ -1,10 +1,15 @@
 import { PLAN_STATE_KIND, readPlanProgress, type PlanDone } from './plan';
+import { TEXT_LOG_KIND, mergeTextLogs, readTextLog } from './reading';
 import type { Attempt, Flag, ItemState, PackState, RoundRecord, Settings, Touch } from './types';
 
 // 匯出檔的形狀，以及「合併」匯入的規則。全是純函式。
 
 export const EXPORT_FORMAT = 'langapp.export';
-export const EXPORT_VERSION = 1;
+/**
+ * 版本 2（1C）：每題狀態的階數到 7、多了 retired；作答紀錄多了 fresh；設定多了 anchor、oldPages。
+ * 版本 1 的檔不用轉換就能讀。舊版的站遇到版本 2 的檔會請使用者先更新。
+ */
+export const EXPORT_VERSION = 2;
 
 export interface ExportData {
   itemStates: ItemState[];
@@ -77,6 +82,11 @@ function newer<T>(stamp: (x: T) => string): (local: T, incoming: T) => T {
 }
 
 function mergePackState(local: PackState, incoming: PackState): PackState {
+  if (local.kind === TEXT_LOG_KIND) {
+    // 文章的讀聽紀錄：聯集。
+    const base = incoming.updatedAt > local.updatedAt ? incoming : local;
+    return { ...base, value: mergeTextLogs(readTextLog(local.value), readTextLog(incoming.value)) };
+  }
   if (local.kind !== PLAN_STATE_KIND) return newer<PackState>((s) => s.updatedAt)(local, incoming);
   // 週計畫勾選：聯集，同一項取較早的日期。
   const a = readPlanProgress(local.value).done;
@@ -95,7 +105,7 @@ function mergePackState(local: PackState, incoming: PackState): PackState {
  * - 每題狀態：updatedAt 較新的贏
  * - 作答紀錄、回合：以 id 聯集
  * - 有疑問：at 較新的贏
- * - 週計畫勾選：聯集；其他 packState：updatedAt 較新的贏
+ * - 週計畫勾選：聯集；文章的讀聽紀錄：聯集；其他 packState：updatedAt 較新的贏
  * - 今天碰過：聯集
  * - 設定：保留本機
  */

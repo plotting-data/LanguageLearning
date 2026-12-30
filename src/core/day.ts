@@ -49,3 +49,10 @@ export function diffDays(from: Day, to: Day): number {
 export function weekdayOf(day: Day): number {
   return new Date(toUtcMs(day)).getUTCDay();
 }
+
+/** day 所在那一週的七天，週一到週日。 */
+export function weekDays(day: Day): Day[] {
+  const sinceMonday = (weekdayOf(day) + 6) % 7;
+  const monday = addDays(day, -sinceMonday);
+  return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+}

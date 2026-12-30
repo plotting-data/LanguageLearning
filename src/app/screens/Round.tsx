@@ -1,5 +1,8 @@
+import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'preact/hooks';
-import { effectiveOk, isRoundComplete, roundScore } from '../../core/round';
+import { toDay } from '../../core/day';
+import { effectiveOk, finalResults, isRoundComplete, newItemScore, roundScore } from '../../core/round';
+import { suggestFor } from '../../core/schedule';
 import type { LangId, Status } from '../../core/types';
 import { useApp } from '../context';
 import { useSettings } from '../hooks';
@@ -13,6 +16,9 @@ import './round.css';
 // 這裡是「引擎」的畫面部分：下一題、結算、只重測錯題、標弱／標會、念答案。
 // 這一題怎麼問、怎麼顯示正解，交給 drill 的 render。
 // 沒有計時器、倒數、速度分數。
+//
+// 網址帶 path=1 的是「今天的路」的第一步：結算頁主要的按鈕是接第二步（聽今天這一篇），
+// 「只重測錯題」放在旁邊。彈性日只有第一步，所以主要的按鈕是「今天先到這裡」。
 
 type Stage =
   | { kind: 'loading' }
@@ -188,12 +194,20 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
     );
   }
 
+  // 今天的路的第一步：做完之後往哪裡走。
+  const onPath = query.path !== undefined;
+  const suggestion = suggestFor(settings?.schedule ?? {}, toDay(clock.now()));
+  const textHref = onPath && stage.pack.def.files.text !== undefined ? hashFor([lang, 'today']) : undefined;
+  const path: PathNext | undefined = onPath
+    ? { textHref, textIsMain: textHref !== undefined && !suggestion.flex && suggestion.lang === lang }
+    : undefined;
+
   if (stage.kind === 'empty') {
     return (
       <div class="page">
         <header class="topbar">
-          <a class="back" href={hashFor([lang])}>
-            ‹ {stage.pack.def.name}
+          <a class="back" href={path ? hashFor([]) : hashFor([lang])}>
+            ‹ {path ? '首頁' : stage.pack.def.name}
           </a>
         </header>
         <p class="empty">
@@ -201,9 +215,13 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
             ? '今天沒有到期的題目，目前這一段也沒有還沒練過的。'
             : '這個範圍裡沒有可以出的題目。'}
         </p>
-        <a class="btn" href={hashFor([lang])}>
-          回{stage.pack.def.name}
-        </a>
+        {path ? (
+          <PathButtons path={path} />
+        ) : (
+          <a class="btn" href={hashFor([lang])}>
+            回{stage.pack.def.name}
+          </a>
+        )}
       </div>
     );
   }
@@ -218,6 +236,7 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
         pack={stage.pack}
         session={active}
         saveError={saveError}
+        path={path}
         onMark={onMark}
         onRetest={() =>
           void start({
@@ -237,11 +256,20 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
   const verdict = state.phase === 'feedback' ? active.answers[state.index]?.verdict : undefined;
   const last = isRoundComplete(state);
   const answerShown = state.phase === 'ask' && revealed === item.question.qid;
+  // 新題第一次答錯：不算弱，這一輪最後再問一次。再問的那幾題排在原本的題目後面。
+  const freshMiss = state.phase === 'feedback' && state.results[state.index]?.fresh === true;
+  const askingAgain = state.index >= state.base;
+  // 自評的練習沒有回饋畫面：按完對錯就到下一題了。上一題是新題又按了「錯」的話，
+  // 說明放在這一題上面，不然只會看到題數默默多了一題。
+  const previousFreshMiss =
+    state.phase === 'ask' &&
+    state.results[state.index - 1]?.fresh === true &&
+    active.itemAt(state.index - 1)?.drill.selfRated === true;
 
   return (
     <div class="page round">
       <header class="topbar">
-        <a class="back" href={hashFor([lang])} aria-label="離開這一輪">
+        <a class="back" href={path ? hashFor([]) : hashFor([lang])} aria-label="離開這一輪">
           ‹ 離開
         </a>
         <span class="title round-label">{active.scopeLabel}</span>
@@ -250,6 +278,8 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
         </span>
       </header>
       <main class="stack">
+        {previousFreshMiss && <p class="notice">上一題是新題，第一次不算。這一輪的最後會再問一次。</p>}
+        {askingAgain && <p class="muted small round-again">剛剛的新題，再問一次。</p>}
         {/* key 用 drill：同一種練習連著出時沿用同一個畫面（輸入框不重建），換練習才重建。 */}
         <View key={item.drill.id} q={item.question} phase={state.phase} verdict={verdict} onAnswer={onAnswer} onReveal={onReveal} />
         {answerShown && (
@@ -274,6 +304,7 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
             </button>
           </div>
         )}
+        {freshMiss && <p class="notice">這是新題，第一次不算。這一輪的最後會再問一次。</p>}
         {noVoice && (
           <p class="notice">
             這台裝置沒有{stage.pack.def.name}語音，所以沒有念出來。可以到系統設定下載語音，或在
@@ -288,18 +319,61 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
   );
 }
 
+/** 今天的路的第一步做完之後往哪裡走。 */
+interface PathNext {
+  /** 聽今天這一篇的網址。這個語言沒有文章就沒有。 */
+  textHref: string | undefined;
+  /** 接第二步是不是主要的按鈕。彈性日只有第一步，所以不是。 */
+  textIsMain: boolean;
+}
+
+/** 今天的路：第一步之後的兩顆按鈕。每個畫面只有一顆主要的。 */
+function PathButtons({ path, children }: { path: PathNext; children?: ComponentChildren }) {
+  const home = hashFor([]);
+  if (path.textHref !== undefined && path.textIsMain) {
+    return (
+      <div class="stack">
+        <a class="btn pri" href={path.textHref}>
+          接著聽今天這一篇
+        </a>
+        {children}
+        <a class="btn" href={home}>
+          今天先到這裡
+        </a>
+      </div>
+    );
+  }
+  return (
+    <div class="stack">
+      <a class="btn pri" href={home}>
+        今天先到這裡
+      </a>
+      {children}
+      {path.textHref !== undefined && (
+        <a class="btn" href={path.textHref}>
+          接著聽一篇
+        </a>
+      )}
+    </div>
+  );
+}
+
 interface SummaryProps {
   lang: LangId;
   pack: LoadedPack;
   session: RoundSession;
   saveError: string | undefined;
+  /** 這一輪是今天的路的第一步。 */
+  path: PathNext | undefined;
   onMark(index: number, mark: Status): void;
   onRetest(): void;
   onAgain(): void;
 }
 
-function Summary({ lang, pack, session, saveError, onMark, onRetest, onAgain }: SummaryProps) {
+function Summary({ lang, pack, session, saveError, path, onMark, onRetest, onAgain }: SummaryProps) {
+  // 分數只算不是新題的。新題另外一行：第一次見面答不出來不算弱。
   const { correct, total } = roundScore(session.state);
+  const fresh = newItemScore(session.state);
   const wrong = session.wrongItems().length;
   const headingRef = useRef<HTMLHeadingElement>(null);
   const textLang = pack.def.speech.locale.split('-')[0];
@@ -311,28 +385,42 @@ function Summary({ lang, pack, session, saveError, onMark, onRetest, onAgain }: 
   return (
     <div class="page">
       <header class="topbar">
-        <a class="back" href={hashFor([lang])}>
-          ‹ {pack.def.name}
+        <a class="back" href={path ? hashFor([]) : hashFor([lang])}>
+          ‹ {path ? '首頁' : pack.def.name}
         </a>
         <span class="title round-label">{session.scopeLabel}</span>
       </header>
       <main class="stack">
+        {path && <p class="notice good">今天算數了。</p>}
         <section class="card summary-score">
-          <h1 ref={headingRef} tabIndex={-1} class="summary-number" aria-label={`這一輪答對 ${correct} 題，共 ${total} 題`}>
-            {correct}／{total}
-          </h1>
+          {total > 0 ? (
+            <h1 ref={headingRef} tabIndex={-1} class="summary-number" aria-label={`這一輪答對 ${correct} 題，共 ${total} 題`}>
+              {correct}／{total}
+            </h1>
+          ) : (
+            <h1 ref={headingRef} tabIndex={-1} class="summary-number" aria-label={`這一輪都是新題，共 ${fresh.total} 題`}>
+              新題 {fresh.total} 題
+            </h1>
+          )}
+          {fresh.total > 0 && (
+            <p class="muted small">
+              {total > 0 && `另外有新題 ${fresh.total} 題，不算在上面：`}第一次就會 {fresh.first} 題
+              {fresh.later > 0 && `，再問一次會了 ${fresh.later} 題`}。
+            </p>
+          )}
           <p class="muted small">打錯字的可以改標「會」，猜對的可以改標「弱」。</p>
         </section>
 
         <div class="list">
-          {session.state.results.map((result) => {
-            const item = session.items[result.index];
+          {/* 一題一列。新題再問過的，列的是再問的那一次。 */}
+          {finalResults(session.state).map((result) => {
+            const item = session.itemAt(result.index);
             const record = session.answers[result.index];
             if (!item || !record) return null;
             const { prompt, answer } = item.drill.summarize(item.question);
             const ok = effectiveOk(result);
             return (
-              <div key={item.question.qid} class="list-row summary-row">
+              <div key={result.itemId} class="list-row summary-row">
                 <span class={`summary-mark ${ok ? 'ok' : 'bad'}`} aria-hidden="true">
                   {ok ? '✓' : '✗'}
                 </span>
@@ -341,6 +429,7 @@ function Summary({ lang, pack, session, saveError, onMark, onRetest, onAgain }: 
                   <p class="summary-answer de" lang={textLang}>
                     {answer}
                   </p>
+                  {result.isNew && <p class="muted small">{result.again ? '新題，第一次不會，這是再問的那一次' : '新題'}</p>}
                   {/* 自評的練習可以用說的，沒打字不算沒作答。 */}
                   {!result.ok && (record.typed.trim() !== '' || !item.drill.selfRated) && (
                     <p class="muted small">你打的：{record.typed.trim() === '' ? '（沒有作答）' : record.typed}</p>
@@ -361,19 +450,29 @@ function Summary({ lang, pack, session, saveError, onMark, onRetest, onAgain }: 
 
         {saveError && <p class="notice bad">標記沒有存成功：{saveError}</p>}
 
-        <div class="stack">
-          {wrong > 0 && (
-            <button type="button" class="btn pri" onClick={onRetest}>
-              只重測錯題（{wrong} 題）
+        {path ? (
+          <PathButtons path={path}>
+            {wrong > 0 && (
+              <button type="button" class="btn" onClick={onRetest}>
+                只重測錯題（{wrong} 題）
+              </button>
+            )}
+          </PathButtons>
+        ) : (
+          <div class="stack">
+            {wrong > 0 && (
+              <button type="button" class="btn pri" onClick={onRetest}>
+                只重測錯題（{wrong} 題）
+              </button>
+            )}
+            <button type="button" class={wrong > 0 ? 'btn' : 'btn pri'} onClick={onAgain}>
+              再一輪
             </button>
-          )}
-          <button type="button" class={wrong > 0 ? 'btn' : 'btn pri'} onClick={onAgain}>
-            再一輪
-          </button>
-          <a class="btn" href={hashFor([lang])}>
-            回{pack.def.name}
-          </a>
-        </div>
+            <a class="btn" href={hashFor([lang])}>
+              回{pack.def.name}
+            </a>
+          </div>
+        )}
       </main>
     </div>
   );

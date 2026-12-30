@@ -95,6 +95,11 @@ export const TextItemSchema = itemSchema('text', {
   lines: z.array(TextLineSchema).min(1),
   /** 重述時給的關鍵字。 */
   keywords: z.array(TextSchema).min(1).optional(),
+  /**
+   * 今天的路第三步「說一句」用哪一行：line 是第幾行（從 1 算），hint 是一句中文提示（例如「換成你自己的工作」）。
+   * 沒寫就用第一行。
+   */
+  say: z.strictObject({ line: z.number().int().min(1), hint: TextSchema.optional() }).optional(),
 });
 export type TextItem = z.infer<typeof TextItemSchema>;
 export type TextLine = z.infer<typeof TextLineSchema>;
@@ -154,5 +159,10 @@ export const PackSchema = z.strictObject({
   labels: z.record(z.string(), z.record(z.string(), TextSchema)),
   /** 題型的預設選項，例如德文格填空各種冠詞的五個選項。 */
   options: z.record(z.string(), z.array(TextSchema).min(2)).optional(),
+  /**
+   * 核心集：今天的複習先顧這些題。ids 的順序就是新題進來的順序；limit 是上限。
+   * 每個 id 都要是出得了題的項目（validate:content 會查）。
+   */
+  core: z.strictObject({ limit: z.number().int().min(1), ids: z.array(IdSchema) }).optional(),
 });
 export type PackMeta = z.infer<typeof PackSchema>;

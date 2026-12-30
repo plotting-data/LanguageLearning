@@ -2,15 +2,16 @@ import { useEffect, useReducer, useRef, useState } from 'preact/hooks';
 import { toDay } from '../../core/day';
 import { countData, type DataCounts, type ExportFile, type ImportMode, type ImportReport } from '../../core/transfer';
 import { SPEECH_RATES, type LangId, type Settings as SettingsData, type ThemeChoice } from '../../core/types';
-import { AVAILABLE_LANGS, loadLangPack } from '../../packs/registry';
+import { AVAILABLE_LANGS, LANGS, hasLangPack, loadLangPack } from '../../packs/registry';
 import type { LangPack } from '../../packs/types';
 import { useApp } from '../context';
 import { useLoad, useSettings } from '../hooks';
 import { hashFor } from '../router';
 import { ensureDefaultVoice, speakOptions } from '../services/speech';
+import { safeOldPage } from '../services/today';
 import { buildExport, downloadText, readImport, shareText } from '../services/transfer';
 
-// 設定：語音、外觀、匯出匯入、版本。
+// 設定：首頁（那一句、舊頁面的網址）、語音、外觀、匯出匯入、版本。
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -30,6 +31,88 @@ function CountList({ counts }: { counts: DataCounts }) {
     <p class="small">
       {COUNT_LABELS.map(([key, label]) => `${label} ${counts[key]}`).join(' · ')}
     </p>
+  );
+}
+
+/**
+ * 首頁用的兩樣東西：
+ * - 自己寫的那一句（每天＿＿之後做三步）。事先講好什麼時候做，顯示在「開始」下面。
+ * - 還沒有語言包的語言，舊頁面的網址。只存在這台裝置上（和匯出檔裡），不進公開的 repo。
+ * 打完離開那一格（或按 Enter）才存。
+ */
+function HomeSetting({ settings, patch }: { settings: SettingsData; patch(change: Partial<SettingsData>): void }) {
+  // 打了但不合格、所以沒有存的網址。留在格子裡讓使用者改，不要一按就清掉。
+  const [rejected, setRejected] = useState<Partial<Record<LangId, string>>>({});
+  const others = LANGS.filter((l) => !hasLangPack(l.id));
+
+  const saveOldPage = (lang: LangId, raw: string) => {
+    const value = raw.trim();
+    const { [lang]: _old, ...rest } = settings.oldPages;
+    const { [lang]: _bad, ...stillRejected } = rejected;
+    if (value === '') {
+      setRejected(stillRejected);
+      patch({ oldPages: rest });
+      return;
+    }
+    const url = safeOldPage(value);
+    if (url === undefined) {
+      setRejected({ ...stillRejected, [lang]: raw });
+      return;
+    }
+    setRejected(stillRejected);
+    patch({ oldPages: { ...rest, [lang]: url } });
+  };
+
+  return (
+    <section class="card stack" aria-label="首頁">
+      <h2 class="card-title">首頁</h2>
+      <label class="stack">
+        <span class="small muted">每天什麼時候做？自己寫一句，會顯示在「開始」下面。</span>
+        <input
+          class="field"
+          type="text"
+          name="anchor"
+          maxLength={60}
+          autocomplete="off"
+          placeholder="例：早上咖啡之後做三步"
+          value={settings.anchor}
+          onChange={(event) => patch({ anchor: event.currentTarget.value.trim() })}
+        />
+      </label>
+      {others.length > 0 && (
+        <div class="stack">
+          <span class="small muted">
+            還在舊頁面練的語言：貼上舊頁面的網址，首頁就能直接開。網址只存在這台裝置上。
+          </span>
+          {others.map((l) => (
+            <div key={l.id} class="stack">
+              <label class="stack">
+                <span>{l.name}的舊頁面</span>
+                <input
+                  class="field"
+                  type="url"
+                  inputMode="url"
+                  name={`old-${l.id}`}
+                  autocomplete="off"
+                  autocapitalize="off"
+                  placeholder="https://…"
+                  value={rejected[l.id] ?? settings.oldPages[l.id] ?? ''}
+                  aria-invalid={rejected[l.id] !== undefined}
+                  aria-describedby={rejected[l.id] !== undefined ? `old-${l.id}-error` : undefined}
+                  onChange={(event) => saveOldPage(l.id, event.currentTarget.value)}
+                />
+              </label>
+              {/* 錯誤訊息放在 label 外面，不然它會變成這一格名字的一部分。 */}
+              {rejected[l.id] !== undefined && (
+                <p id={`old-${l.id}-error`} class="notice bad">
+                  網址要以 https:// 開頭，中間不能有空白。這一格沒有存。
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -273,6 +356,8 @@ export function Settings() {
           <p class="empty">載入中…</p>
         ) : (
           <>
+            <HomeSetting settings={settings} patch={patch} />
+
             <section class="card stack" aria-label="語音">
               <h2 class="card-title">語音</h2>
               {packs.status === 'ready' &&

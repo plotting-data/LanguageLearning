@@ -15,6 +15,10 @@
       {"text": "Oft lerne ich Deutsch mit Claude.", "zh": "我常常跟 Claude 學德文。", "from": "s007"}
     ],
     "keywords": ["Ich bin …", "Jahre alt", "kommen aus", "arbeiten bei", "können … sprechen", "Oft lerne ich"],
+    "say": {
+      "line": 7,
+      "hint": "換成你常做的另一件事：Oft … ich …"
+    },
     "order": 16,
     "addedOn": "2026-12-30",
     "rev": 1
@@ -43,6 +47,10 @@
       {"text": "Ich habe einen Teppich.", "zh": "我有一張地毯。", "from": "s032"}
     ],
     "keywords": ["Ich habe einen / eine / ein …", "zwei Tische", "klein / groß", "Wo ist …?", "Hast du …?", "keinen / kein / keine"],
+    "say": {
+      "line": 4,
+      "hint": "換成你房間裡的另一樣東西，再說它是大是小"
+    },
     "order": 17,
     "addedOn": "2026-12-30",
     "rev": 1

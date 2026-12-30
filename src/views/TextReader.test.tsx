@@ -46,6 +46,61 @@ function props(id: string, over: Partial<TextReaderProps> = {}): TextReaderProps
 const lines = () => Array.from(document.querySelectorAll('.tlines > li')) as HTMLElement[];
 const word = (text: string) => screen.getByRole('button', { name: text });
 
+describe('文章：排版', () => {
+  it('字後面緊跟著的標點和它綁在一起，不會只有一個句號掉到下一行；整行的字不變', () => {
+    render(<TextReader {...props('tx001')} />);
+    const first = lines()[0] as HTMLElement;
+    const text = first.querySelector('.ttext') as HTMLElement;
+    expect(text.textContent).toBe('Hallo! Woher kommst du?');
+    expect(Array.from(text.querySelectorAll('.tgroup')).map((g) => g.textContent)).toEqual(['Hallo!', 'Woher', 'kommst', 'du?']);
+    // 標點不在按鈕裡：點的還是那個字。
+    expect(within(first).getByRole('button', { name: 'Hallo' })).toBeTruthy();
+    expect(within(first).getByRole('button', { name: 'du' })).toBeTruthy();
+  });
+
+  it('逗號、連字號也一樣', () => {
+    render(<TextReader {...props('tx010')} />);
+    const text = (lines()[0] as HTMLElement).querySelector('.ttext') as HTMLElement;
+    expect(text.textContent).toBe('Ich steige jetzt in die U-Bahn ein.');
+    expect(Array.from(text.querySelectorAll('.tgroup')).map((g) => g.textContent)).toEqual(['Ich', 'steige', 'jetzt', 'in', 'die', 'U-Bahn', 'ein.']);
+  });
+});
+
+describe('文章：讀完了、聽完了', () => {
+  it('沒給 onDone 就沒有那顆按鈕', () => {
+    render(<TextReader {...props('tx010')} />);
+    expect(screen.queryByRole('button', { name: '讀完了' })).toBeNull();
+  });
+
+  it('讀：最下面有「讀完了」，按了才通知外面；聽的那一顆是「聽完了」', () => {
+    const onDone = vi.fn();
+    const view = render(<TextReader {...props('tx010', { onDone })} />);
+    expect(onDone).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '讀完了' }));
+    expect(onDone).toHaveBeenCalledWith('read');
+
+    view.rerender(<TextReader {...props('tx010', { onDone, mode: 'listen' })} />);
+    expect(screen.queryByRole('button', { name: '讀完了' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '聽完了' }));
+    expect(onDone).toHaveBeenLastCalledWith('listen');
+  });
+
+  it('今天記過了：按鈕換成一行字；另一種模式的還在', () => {
+    const view = render(<TextReader {...props('tx010', { onDone: () => {}, doneToday: ['read'] })} />);
+    expect(screen.getByText('今天讀過這一篇了。')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '讀完了' })).toBeNull();
+    view.rerender(<TextReader {...props('tx010', { onDone: () => {}, doneToday: ['read'], mode: 'listen' })} />);
+    expect(screen.getByRole('button', { name: '聽完了' })).toBeTruthy();
+  });
+
+  it('重述和你來說沒有這顆按鈕（那兩種不算讀到）', () => {
+    const view = render(<TextReader {...props('tx001', { onDone: () => {}, mode: 'retell' })} />);
+    expect(screen.queryByRole('button', { name: /完了$/ })).toBeNull();
+    view.rerender(<TextReader {...props('tx001', { onDone: () => {}, mode: 'speak' })} />);
+    expect(screen.queryByRole('button', { name: /完了$/ })).toBeNull();
+  });
+});
+
 describe('文章：模式', () => {
   it('對話有四種模式；短文沒有「你來說」', () => {
     const { unmount } = render(<TextReader {...props('tx001')} />);

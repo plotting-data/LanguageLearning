@@ -158,6 +158,8 @@ export const DE_ITEM_FILES = [
   'texts',
 ] as const;
 export type DeItemFile = (typeof DE_ITEM_FILES)[number];
+/** 有練習會出題的檔。核心集只能列這些檔裡的項目。 */
+const DE_DRILL_FILES: readonly DeItemFile[] = ['nouns', 'verbs', 'cases', 'orders', 'times', 'numbers', 'sentences'];
 export const DE_OBJECT_FILES = ['pack', 'plan'] as const;
 
 /** 每種型態的 id 前綴。 */
@@ -309,6 +311,27 @@ export function validateDe(files: Record<string, unknown>): { issues: Issue[]; c
         issues.push({ file: 'pack.json', path: `options.${art}`, message: '格填空需要這一組預設選項' });
       }
     }
+    // 核心集：每個 id 都要是出得了題的項目，不重複，不超過上限。
+    if (pack.core) {
+      const seen = new Set<string>();
+      pack.core.ids.forEach((id, i) => {
+        const path = `core.ids.${i}`;
+        const file = idFile.get(id);
+        if (!file) issues.push({ file: 'pack.json', path, message: `${id} 不在內容裡` });
+        else if (!DE_DRILL_FILES.includes(file)) {
+          issues.push({ file: 'pack.json', path, message: `${id} 是 ${file}.json 的項目，沒有練習會出它` });
+        }
+        if (seen.has(id)) issues.push({ file: 'pack.json', path, message: `${id} 重複` });
+        seen.add(id);
+      });
+      if (pack.core.ids.length > pack.core.limit) {
+        issues.push({
+          file: 'pack.json',
+          path: 'core',
+          message: `核心集有 ${pack.core.ids.length} 題，超過上限 ${pack.core.limit}。一次 10 題顧得到的題數有限（LEARNING.md）。`,
+        });
+      }
+    }
   }
 
   for (const n of nouns) {
@@ -409,6 +432,9 @@ export function validateDe(files: Record<string, unknown>): { issues: Issue[]; c
 
   // 文章：來源句要存在；有沒有說話者要和 kind 一致。
   for (const t of texts) {
+    if (t.say !== undefined && t.say.line > t.lines.length) {
+      issues.push({ file: 'texts.json', id: t.id, path: 'say.line', message: `這一篇只有 ${t.lines.length} 行，沒有第 ${t.say.line} 行` });
+    }
     t.lines.forEach((line, i) => {
       if (line.from !== undefined) refs('texts.json', t.id, `lines.${i}.from`, [line.from], 'sentences');
     });

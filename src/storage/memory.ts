@@ -60,8 +60,12 @@ export class MemoryStorage implements StorageAdapter {
     return clone([...this.itemStates.values()].filter((s) => s.lang === lang));
   }
 
-  async recordAnswer(input: { attempt: Attempt; state: ItemState }): Promise<void> {
+  async recordAnswer(input: { attempt: Attempt; state?: ItemState }): Promise<void> {
     this.attempts.set(input.attempt.id, clone(input.attempt));
+    if (!input.state) {
+      this.emit('attempts');
+      return;
+    }
     this.putState(input.state);
     this.emit('attempts', 'itemState');
   }

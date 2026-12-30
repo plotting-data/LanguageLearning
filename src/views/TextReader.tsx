@@ -11,6 +11,9 @@ import './views.css';
 //   speak   你來說：對方的台詞自動播，我的台詞只給中文（對話才有）。
 // 沒有計時，也不批改；不出題、不寫作答紀錄。播音由外面傳進來的 callback 負責。
 // 會播音的那一塊（行列表、你來說）從畫面上拿掉時會通知外面停，所以不會有「聽得到、但畫面上找不到停止鍵」的時候。
+//
+// 讀和聽的最下面有一顆「讀完了」「聽完了」：按了才通知外面記一筆（onDone）。只是點開看一眼不算。
+// 今天的路（TextPath.tsx）把這裡的幾塊接成一步一步，所以 LineRow、Retell、Roleplay 也給它用。
 
 export const TEXT_MODES = ['read', 'listen', 'retell', 'speak'] as const;
 export type TextMode = (typeof TEXT_MODES)[number];
@@ -28,13 +31,11 @@ export interface PlayHandlers {
   done(): void;
 }
 
-export interface TextReaderProps {
+/** 一篇文章加上播音與查字的 callback：每一塊都要的東西。 */
+export interface ReaderCore {
   /** 文章是哪個語言（de、es…）。 */
   lang: string;
   text: TextItem;
-  mode: TextMode;
-  /** 換模式的網址。 */
-  modeHref(mode: TextMode): string;
   /** 查一個字：題庫裡對得到的名詞、動詞。line 是它所在的那一行。 */
   gloss(word: string, line: string): GlossHit[];
   /** 念一句。要在點擊的同步呼叫裡叫。 */
@@ -42,6 +43,16 @@ export interface TextReaderProps {
   /** 連播：照順序念這幾句。要在點擊的同步呼叫裡叫。 */
   onPlayAll(texts: readonly string[], on: PlayHandlers): void;
   onStop(): void;
+}
+
+export interface TextReaderProps extends ReaderCore {
+  mode: TextMode;
+  /** 換模式的網址。 */
+  modeHref(mode: TextMode): string;
+  /** 按了「讀完了」或「聽完了」。沒給就不顯示那顆按鈕。 */
+  onDone?(mode: 'read' | 'listen'): void;
+  /** 今天已經記過的：讀、聽。按鈕會換成一行字。 */
+  doneToday?: readonly ('read' | 'listen')[];
 }
 
 /** 這篇能不能「你來說」：要是對話，而且至少兩個說話者。 */
@@ -55,13 +66,19 @@ export function canRoleplay(text: TextItem): boolean {
  * 而新的畫面上不一定有地方可以按停止。
  * 用 layout effect：它的收尾在拿掉的當下就跑，一般的 effect 會晚一點。
  */
-function useStopWhenRemoved(onStop: () => void): void {
+export function useStopWhenRemoved(onStop: () => void): void {
   const latest = useRef(onStop);
   latest.current = onStop;
   useLayoutEffect(() => () => latest.current(), []);
 }
 
 // ───────── 一行 ─────────
+
+/** 緊跟在一個字後面、還沒遇到空白之前的標點（句號、逗號、問號…）。 */
+function trailingMarks(token: { text: string; word: boolean } | undefined): string {
+  if (!token || token.word) return '';
+  return /^\S+/.exec(token.text)?.[0] ?? '';
+}
 
 interface LineRowProps {
   lang: string;
@@ -77,10 +94,10 @@ interface LineRowProps {
   onSelect(token: number | null): void;
   onReveal(): void;
   onPlay(): void;
-  gloss: TextReaderProps['gloss'];
+  gloss: ReaderCore['gloss'];
 }
 
-function LineRow({ lang, line, index, shown, withZh, playing, selected, onSelect, onReveal, onPlay, gloss }: LineRowProps) {
+export function LineRow({ lang, line, index, shown, withZh, playing, selected, onSelect, onReveal, onPlay, gloss }: LineRowProps) {
   const tokens = tokenizeLine(line.text);
   const word = selected !== null ? tokens[selected]?.text : undefined;
   const hits = word !== undefined ? gloss(word, line.text) : [];
@@ -101,15 +118,20 @@ function LineRow({ lang, line, index, shown, withZh, playing, selected, onSelect
       <div class="tbody">
         {shown ? (
           <p class="ttext" lang={lang}>
-            {tokens.map((token, i) =>
-              token.word ? (
-                <button key={i} type="button" class={`tword${selected === i ? ' sel' : ''}`} aria-pressed={selected === i} onClick={() => onSelect(selected === i ? null : i)}>
-                  {token.text}
-                </button>
-              ) : (
-                token.text
-              ),
-            )}
+            {tokens.map((token, i) => {
+              // 字後面緊跟著的標點和它綁在一起，才不會只有一個句號掉到下一行。
+              if (token.word) {
+                return (
+                  <span key={i} class="tgroup">
+                    <button type="button" class={`tword${selected === i ? ' sel' : ''}`} aria-pressed={selected === i} onClick={() => onSelect(selected === i ? null : i)}>
+                      {token.text}
+                    </button>
+                    {trailingMarks(tokens[i + 1])}
+                  </span>
+                );
+              }
+              return i > 0 && tokens[i - 1]?.word ? token.text.slice(trailingMarks(token).length) : token.text;
+            })}
           </p>
         ) : (
           <button type="button" class="tmask" onClick={onReveal}>
@@ -146,7 +168,7 @@ function LineRow({ lang, line, index, shown, withZh, playing, selected, onSelect
 
 // ───────── 讀、聽 ─────────
 
-function Lines({ props, masked }: { props: TextReaderProps; masked: boolean }) {
+function Lines({ props, masked }: { props: ReaderCore; masked: boolean }) {
   const lines = props.text.lines;
   const [selected, setSelected] = useState<{ line: number; token: number } | null>(null);
   const [playing, setPlaying] = useState<number | null>(null);
@@ -208,7 +230,7 @@ function Lines({ props, masked }: { props: TextReaderProps; masked: boolean }) {
 
 // ───────── 重述 ─────────
 
-function Retell({ props }: { props: TextReaderProps }) {
+export function Retell({ props }: { props: ReaderCore }) {
   const [shown, setShown] = useState(false);
   const keywords = props.text.keywords ?? [];
   return (
@@ -236,7 +258,8 @@ function Retell({ props }: { props: TextReaderProps }) {
 
 // ───────── 你來說 ─────────
 
-function Roleplay({ props }: { props: TextReaderProps }) {
+/** onFinished：今天的路用。說完一輪之後，主要的按鈕變成「做完了」。 */
+export function Roleplay({ props, onFinished }: { props: ReaderCore; onFinished?: () => void }) {
   const lines = props.text.lines;
   const speakers = speakersOf(lines);
   const [me, setMe] = useState(defaultRole(lines) ?? '');
@@ -343,7 +366,12 @@ function Roleplay({ props }: { props: TextReaderProps }) {
         <>
           <p class="notice good">這一輪說完了。</p>
           <div class="row">
-            <button type="button" class="btn pri wide" onClick={start}>
+            {onFinished && (
+              <button type="button" class="btn pri wide" onClick={onFinished}>
+                做完了
+              </button>
+            )}
+            <button type="button" class={onFinished ? 'btn' : 'btn pri wide'} onClick={start}>
               再一次
             </button>
             <button type="button" class="btn" onClick={reset}>
@@ -394,6 +422,22 @@ export function TextReader(props: TextReaderProps) {
       {mode === 'listen' && <Lines key={key} props={props} masked />}
       {mode === 'retell' && <Retell key={key} props={props} />}
       {mode === 'speak' && <Roleplay key={key} props={props} />}
+      {(mode === 'read' || mode === 'listen') && props.onDone && (
+        <DoneRow mode={mode} done={props.doneToday?.includes(mode) === true} onDone={props.onDone} />
+      )}
+    </div>
+  );
+}
+
+/** 「讀完了」「聽完了」：按了才記一筆。今天記過了就只寫一行字。 */
+function DoneRow({ mode, done, onDone }: { mode: 'read' | 'listen'; done: boolean; onDone(mode: 'read' | 'listen'): void }) {
+  const verb = mode === 'read' ? '讀' : '聽';
+  if (done) return <p class="notice good">今天{verb}過這一篇了。</p>;
+  return (
+    <div class="row">
+      <button type="button" class="btn wide" onClick={() => onDone(mode)}>
+        {verb}完了
+      </button>
     </div>
   );
 }

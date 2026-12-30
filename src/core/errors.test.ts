@@ -43,6 +43,13 @@ describe('countsAsWrong：這筆作答算不算錯', () => {
   it('猜對但標成「弱」的算錯', () => {
     expect(countsAsWrong({ ok: true, overridden: 'weak' })).toBe(true);
   });
+
+  it('新題第一次見面就答錯的那一筆不算：還沒學過，不是哪一種錯', () => {
+    expect(countsAsWrong({ ok: false, fresh: true })).toBe(false);
+    const result = tallyErrors(PATTERNS, [attempt({ itemId: 'c001', fresh: true }), attempt({ itemId: 'c001' })]);
+    expect(byId(result).e01).toEqual([2, 1]);
+    expect(result.practiceTotal).toBe(1);
+  });
 });
 
 describe('tallyErrors：把練習錯題歸到模式', () => {

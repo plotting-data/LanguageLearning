@@ -108,7 +108,7 @@ describe('設定：匯入', () => {
 
     expect(await screen.findByText('langapp-2026-12-30.json')).toBeTruthy();
     expect(screen.getByText(/題目狀態 2 · 作答紀錄 2/)).toBeTruthy();
-    expect(screen.getByText(/格式版本 1/)).toBeTruthy();
+    expect(screen.getByText(/格式版本 2/)).toBeTruthy();
     // 還沒按之前什麼都沒動。
     expect(await services.storage.getItemStates('de')).toHaveLength(1);
 
@@ -197,14 +197,70 @@ describe('外觀', () => {
   });
 });
 
+describe('設定：首頁', () => {
+  it('自己寫的那一句：打完離開那一格才存，前後的空白拿掉', async () => {
+    const services = makeServices();
+    await shown(services);
+    const field = screen.getByPlaceholderText(/早上咖啡之後做三步/) as HTMLInputElement;
+    expect(field.value).toBe('');
+    fireEvent.change(field, { target: { value: '  睡前刷牙之後做三步 ' } });
+    await waitFor(async () => expect((await services.storage.getSettings()).anchor).toBe('睡前刷牙之後做三步'));
+  });
+
+  it('舊頁面的網址：還沒有語言包的三個語言各一格；https 開頭才存', async () => {
+    const services = makeServices();
+    await shown(services);
+    const labels = ['英文的舊頁面', '日文的舊頁面', '西文的舊頁面'];
+    for (const label of labels) expect(screen.getByLabelText(label)).toBeTruthy();
+    expect(screen.queryByLabelText('德文的舊頁面')).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('英文的舊頁面'), { target: { value: ' https://example.com/en ' } });
+    await waitFor(async () => expect((await services.storage.getSettings()).oldPages).toEqual({ en: 'https://example.com/en' }));
+
+    fireEvent.change(screen.getByLabelText('日文的舊頁面'), { target: { value: 'javascript:alert(1)' } });
+    expect(await screen.findByText(/網址要以 https:\/\/ 開頭/)).toBeTruthy();
+    // 不合格的沒有存，但打的字留在格子裡讓人改。
+    expect((screen.getByLabelText('日文的舊頁面') as HTMLInputElement).value).toBe('javascript:alert(1)');
+    expect(screen.getByLabelText('日文的舊頁面').getAttribute('aria-invalid')).toBe('true');
+    fireEvent.change(screen.getByLabelText('日文的舊頁面'), { target: { value: 'http://example.com/ja' } });
+    expect((await services.storage.getSettings()).oldPages).toEqual({ en: 'https://example.com/en' });
+
+    // 改對了：存起來，錯誤訊息消失。
+    fireEvent.change(screen.getByLabelText('日文的舊頁面'), { target: { value: 'https://example.com/ja' } });
+    await waitFor(async () =>
+      expect((await services.storage.getSettings()).oldPages).toEqual({ en: 'https://example.com/en', ja: 'https://example.com/ja' }),
+    );
+    expect(screen.queryByText(/網址要以 https:\/\/ 開頭/)).toBeNull();
+    expect(screen.getByLabelText('日文的舊頁面').getAttribute('aria-invalid')).toBe('false');
+  });
+
+  it('把網址清空就是拿掉；其他語言的不動', async () => {
+    const services = makeServices();
+    await services.storage.patchSettings({ oldPages: { en: 'https://example.com/en', ja: 'https://example.com/ja' } });
+    await shown(services);
+    expect((screen.getByLabelText('日文的舊頁面') as HTMLInputElement).value).toBe('https://example.com/ja');
+    fireEvent.change(screen.getByLabelText('英文的舊頁面'), { target: { value: '' } });
+    await waitFor(async () => expect((await services.storage.getSettings()).oldPages).toEqual({ ja: 'https://example.com/ja' }));
+  });
+});
+
 describe('路由', () => {
-  it('首頁列出德文和到期數；開始按鈕直接進今天的複習', async () => {
+  it('首頁寫今天是哪個語言；開始按鈕直接進今天的路的第一步；不寫累計的到期數', async () => {
     const services = makeServices();
     await services.storage.setItemState(state('n001', { due: '2026-12-30' }));
     window.location.hash = '#/';
     renderWith(services, <App />);
-    expect(await screen.findByText('到期 1')).toBeTruthy();
-    expect(screen.getByRole('link', { name: '開始' }).getAttribute('href')).toBe('#/de/round?src=due');
+    expect(await screen.findByRole('heading', { name: '今天：德文' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: '開始' }).getAttribute('href')).toBe('#/de/round?src=due&path=1');
+    expect(document.body.textContent).not.toMatch(/到期 ?\d/);
+  });
+
+  it('#/de/today 是今天這一篇；這個測試語言包沒有文章，所以說明並給回去的路', async () => {
+    const services = makeServices();
+    window.location.hash = '#/de/today';
+    renderWith(services, <App />);
+    expect(await screen.findByText('德文還沒有可以聽讀的文章。')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '回首頁' })).toBeTruthy();
   });
 
   it('德文首頁列出各主題與練過的題數', async () => {
