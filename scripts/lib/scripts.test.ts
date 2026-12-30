@@ -87,7 +87,7 @@ describe('content/ 的驗證', () => {
     expect(results.map((r) => r.lang)).toContain('de');
   });
 
-  it('德文的內容量和舊資料一樣：802 筆，id 都在', () => {
+  it('德文的內容量：舊資料 802 筆，扣掉不公開的課本與講義句 110 筆；id 都在', () => {
     const { files } = readPackDir(resolve('content/de'));
     const count = (name: string) => (files[name] as unknown[]).length;
     expect({
@@ -100,18 +100,36 @@ describe('content/ 的驗證', () => {
       sentences: count('sentences'),
       grammar: count('grammar'),
       errors: count('errors'),
-    }).toEqual({ nouns: 308, verbs: 103, cases: 78, orders: 41, times: 24, numbers: 30, sentences: 144, grammar: 55, errors: 19 });
-    // 文章是 1B 從句子組出來的，不在舊資料裡。
-    expect(count('texts')).toBe(17);
+    }).toEqual({ nouns: 308, verbs: 103, cases: 78, orders: 41, times: 24, numbers: 30, sentences: 34, grammar: 55, errors: 19 });
     const ids = (name: string) => (files[name] as { id: string }[]).map((x) => x.id);
+    // 文章是 1B 從句子組出來的，不在舊資料裡。公開的只有我寫的兩篇，id 沿用原本的。
+    expect(ids('texts')).toEqual(['tx016', 'tx017']);
     expect(ids('nouns')[0]).toBe('n001');
     expect(ids('nouns').at(-1)).toBe('n308');
-    expect(ids('sentences').filter((id) => id.startsWith('tb'))).toHaveLength(110);
-    expect(ids('sentences').filter((id) => /^s\d/.test(id))).toHaveLength(34);
+    expect(ids('sentences')[0]).toBe('s001');
+    expect(ids('sentences').at(-1)).toBe('s034');
     expect(ids('times')[0]).toBe('tm001');
     expect(ids('numbers')[0]).toBe('nm001');
     expect(ids('errors')[0]).toBe('e01');
     expect(ids('grammar')[0]).toBe('g01');
+  });
+
+  it('課本或講義來源的句子放進 content/ 會被擋：content/ 是公開的', () => {
+    // 2026-12-30 的決定（docs/ARCHITECTURE.md 第 14 節）。schema 允許這個來源，擋的是公開的資料夾。
+    const root = tempDir();
+    const de = join(root, 'de');
+    mkdirSync(de);
+    for (const name of ['pack', 'plan', 'nouns', 'verbs', 'cases', 'orders', 'times', 'numbers', 'sentences', 'grammar', 'errors', 'texts']) {
+      writeFileSync(join(de, `${name}.json`), readFileSync(resolve('content/de', `${name}.json`)));
+    }
+    const clean = validateContentDir(root).flatMap((r) => r.issues);
+    expect(clean).toEqual([]);
+
+    const sentences = JSON.parse(readFileSync(join(de, 'sentences.json'), 'utf8')) as Record<string, unknown>[];
+    sentences.push({ id: 'tb001', type: 'sentence', text: 'Ein Satz aus dem Kursbuch.', zh: '課本裡的一句。', source: 'textbook', tags: [], lesson: 'L1', order: 101, addedOn: '2026-12-30', rev: 1 });
+    writeFileSync(join(de, 'sentences.json'), JSON.stringify(sentences));
+    const lines = validateContentDir(root).flatMap((r) => r.issues.map((issue) => formatIssue(r.lang, issue)));
+    expect(lines).toEqual(['content/de/sentences.json › tb001 › source：課本與講義的句子不放進公開的 content/（見 docs/CONTENT.md）']);
   });
 
   it('壞掉的內容會指出是哪個檔、哪一筆、哪個欄位', () => {

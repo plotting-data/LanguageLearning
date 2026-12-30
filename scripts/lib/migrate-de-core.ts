@@ -1,6 +1,6 @@
 import type { Link } from '../../src/content/schema/link';
 import { CONTENT_SCHEMA_VERSION } from '../../src/content/version';
-import type { Where } from '../../src/core/drill';
+import { matchesWhere, type Where } from '../../src/core/drill';
 import { norm } from '../../src/core/normalize';
 import { DE_ITEM_FILES, DE_OBJECT_FILES, type DeItemFile } from '../../src/packs/de/schema';
 import { formatItems, formatObject } from './json-format';
@@ -19,10 +19,20 @@ type Raw = Record<string, unknown>;
 /** 轉換時套用的人工改寫：id → 要換掉的欄位。值是 null 就拿掉那個欄位。 */
 export type Overrides = Record<string, Record<string, unknown>>;
 
+/**
+ * 轉換時不帶過去的項目：檔名（不含 .json）→ 條件。條件和「去練」連結的 where 同一種寫法，
+ * 用的是新的欄位名。符合的項目不寫進 content/，其他項目指到它們的 id 也一併拿掉。
+ *
+ * content/ 是公開的。課本與老師講義的句子不放進去（docs/ARCHITECTURE.md 第 14 節），
+ * 這份規則讓重跑轉換時不會把它們寫回來。
+ */
+export type ExcludeRules = Partial<Record<DeItemFile, Where>>;
+
 export interface MigrateInput {
   items: Raw[];
   meta: Raw;
   overrides?: Overrides;
+  exclude?: ExcludeRules;
 }
 
 export interface MigrateReport {
@@ -36,6 +46,10 @@ export interface MigrateReport {
   resolved: { where: string; code: string; ids: string[] }[];
   /** 套用了改寫的 id。 */
   overridden: string[];
+  /** 照排除規則沒帶過去的項目：檔名 → id。 */
+  excluded: Record<string, string[]>;
+  /** 因為指到被排除的項目而拿掉 id 的欄位：「nouns.sentenceIds」→ 改了幾筆。 */
+  unlinked: Record<string, number>;
   warnings: string[];
 }
 
@@ -148,7 +162,16 @@ function compare(a: Raw, b: Raw): number {
 // ───────── 轉換 ─────────
 
 export function migrateDe(input: MigrateInput): MigrateOutput {
-  const report: MigrateReport = { counts: {}, renamed: {}, dropped: {}, resolved: [], overridden: [], warnings: [] };
+  const report: MigrateReport = {
+    counts: {},
+    renamed: {},
+    dropped: {},
+    resolved: [],
+    overridden: [],
+    excluded: {},
+    unlinked: {},
+    warnings: [],
+  };
   const warn = (message: string) => report.warnings.push(message);
 
   /** 每筆尾端的共通欄位。 */
@@ -502,6 +525,40 @@ export function migrateDe(input: MigrateInput): MigrateOutput {
     errors,
   };
 
+  // 排除：不放進公開 content/ 的項目。在改寫之前做，所以改寫表還指到被排除的 id 會直接失敗。
+  const gone = new Set<string>();
+  for (const [name, where] of Object.entries(input.exclude ?? {})) {
+    if (!(MIGRATED_ITEM_FILES as readonly string[]).includes(name)) {
+      throw new Error(`排除規則裡的 ${name} 不是這支轉換會產生的項目檔`);
+    }
+    if (Object.keys(where).length === 0) throw new Error(`排除規則 ${name} 沒有寫條件，會把整個檔清空`);
+    const kept: Raw[] = [];
+    const ids: string[] = [];
+    for (const item of files[name] as Raw[]) {
+      if (matchesWhere(item, where)) ids.push(String(item.id));
+      else kept.push(item);
+    }
+    files[name] = kept;
+    report.excluded[name] = ids;
+    for (const id of ids) gone.add(id);
+  }
+  // 留下來的項目裡，指到被排除項目的 id（sentenceIds、grammarIds、errorIds）一併拿掉；
+  // 整個陣列空了就不寫這個欄位。連結裡的 ids 不在這裡處理：指到不存在的項目，驗證會擋。
+  if (gone.size > 0) {
+    for (const name of MIGRATED_ITEM_FILES) {
+      for (const item of files[name] as Raw[]) {
+        for (const [key, value] of Object.entries(item)) {
+          if (!key.endsWith('Ids') || !Array.isArray(value)) continue;
+          const left = value.filter((id) => !gone.has(String(id)));
+          if (left.length === value.length) continue;
+          if (left.length > 0) item[key] = left;
+          else delete item[key];
+          bump(report.unlinked, `${name}.${key}`);
+        }
+      }
+    }
+  }
+
   // 人工改寫：最後才套，所以用的是新欄位名。
   const index = new Map<string, Raw>();
   for (const name of MIGRATED_ITEM_FILES) for (const item of files[name] as Raw[]) index.set(String(item.id), item);
@@ -534,6 +591,12 @@ export function serializeDe(files: Record<string, unknown>): Record<string, stri
   return out;
 }
 
+/** 給報告用：id 少就全列，多就只列頭尾。 */
+function idRange(ids: readonly string[]): string {
+  if (ids.length === 0) return '';
+  return ids.length <= 6 ? `（${ids.join(' ')}）` : `（${ids[0]} … ${ids.at(-1)}）`;
+}
+
 export function formatReport(report: MigrateReport): string {
   const lines: string[] = [];
   const section = (title: string, rows: string[]) => {
@@ -557,6 +620,10 @@ export function formatReport(report: MigrateReport): string {
     '搜尋字的去練碼解成文法卡',
     report.resolved.map((r) => `${r.where}  ${r.code} → ${r.ids.join(' ') || '（沒有）'}`),
   );
+  section('照排除規則沒帶過去', [
+    ...Object.entries(report.excluded).map(([k, ids]) => `${k}.json  ${ids.length} 筆${idRange(ids)}`),
+    ...Object.entries(report.unlinked).map(([k, n]) => `${k}  ${n} 筆拿掉了指到它們的 id`),
+  ]);
   section('套用改寫', report.overridden.length > 0 ? [report.overridden.join(' ')] : []);
   section('要注意', report.warnings);
   return lines.join('\n').trimStart();

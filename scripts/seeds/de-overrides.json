@@ -53,5 +53,102 @@
   },
   "nm012": {
     "note": null
+  },
+  "o038": {
+    "tokens": ["Ich", "stehe", "früh", "auf,", "weil", "ich", "viel Arbeit", "habe."],
+    "answer": "Ich stehe früh auf, weil ich viel Arbeit habe.",
+    "zh": "我早起，因為我有很多工作。",
+    "note": "aufstehen 可分：auf 留在主句句尾；weil 子句裡 habe 放最後",
+    "rev": 2
+  },
+  "o039": {
+    "tokens": ["Ich", "koche", "heute", "nicht,", "weil", "ich", "keine Lust", "habe."],
+    "answer": "Ich koche heute nicht, weil ich keine Lust habe.",
+    "alt": ["Heute koche ich nicht, weil ich keine Lust habe."],
+    "zh": "我今天不煮飯，因為我沒那個心情。",
+    "note": "heute 放句首也對；keine Lust haben = 沒心情、不想",
+    "rev": 2
+  },
+  "o040": {
+    "tokens": ["Ich", "gehe", "früh", "ins Bett,", "weil", "ich", "morgen", "arbeiten", "muss."],
+    "answer": "Ich gehe früh ins Bett, weil ich morgen arbeiten muss.",
+    "zh": "我早早上床睡覺，因為我明天必須工作。",
+    "note": "weil 子句裡變位的是 muss，放最後；原形 arbeiten 在它前面",
+    "rev": 2
+  },
+  "o041": {
+    "tokens": ["Ich", "lerne", "Deutsch,", "denn", "ich", "arbeite", "mit deutschen Kunden."],
+    "answer": "Ich lerne Deutsch, denn ich arbeite mit deutschen Kunden.",
+    "zh": "我學德文，因為我跟德國客戶一起工作。",
+    "grammarIds": ["g49"],
+    "note": "denn 後面照主句的語序：ich arbeite。換成 weil 就是 weil ich mit deutschen Kunden arbeite",
+    "rev": 2
+  },
+  "g48": {
+    "body": "主句語序不變。子句也可以放前面，整個子句算第 1 位，主句動詞緊接著：Weil ich krank bin, bleibe ich zu Hause.\n跟 denn 對照看下一張。",
+    "examples": [
+      {"text": "Ich bleibe zu Hause, weil ich krank bin.", "zh": "我待在家，因為我生病了。"},
+      {"text": "Ich gehe früh ins Bett, weil ich morgen arbeiten muss.", "zh": "我早早上床睡覺，因為我明天必須工作。"}
+    ],
+    "rev": 2
+  },
+  "g49": {
+    "examples": [
+      {"text": "Ich bleibe zu Hause, denn ich bin krank.", "zh": "我待在家，因為我生病了。"},
+      {"text": "Ich bleibe zu Hause, weil ich krank bin.", "zh": "同一句的 weil 版：動詞句尾。"}
+    ],
+    "rev": 2
+  },
+  "g50": {
+    "examples": [
+      {"text": "Ich muss heute lange arbeiten.", "zh": "我今天必須工作很久。"},
+      {"text": "Darf ich hier parken?", "zh": "我可以在這裡停車嗎？"},
+      {"text": "Er will Informatik studieren.", "zh": "他想讀資工。"},
+      {"text": "Du sollst mehr schlafen.", "zh": "你應該多睡。"}
+    ],
+    "rev": 2
+  },
+  "g51": {
+    "body": "sich 只用於 er/sie/es 和 sie/Sie；其他人稱跟受格代名詞一樣。\n倒裝時也一樣緊跟動詞：Am Wochenende entspanne ich mich.\n常用的幾個都帶介詞：sich interessieren für · sich freuen auf · sich vorstellen（自我介紹）。",
+    "rev": 2
+  },
+  "g52": {
+    "examples": [
+      {"text": "Ich interessiere mich für Musik.", "zh": "我對音樂有興趣。"},
+      {"text": "Ich freue mich auf die Zusammenarbeit.", "zh": "我期待合作。（信件常用）"},
+      {"text": "Ich spreche mit meiner Kollegin über das Projekt.", "zh": "我跟同事談這個專案。"}
+    ],
+    "rev": 2
+  },
+  "g53": {
+    "examples": [
+      {"text": "Nach der Arbeit mache ich Sport.", "zh": "下班後我去運動。"},
+      {"text": "Seit einem Jahr wohnt sie in Wien.", "zh": "她在維也納住一年了。"}
+    ],
+    "rev": 2
+  },
+  "g54": {
+    "examples": [
+      {"text": "Ich helfe meinem Vater mit dem Computer.", "zh": "我幫爸爸弄電腦。"},
+      {"text": "Kochen macht mir Spaß.", "zh": "做菜讓我很開心。"},
+      {"text": "Meine Gesundheit ist mir wichtig.", "zh": "我的健康對我很重要。"}
+    ],
+    "rev": 2
+  },
+  "v088": {
+    "note": "Er macht die Tür auf.",
+    "rev": 2
+  },
+  "v089": {
+    "note": "Sie macht das Fenster zu.",
+    "rev": 2
+  },
+  "v090": {
+    "note": "Wir machen den Fernseher aus. 反義 anmachen",
+    "rev": 2
+  },
+  "v101": {
+    "note": "+ für + 受格：Ich interessiere mich für Musik.",
+    "rev": 2
   }
 }

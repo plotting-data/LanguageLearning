@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { validateDe } from '../src/packs/de/schema';
-import { formatReport, migrateDe, serializeDe, type Overrides } from './lib/migrate-de-core';
+import { formatReport, migrateDe, serializeDe, type ExcludeRules, type Overrides } from './lib/migrate-de-core';
 import { PRIVATE_LIST, findPrivate, readPrivateList } from './lib/private';
 
 // 一次性轉換：import/de（舊德文頁的匯出）→ content/de/*.json。
@@ -12,12 +12,17 @@ import { PRIVATE_LIST, findPrivate, readPrivateList } from './lib/private';
 //   npm run migrate:de -- --dry-run     只印報告，不寫檔
 //
 // 轉完之後 content/de 才是正本；之後加內容直接改 JSON，不要再跑這支。
+//
+// 轉換時套用兩份手寫的表（scripts/seeds/）：
+//   de-exclude.json    不帶過去的項目。content/ 是公開的，課本與老師講義的句子不放進去。
+//   de-overrides.json  要改寫的項目：含個資的，以及原本用講義句當例句的。
 
 const { values } = parseArgs({
   options: {
     in: { type: 'string', default: 'import/de' },
     out: { type: 'string', default: 'content/de' },
     overrides: { type: 'string', default: 'scripts/seeds/de-overrides.json' },
+    exclude: { type: 'string', default: 'scripts/seeds/de-exclude.json' },
     force: { type: 'boolean', default: false },
     'dry-run': { type: 'boolean', default: false },
   },
@@ -42,11 +47,25 @@ if (!existsSync(join(inDir, 'items.json'))) {
 const overridesPath = resolve(values.overrides);
 const overrides = existsSync(overridesPath) ? (readJson(overridesPath) as Overrides) : {};
 
-const { files, report } = migrateDe({
-  items: readJson(join(inDir, 'items.json')) as Record<string, unknown>[],
-  meta: readJson(join(inDir, 'meta.json')) as Record<string, unknown>,
-  overrides,
-});
+// 排除規則擋的是不該公開的內容，所以找不到檔就停，不當成「沒有規則」。
+const excludePath = resolve(values.exclude);
+if (!existsSync(excludePath)) {
+  fail(`找不到 ${values.exclude}。它列的是不放進公開 content/ 的項目（課本與講義的句子），少了它不能轉。`);
+}
+const exclude = readJson(excludePath) as ExcludeRules;
+
+let migrated: ReturnType<typeof migrateDe>;
+try {
+  migrated = migrateDe({
+    items: readJson(join(inDir, 'items.json')) as Record<string, unknown>[],
+    meta: readJson(join(inDir, 'meta.json')) as Record<string, unknown>,
+    overrides,
+    exclude,
+  });
+} catch (error) {
+  fail((error as Error).message);
+}
+const { files, report } = migrated;
 
 console.log(formatReport(report));
 

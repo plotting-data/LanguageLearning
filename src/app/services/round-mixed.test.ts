@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../../core/day';
 import { MemoryStorage } from '../../storage/memory';
-import { state } from '../../storage/contract';
-import { DE_META, VERBS, verb } from '../../test/de-fixtures';
+import { attempt, state } from '../../storage/contract';
+import { DE_META, ERRORS, VERBS, verb } from '../../test/de-fixtures';
 import { dePack } from '../../test/de-pack';
 import { counterIds, fixedClock, testRng } from '../../test/fixtures';
 import type { Person } from '../../packs/de/consts';
+import { errorOverview } from './errors';
 import { describeScope, prepareRound, type RoundDeps, type RoundItem, type RoundSession } from './round';
 import { scopeRows, summarizeLang } from './summary';
 
@@ -286,5 +287,87 @@ describe('每個練習都能依範圍開一輪', () => {
     ]);
     expect(rows[3]?.scope).toEqual({ drill: 'de.sentence', where: { lesson: 'L1' } });
     expect(DE_META.labels.lesson).toBeUndefined();
+  });
+});
+
+describe('進度裡有、內容裡已經沒有的題', () => {
+  // 內容會拿掉題目（2026-12-30：課本與講義的句子從公開的 content/ 拿掉），
+  // 但使用者的裝置上還留著那些題的狀態、作答紀錄和回合紀錄。
+  // 站要照常運作，只是不再出它們。
+  const GONE = 'tb099';
+
+  async function setupWithGone() {
+    const s = setup();
+    expect(s.pack.byId.has(GONE)).toBe(false);
+    await s.storage.recordAnswer({
+      attempt: attempt('old-1', {
+        itemId: GONE,
+        drill: 'de.sentence',
+        ok: false,
+        typed: 'Ein alter Satz',
+        expected: 'Ein alter Satz.',
+        day: '2026-12-20',
+        at: '2026-12-20T09:00:00.000Z',
+        roundId: 'old-r',
+      }),
+      state: state(GONE, { due: '2026-12-21', status: 'weak', reps: 0 }),
+    });
+    await s.storage.saveRound({
+      id: 'old-r',
+      lang: 'de',
+      at: '2026-12-20T09:05:00.000Z',
+      day: '2026-12-20',
+      source: 'scope',
+      scopeLabel: '句子 · 課本',
+      drills: ['de.sentence'],
+      total: 1,
+      correct: 0,
+      itemIds: [GONE],
+    });
+    return s;
+  }
+
+  it('到期數不算它', async () => {
+    const { storage, pack } = await setupWithGone();
+    expect((await summarizeLang(storage, pack, TODAY)).due).toBe(0);
+    await storage.setItemState(state('s001', { due: '2026-12-01', status: 'weak', reps: 0 }));
+    expect((await summarizeLang(storage, pack, TODAY)).due).toBe(1);
+  });
+
+  it('今天的複習不出它：還在的到期題照出，不滿照樣加進沒練過的', async () => {
+    const { deps, storage, pack } = await setupWithGone();
+    await storage.setItemState(state('s001', { due: '2026-12-01', status: 'weak', reps: 0 }));
+    const session = (await prepareRound(deps, pack, { kind: 'due' })) as RoundSession;
+    // s001 加上週計畫第一段沒練過的六題，和沒有那筆舊紀錄時一樣。
+    expect(session.items.map((i) => i.question.itemId).sort()).toEqual(['n001', 'n002', 'n003', 'n006', 's001', 'v001', 'v003']);
+  });
+
+  it('只剩它到期：今天的複習照樣開得起來', async () => {
+    const { deps, pack } = await setupWithGone();
+    const session = (await prepareRound(deps, pack, { kind: 'due' })) as RoundSession;
+    expect(session.items.map((i) => i.question.itemId)).not.toContain(GONE);
+    expect(session.items.length).toBeGreaterThan(0);
+  });
+
+  it('句子練習照常開一輪，只出內容裡還有的句子；首頁的範圍列不把它算成練過', async () => {
+    const { deps, storage, pack } = await setupWithGone();
+    const session = await scopeRound(deps, pack, 'de.sentence');
+    expect(session.items.map((i) => i.question.itemId).sort()).toEqual(['s001', 's002', 'tb001', 'tb002', 'tb010']);
+    const drill = pack.def.drills.find((d) => d.id === 'de.sentence')!;
+    const { states } = await summarizeLang(storage, pack, TODAY);
+    expect(scopeRows(pack, drill, states)[0]).toMatchObject({ label: '全部', total: 5, practiced: 0, weak: 0 });
+  });
+
+  it('舊的連結指名要練它：沒有題目可出，回 null，不會出錯', async () => {
+    const { deps, pack } = await setupWithGone();
+    expect(await prepareRound(deps, pack, { kind: 'scope', scope: { drill: 'de.sentence', ids: [GONE] } })).toBeNull();
+  });
+
+  it('錯誤模式照樣算得出來：它的錯題列在「句子」那一列', async () => {
+    const { storage, pack } = await setupWithGone();
+    const { rows, unmatched } = await errorOverview(storage, pack, ERRORS);
+    expect(rows.every((r) => (r.practice ?? 0) === 0)).toBe(true);
+    expect(unmatched.map((u) => [u.label, u.count])).toEqual([['句子', 1]]);
+    expect(unmatched[0]?.recent).toEqual([{ typed: 'Ein alter Satz', expected: 'Ein alter Satz.', day: '2026-12-20' }]);
   });
 });

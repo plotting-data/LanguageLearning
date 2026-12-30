@@ -35,6 +35,28 @@ export function readPackDir(dir: string): { files: Record<string, unknown>; issu
   return { files, issues };
 }
 
+/**
+ * content/ 是公開的，所以有些 schema 允許的東西不能放進來：
+ * 課本與老師講義的句子（source 是 textbook）。見 docs/ARCHITECTURE.md 第 14 節。
+ * schema 本身不擋，因為這個來源之後會從不公開的地方載入。
+ */
+export function publicContentIssues(files: Record<string, unknown>): Issue[] {
+  const issues: Issue[] = [];
+  const sentences = Array.isArray(files.sentences) ? (files.sentences as unknown[]) : [];
+  for (const item of sentences) {
+    if (item === null || typeof item !== 'object') continue;
+    const { id, source } = item as { id?: unknown; source?: unknown };
+    if (source !== 'textbook') continue;
+    issues.push({
+      file: 'sentences.json',
+      ...(typeof id === 'string' ? { id } : {}),
+      path: 'source',
+      message: '課本與講義的句子不放進公開的 content/（見 docs/CONTENT.md）',
+    });
+  }
+  return issues;
+}
+
 /** 驗證整個 content/。每個語言資料夾都要有登記過的驗證器。 */
 export function validateContentDir(root: string): LangIssues[] {
   if (!existsSync(root)) return [{ lang: '(content)', issues: [{ file: root, message: '找不到 content 資料夾' }] }];
@@ -53,7 +75,7 @@ export function validateContentDir(root: string): LangIssues[] {
       continue;
     }
     const { files, issues } = readPackDir(dir);
-    out.push({ lang: name, issues: [...issues, ...validator(files)] });
+    out.push({ lang: name, issues: [...issues, ...validator(files), ...publicContentIssues(files)] });
   }
   if (out.length === 0) out.push({ lang: '(content)', issues: [{ file: root, message: 'content/ 是空的' }] });
   return out;
