@@ -11,6 +11,22 @@ const LOADERS: Partial<Record<LangId, () => Promise<{ default: LangPack }>>> = {
 /** 已經有語言包的語言，照這個順序顯示。 */
 export const AVAILABLE_LANGS: readonly { id: LangId; name: string }[] = [{ id: 'de', name: '德文' }];
 
+/**
+ * 首頁和週表上的四個語言，照這個順序顯示。
+ * 還沒有語言包的語言也在：它們照樣進週表，按下去開舊頁面（網址存在使用者的設定裡）。
+ * 語言包做好、在上面登記之後，首頁那一列就自動變成和德文一樣。
+ */
+export const LANGS: readonly { id: LangId; name: string }[] = [
+  { id: 'de', name: '德文' },
+  { id: 'en', name: '英文' },
+  { id: 'ja', name: '日文' },
+  { id: 'es', name: '西文' },
+];
+
+export function langName(lang: LangId): string {
+  return LANGS.find((l) => l.id === lang)?.name ?? lang;
+}
+
 export function hasLangPack(lang: string): lang is LangId {
   return lang in LOADERS;
 }

@@ -54,9 +54,9 @@ npm run validate:content
 | `sentences.json` | `s`（我寫的）。`tb` 是課本與講義的句子，不放在這裡 | `text`、`zh`、`source`、`tags`、`lesson`、`written`、`original`、`why`、`errorIds`、`cue` |
 | `grammar.json` | `g` | `title`、`rule`、`body`、`examples`、`family`、`lesson`、`level`、`link`、`errorIds` |
 | `errors.json` | `e` | `label`、`family`、`rule`、`tip`、`examples`、`grammarIds`、`match` |
-| `texts.json` | `tx` | `title`、`kind`（`dialogue` `prose`）、`level`（`1` `2`）、`lines`、`keywords` |
+| `texts.json` | `tx` | `title`、`kind`（`dialogue` `prose`）、`level`（`1` `2`）、`lines`、`keywords`、`say` |
 | `plan.json` | — | 週計畫，見下面 |
-| `pack.json` | — | 主題、標籤顯示名、格填空的預設選項 |
+| `pack.json` | — | 主題、標籤顯示名、格填空的預設選項、核心集（`core`） |
 
 欄位的確切定義和註解在 `src/packs/de/schema.ts`（德文專屬）和 `src/content/schema/shared.ts`（句子、文法卡、錯誤模式、週計畫）。
 
@@ -95,9 +95,23 @@ npm run validate:content
   - `kind: "prose"` 是短文或句組，每一行都不寫 `speaker`。
   - `level` 分兩級：1 是課本 L1–L12 的程度，2 是新一期講義的程度。
   - `keywords` 是重述時給的關鍵字，寫德文，五到八個。沒寫的話重述時只有標題可以看。
+  - `say` 是今天的路第三步「說一句」用哪一行：`{"line": 3, "hint": "換成你自己的工作"}`。`line` 從 1 算；`hint` 是一句中文提示，可不寫。挑一句換幾個字就能講自己的事的。沒寫 `say` 就用第一行。
+  - `order` 也是今天的路開新文章的順序：小的先開。
   - 文章裡的字不用另外標：點字註解是拿名詞、動詞題庫自動對的。
 - **文法卡和錯誤模式互相指**
   - 文法卡的 `errorIds` 和錯誤模式的 `grammarIds` 兩邊要一致，只寫一邊會被擋。
+
+### 核心集（`pack.json` 的 `core`）
+
+```json
+"core": {"limit": 60, "ids": ["s002", "c038", "v001"]}
+```
+
+- 今天的複習先顧核心集：核心裡到期的先出，再來是核心裡還沒練過的（一輪最多 3 題新的），之後才輪到其他題。
+- `ids` 的順序就是新題進來的順序。不同類型穿插著排，每一輪新進來的題才不會都是同一種。
+- 每個 id 都要是出得了題的項目（名詞、動詞、格填空、語序、時間、數字、句子）；文法卡、錯誤模式、文章不行。不能重複。
+- `limit` 是上限。一次 10 題顧得到的題數有限（LEARNING.md 的「間隔」），所以核心集要小：德文上限 60，先放 45 題。要加新的，先想哪一題可以拿掉。
+- 其他題不用刪：它們照樣可以從語言首頁挑來練。
 
 ### 連結
 

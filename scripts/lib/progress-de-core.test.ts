@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeData, emptyData } from '../../src/core/transfer';
+import { EXPORT_VERSION, mergeData, emptyData } from '../../src/core/transfer';
 import { countDue } from '../../src/core/srs';
 import { parseExportFile } from '../../src/storage/export-schema';
 import { MemoryStorage } from '../../src/storage/memory';
@@ -55,7 +55,7 @@ describe('convertDeProgress', () => {
     const { file } = convertDeProgress(fixture());
     const parsed = parseExportFile(JSON.parse(JSON.stringify(file)));
     expect(parsed.ok).toBe(true);
-    expect(file).toMatchObject({ format: 'langapp.export', version: 1, exportedAt: '2026-11-27T20:58:12.271Z' });
+    expect(file).toMatchObject({ format: 'langapp.export', version: EXPORT_VERSION, exportedAt: '2026-11-27T20:58:12.271Z' });
   });
 
   it('弱的題：狀態弱、第 0 階，到期日是進度檔的日期', () => {

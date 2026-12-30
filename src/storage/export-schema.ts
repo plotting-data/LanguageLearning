@@ -23,8 +23,9 @@ const ItemStateSchema: z.ZodType<ItemState> = z.object({
   itemId: Text,
   axis: z.enum(['say', 'read']),
   status: Status,
-  reps: z.number().int().min(0).max(4),
+  reps: z.number().int().min(0).max(7),
   due: Day,
+  retired: Day.optional(),
   lastCorrect: Day.optional(),
   lastSeen: Day,
   statusSince: Day,
@@ -46,6 +47,7 @@ const AttemptSchema: z.ZodType<Attempt> = z.object({
   day: Day,
   roundId: z.string().optional(),
   overridden: Status.optional(),
+  fresh: z.literal(true).optional(),
 });
 
 const RoundSchema: z.ZodType<RoundRecord> = z.object({
@@ -81,6 +83,8 @@ const TouchSchema: z.ZodType<Touch> = z.object({
 
 const SettingsSchema: z.ZodType<Partial<Settings>> = z.object({
   schedule: z.record(z.string(), z.union([Lang, z.literal('flex')])).optional(),
+  anchor: z.string().optional(),
+  oldPages: z.partialRecord(Lang, z.string()).optional(),
   voices: z.partialRecord(Lang, z.string()).optional(),
   rate: z.union([z.literal(0.75), z.literal(1), z.literal(1.25)]).optional(),
   speakAnswer: z.boolean().optional(),
@@ -110,7 +114,10 @@ export type ParseResult =
   | { ok: true; file: ExportFile }
   | { ok: false; reason: ParseFailure; message: string };
 
-/** 把舊版的匯出檔升到現在的版本。目前只有版本 1，所以還沒有要升的。 */
+/**
+ * 把舊版的匯出檔升到現在的版本。
+ * 版本 1 → 2 只是多了可以不寫的欄位、階數的上限變大，舊檔原樣就是合格的版本 2，沒有要轉的。
+ */
 function upgrade(raw: Record<string, unknown>): Record<string, unknown> {
   return raw;
 }

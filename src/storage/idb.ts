@@ -170,12 +170,14 @@ export class IdbStorage implements StorageAdapter {
     return this.db.getAllFromIndex('itemState', 'byLang', lang);
   }
 
-  async recordAnswer(input: { attempt: Attempt; state: ItemState }): Promise<void> {
+  async recordAnswer(input: { attempt: Attempt; state?: ItemState }): Promise<void> {
+    const { attempt, state } = input;
     await this.write(['attempts', 'itemState'], async (tx, track) => {
-      void track(tx.objectStore('attempts').put(input.attempt));
-      void track(tx.objectStore('itemState').put(input.state));
+      void track(tx.objectStore('attempts').put(attempt));
+      if (state) void track(tx.objectStore('itemState').put(state));
     });
-    this.emit('attempts', 'itemState');
+    if (state) this.emit('attempts', 'itemState');
+    else this.emit('attempts');
   }
 
   async markAnswer(input: { attemptId: string; overridden: Status | null; state: ItemState }): Promise<void> {

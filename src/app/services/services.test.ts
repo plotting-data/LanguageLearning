@@ -4,7 +4,7 @@ import { GERMAN_VOICES, createMockSpeech } from '../../speech/mock';
 import { createTts } from '../../speech/tts';
 import { MemoryStorage } from '../../storage/memory';
 import { state } from '../../storage/contract';
-import { TEST_DEF, TEST_META, TEST_NOUNS, TEST_PLAN, counterIds, fixedClock, testPack, testRng } from '../../test/fixtures';
+import { TEST_DEF, TEST_META, TEST_NOUNS, TEST_PLAN, counterIds, fixedClock, rightAnswer, testPack, testRng } from '../../test/fixtures';
 import { hashFor, parseHash } from '../router';
 import { createContentService } from './content';
 import { prepareRound, type RoundSession } from './round';
@@ -164,7 +164,11 @@ describe('匯出檔', () => {
     const storage = new MemoryStorage();
     const clock = fixedClock('2026-12-30T09:00:00');
     const session = (await prepareRound({ storage, clock, rng: testRng(), newId: counterIds() }, testPack(), { kind: 'due' })) as RoundSession;
+    // 第一題是新題，答錯：只有作答紀錄（fresh），沒有狀態。第二題答對：有狀態。
     await session.answer('der Quatsch').saved;
+    session.next();
+    const second = TEST_NOUNS.find((n) => n.id === session.current?.question.itemId);
+    await session.answer(rightAnswer(second as (typeof TEST_NOUNS)[number])).saved;
 
     const out = await buildExport(storage, clock, '0.1.0 (test)');
     expect(out.filename).toBe('langapp-2026-12-30.json');
@@ -172,7 +176,8 @@ describe('匯出檔', () => {
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
       expect(parsed.file.appVersion).toBe('0.1.0 (test)');
-      expect(parsed.file.data.attempts).toHaveLength(1);
+      expect(parsed.file.data.attempts).toHaveLength(2);
+      expect(parsed.file.data.attempts.filter((a) => a.fresh)).toHaveLength(1);
       expect(parsed.file.data.itemStates).toHaveLength(1);
     }
   });

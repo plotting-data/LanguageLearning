@@ -4,6 +4,8 @@ import { useEffect, useState } from 'preact/hooks';
 //   #/                        首頁
 //   #/de                      德文首頁
 //   #/de/round?src=due        今天的複習
+//   #/de/round?src=due&path=1 今天的路的第一步（結算頁接第二步）
+//   #/de/today                今天的路的第二、三步：聽讀今天這一篇、說一句
 //   #/de/texts                文章清單
 //   #/de/text/tx016?mode=listen   一篇文章（read、listen、retell、speak）
 //   #/de/sentences?source=own 句子庫

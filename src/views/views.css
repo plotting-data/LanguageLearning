@@ -504,3 +504,28 @@ details.more[open] > summary::after {
   font-family: var(--serif);
   font-size: 17px;
 }
+
+/* ───────── 今天的路：一步一步 ───────── */
+
+.path-step {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-family: var(--serif);
+  font-size: 20px;
+}
+
+.path-count {
+  font-family: var(--sans);
+  font-size: 13px;
+  color: var(--ink2);
+}
+
+.say-card .ttext {
+  font-size: 20px;
+}
+
+/* 一個字和緊跟著它的標點不分開換行。 */
+.tgroup {
+  white-space: nowrap;
+}

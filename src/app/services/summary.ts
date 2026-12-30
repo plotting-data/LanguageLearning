@@ -13,7 +13,7 @@ import { allCandidates, fillCandidates } from './round';
 export interface LangSummary {
   /** 到期日 ≤ 今天、而且有 drill 可出的題數。 */
   due: number;
-  /** 到期不滿 10 題時，目前這一段還有幾題沒練過的可以補。 */
+  /** 週計畫目前這一段還有幾題沒練過。今天的複習一輪最多加進 3 題新的。 */
   fresh: number;
   /** 週計畫目前在哪一段。 */
   segmentTitle: string | undefined;

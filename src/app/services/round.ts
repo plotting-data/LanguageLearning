@@ -3,15 +3,17 @@ import type { Question, Scope, Verdict, Where } from '../../core/drill';
 import { PLAN_STATE_ID, PLAN_STATE_KIND, currentSegmentIndex, readPlanProgress, segmentScopes } from '../../core/plan';
 import {
   effectiveOk,
+  finalResults,
   isRoundComplete,
   planRound,
   reduceRound,
-  roundScore,
+  sourceIndex,
   startRoundState,
+  wrongItemIds,
   type Candidate,
   type RoundState,
 } from '../../core/round';
-import type { Rng } from '../../core/rng';
+import { seededRng, type Rng } from '../../core/rng';
 import { applyAnswer } from '../../core/srs';
 import { stateKey, type Attempt, type ItemState, type LangId, type RoundSource, type Status } from '../../core/types';
 import type { Drill } from '../../packs/types';
@@ -23,6 +25,8 @@ import type { LoadedPack } from './content';
 //
 // 寫入規則：
 // - 每答一題就寫一筆 attempt 並更新該題狀態，對錯都寫。
+// - 新題（開始這一輪時沒有狀態的題）第一次見面就答錯：只寫 attempt（fresh），不寫狀態，
+//   所以它不是「弱」。這一輪的最後再問一次，那一次才寫狀態。
 // - 回合紀錄只在答完最後一題時寫一次；中途離開不留回合紀錄。
 // - 不記錄任何作答時間長度。
 //
@@ -38,6 +42,8 @@ export interface RoundDeps {
 export interface RoundItem {
   question: Question;
   drill: Drill;
+  /** 新題：開始這一輪時沒有狀態。 */
+  isNew?: boolean;
 }
 
 export interface AnswerRecord {
@@ -86,7 +92,7 @@ export function allCandidates(pack: LoadedPack, today: string): Candidate[] {
   return pack.def.drills.flatMap((drill) => candidatesFor(pack, drill, today));
 }
 
-/** 週計畫目前這一段的範圍：到期不滿 10 題時，從這裡挑沒練過的補。 */
+/** 週計畫目前這一段的範圍：今天的複習還有位置時，從這裡挑沒練過的加進來（一輪最多 3 題新的）。 */
 export async function fillCandidates(storage: StorageAdapter, pack: LoadedPack, today: string): Promise<Candidate[]> {
   if (!pack.plan) return [];
   const saved = await storage.getPackState(pack.def.id, PLAN_STATE_KIND, PLAN_STATE_ID);
@@ -101,9 +107,11 @@ export async function fillCandidates(storage: StorageAdapter, pack: LoadedPack, 
 export class RoundSession {
   readonly id: string;
   state: RoundState;
-  /** 和 state.results 同一個順序。 */
+  /** 和 state.results 同一個順序：第幾次作答（含再問的）。 */
   readonly answers: AnswerRecord[] = [];
   private finishedAt: string | undefined;
+  /** 再問的那幾題。鍵是第幾次作答。 */
+  private readonly againItems = new Map<number, RoundItem>();
 
   constructor(
     private readonly deps: RoundDeps,
@@ -119,7 +127,22 @@ export class RoundSession {
   }
 
   get current(): RoundItem | undefined {
-    return this.state.phase === 'summary' ? undefined : this.items[this.state.index];
+    return this.state.phase === 'summary' ? undefined : this.itemAt(this.state.index);
+  }
+
+  /**
+   * 第 position 次作答出的題。原本排的題之後，是要再問一次的新題。
+   * 再問的是同一題（動詞也是同一個人稱），只換一個 qid，畫面才會當成新的一題：輸入框清空、答案蓋回去。
+   */
+  itemAt(position: number): RoundItem | undefined {
+    const item = this.items[sourceIndex(this.state, position)];
+    if (!item || position < this.state.base) return item;
+    let again = this.againItems.get(position);
+    if (!again) {
+      again = { ...item, question: { ...item.question, qid: `${item.question.qid}~again` } };
+      this.againItems.set(position, again);
+    }
+    return again;
   }
 
   private beforeOf(item: RoundItem): ItemState | undefined {
@@ -131,8 +154,10 @@ export class RoundSession {
    * 呼叫端才能在同一個點擊（或按鍵）的呼叫裡接著發聲。寫入在背景做，完成與否看 saved。
    *
    * 自評的練習（drill.selfRated）在作答前就看過答案了，所以判完直接推到下一題，不停在回饋。
+   *
+   * 新題第一次見面就答錯（fresh）：不寫狀態，這一輪多一題，排在最後再問一次。
    */
-  answer(response: unknown): { verdict: Verdict; saved: Promise<void> } {
+  answer(response: unknown): { verdict: Verdict; fresh: boolean; saved: Promise<void> } {
     const item = this.current;
     if (!item || this.state.phase !== 'ask') throw new Error('現在不是作答的時候');
     const { question, drill } = item;
@@ -140,16 +165,22 @@ export class RoundSession {
     const now = this.deps.clock.now();
     const today = toDay(now);
     const at = now.toISOString();
+    const again = this.state.index >= this.state.base;
+    const isNew = item.isNew === true;
+    const fresh = isNew && !again && !verdict.ok;
 
-    const state = applyAnswer(this.beforeOf(item), {
-      lang: this.lang,
-      itemId: question.itemId,
-      axis: question.axis,
-      ok: verdict.ok,
-      today,
-      now: at,
-      ...(question.variant !== undefined ? { variant: question.variant } : {}),
-    });
+    const state = fresh
+      ? undefined
+      : applyAnswer(again ? undefined : this.beforeOf(item), {
+          lang: this.lang,
+          itemId: question.itemId,
+          axis: question.axis,
+          ok: verdict.ok,
+          today,
+          now: at,
+          ...(question.variant !== undefined ? { variant: question.variant } : {}),
+          ...(again ? { again: true } : {}),
+        });
     const attempt: Attempt = {
       id: this.deps.newId(),
       lang: this.lang,
@@ -162,15 +193,18 @@ export class RoundSession {
       day: today,
       roundId: this.id,
       ...(question.variant !== undefined ? { variant: question.variant } : {}),
+      ...(fresh ? { fresh: true as const } : {}),
     };
 
     this.answers.push({ typed: attempt.typed, verdict, attempt });
-    this.state = reduceRound(this.state, { type: 'answered', itemId: question.itemId, ok: verdict.ok });
+    this.state = reduceRound(this.state, { type: 'answered', itemId: question.itemId, ok: verdict.ok, isNew });
     if (isRoundComplete(this.state)) this.finishedAt = at;
     if (drill.selfRated) this.state = reduceRound(this.state, { type: 'next' });
 
-    const saved = this.deps.storage.recordAnswer({ attempt, state }).then(() => this.saveRecordIfComplete());
-    return { verdict, saved };
+    const saved = this.deps.storage
+      .recordAnswer(state ? { attempt, state } : { attempt })
+      .then(() => this.saveRecordIfComplete());
+    return { verdict, fresh, saved };
   }
 
   next(): void {
@@ -178,18 +212,19 @@ export class RoundSession {
   }
 
   /**
-   * 覆寫第 index 題的判定：打錯字的標會、猜對的標弱。mark 給 undefined 是取消覆寫。
+   * 覆寫第 index 次作答的判定：打錯字的標會、猜對的標弱。mark 給 undefined 是取消覆寫。
    * 狀態從「開始這一輪時」重新算，所以標來標去結果都一致。
+   * 新題第一次答錯的那一筆不能改；要改就改它再問的那一次（結算頁一題一列，列的就是最後一次）。
    */
   async mark(index: number, mark: Status | undefined): Promise<void> {
     const record = this.answers[index];
-    const item = this.items[index];
+    const item = this.itemAt(index);
     if (!record || !item) return;
     this.state = reduceRound(this.state, { type: 'marked', index, mark });
     const result = this.state.results[index];
-    if (!result) return;
+    if (!result || result.fresh) return;
 
-    const state = applyAnswer(this.beforeOf(item), {
+    const state = applyAnswer(result.again ? undefined : this.beforeOf(item), {
       lang: this.lang,
       itemId: item.question.itemId,
       axis: item.question.axis,
@@ -197,6 +232,7 @@ export class RoundSession {
       today: record.attempt.day,
       now: this.deps.clock.now().toISOString(),
       ...(item.question.variant !== undefined ? { variant: item.question.variant } : {}),
+      ...(result.again ? { again: true } : {}),
     });
     await this.deps.storage.markAnswer({ attemptId: record.attempt.id, overridden: result.mark ?? null, state });
     await this.saveRecordIfComplete();
@@ -204,7 +240,9 @@ export class RoundSession {
 
   private async saveRecordIfComplete(): Promise<void> {
     if (!isRoundComplete(this.state) || this.finishedAt === undefined) return;
-    const { correct, total } = roundScore(this.state);
+    // 回合紀錄一題算一次，看的是每一題最後一次作答（新題再問過的看再問的那一次）。
+    const total = this.items.length;
+    const correct = finalResults(this.state).filter(effectiveOk).length;
     await this.deps.storage.saveRound({
       id: this.id,
       lang: this.lang,
@@ -219,9 +257,10 @@ export class RoundSession {
     });
   }
 
-  /** 答錯（覆寫之後還是錯）的題，給「只重測錯題」。 */
+  /** 答錯（覆寫之後、最後一次作答還是錯）的題，給「只重測錯題」。 */
   wrongItems(): RoundItem[] {
-    return this.state.results.filter((r) => !effectiveOk(r)).map((r) => this.items[r.index] as RoundItem);
+    const wrong = new Set(wrongItemIds(this.state));
+    return this.items.filter((item) => wrong.has(item.question.itemId));
   }
 }
 
@@ -242,6 +281,7 @@ export async function prepareRound(deps: RoundDeps, pack: LoadedPack, request: R
     picked = planRound({
       mode: 'due',
       candidates: allCandidates(pack, today),
+      core: pack.meta.core?.ids ?? [],
       fill: await fillCandidates(deps.storage, pack, today),
       states,
       today,
@@ -279,10 +319,27 @@ export async function prepareRound(deps: RoundDeps, pack: LoadedPack, request: R
     if (!drill || !item) continue;
     const state = states.get(stateKey(candidate.itemId, candidate.axis));
     const question = drill.build(item, { rng: deps.rng, pack: pack.meta, ...(state ? { state } : {}) });
-    items.push({ question, drill });
+    items.push({ question, drill, isNew: state === undefined });
   }
   if (items.length === 0) return null;
   return new RoundSession(deps, lang, source, label, items, states);
+}
+
+/**
+ * 現在開一輪「今天的複習」會有幾題（不含答錯之後再問的）。首頁用它寫「複習 N 題」。
+ * 題數只看有哪些題到期、哪些還沒練過，和抽題的亂數無關，所以這裡用固定的種子。
+ */
+export async function countDueRound(storage: StorageAdapter, pack: LoadedPack, today: string): Promise<number> {
+  const states = new Map((await storage.getItemStates(pack.def.id)).map((s) => [stateKey(s.itemId, s.axis), s]));
+  return planRound({
+    mode: 'due',
+    candidates: allCandidates(pack, today),
+    core: pack.meta.core?.ids ?? [],
+    fill: await fillCandidates(storage, pack, today),
+    states,
+    today,
+    rng: seededRng(1),
+  }).length;
 }
 
 /** 網址上的查詢參數 → 要開哪一輪。?src=due 或 ?drill=de.noun&theme=furniture,objects */

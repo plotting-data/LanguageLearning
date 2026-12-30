@@ -12,6 +12,7 @@ import { RoundScreen } from './screens/Round';
 import { SentencesScreen } from './screens/Sentences';
 import { Settings } from './screens/Settings';
 import { TextScreen, TextsScreen } from './screens/Texts';
+import { TodayScreen } from './screens/Today';
 
 const THEME_COLORS = { light: '#F3F4F6', dark: '#141821' } as const;
 
@@ -59,6 +60,8 @@ export function App() {
   if (hasLangPack(first) && rest.length === 0) {
     if (second === undefined) return <LangHome lang={first} />;
     if (second === 'round') return <RoundScreen lang={first} query={route.query} />;
+    // 今天的路的第二、三步：聽讀今天這一篇、說一句。
+    if (second === 'today') return <TodayScreen lang={first} />;
     // 檢視：只看、只聽，不出題。
     if (second === 'texts') return <TextsScreen lang={first} />;
     if (second === 'sentences') return <SentencesScreen lang={first} query={route.query} />;

@@ -397,3 +397,14 @@ details.scopes > a.list-row {
   font-size: 14px;
   font-family: 'Charis SIL', 'Doulos SIL', 'Lucida Sans Unicode', system-ui, sans-serif;
 }
+
+/* 只給螢幕閱讀器的字。 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

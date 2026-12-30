@@ -1,0 +1,150 @@
+/* 首頁：今天、這週、週表。手機優先；每一顆可以按的東西至少 44px 高。 */
+
+/* ───────── 今天 ───────── */
+
+.today .btn.big {
+  min-height: 56px;
+  font-size: 18px;
+  white-space: normal;
+  text-align: center;
+}
+
+.today .anchor {
+  text-align: center;
+}
+
+/* 三步：一行字加一個點，做完的點填滿。 */
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  color: var(--ink2);
+}
+
+.step .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink2);
+  flex: none;
+}
+
+.step.done {
+  color: var(--ink);
+}
+
+.step.done .dot {
+  background: var(--known);
+  border-color: var(--known);
+}
+
+/* ───────── 這週 ───────── */
+
+.week {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+
+.week-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  max-height: 44px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--line);
+  color: var(--ink2);
+  font-size: 14px;
+}
+
+.week-cell.on {
+  background: var(--known-soft);
+  border-color: var(--known);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.week-cell.today {
+  outline: 2px solid var(--acc);
+  outline-offset: 1px;
+}
+
+.lang-row {
+  gap: 10px;
+}
+
+.lang-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 17px;
+}
+
+.lang-row .touched {
+  color: var(--known);
+}
+
+.btn.small-btn {
+  padding: 6px 12px;
+  font-size: 14px;
+}
+
+/* ───────── 週表 ───────── */
+
+.schedule {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+
+.schedule-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: 4px 0;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--line);
+  background: var(--bg2);
+  color: var(--ink);
+  touch-action: manipulation;
+}
+
+.schedule-cell.flex {
+  color: var(--ink2);
+  border-style: dashed;
+}
+
+.schedule-cell.today {
+  outline: 2px solid var(--acc);
+  outline-offset: 1px;
+}
+
+.schedule-day {
+  font-size: 12px;
+  color: var(--ink2);
+}
+
+.schedule-slot {
+  font-size: 14px;
+  font-weight: 600;
+}

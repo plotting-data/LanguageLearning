@@ -24,6 +24,8 @@ export const DE_TEXT_SEEDS: TextSeed[] = [
     kind: 'prose',
     level: 1,
     keywords: ['Ich bin …', 'Jahre alt', 'kommen aus', 'arbeiten bei', 'können … sprechen', 'Oft lerne ich'],
+    // 第三步說一句：挑一句換幾個字就能講自己的事的。這一句練的是時間副詞開頭、動詞還是第 2 位。
+    say: { line: 7, hint: '換成你常做的另一件事：Oft … ich …' },
     order: 16,
     addedOn: ADDED_ON,
     lines: range('s', 1, 7),
@@ -34,6 +36,7 @@ export const DE_TEXT_SEEDS: TextSeed[] = [
     kind: 'prose',
     level: 1,
     keywords: ['Ich habe einen / eine / ein …', 'zwei Tische', 'klein / groß', 'Wo ist …?', 'Hast du …?', 'keinen / kein / keine'],
+    say: { line: 4, hint: '換成你房間裡的另一樣東西，再說它是大是小' },
     order: 17,
     addedOn: ADDED_ON,
     lines: [...range('s', 10, 18), ...range('s', 27, 32)],

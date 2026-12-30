@@ -1,0 +1,178 @@
+import type { TextItem } from '../../content/schema/shared';
+import { dayPath, type DayPath } from '../../core/daily';
+import { diffDays, toDay, weekDays, type Clock } from '../../core/day';
+import { countSeenSince, pickToday, seenDays, type TextLog, type TodayText } from '../../core/reading';
+import { isScheduleUnset, suggestFor, type Schedule, type Suggestion } from '../../core/schedule';
+import type { Day, LangId } from '../../core/types';
+import { LANGS, hasLangPack, langName } from '../../packs/registry';
+import type { StorageAdapter } from '../../storage/adapter';
+import type { ContentService, LoadedPack } from './content';
+import { loadTextLogs } from './reading';
+import { countDueRound } from './round';
+
+// 首頁要的東西，分兩份：
+//
+// - loadHome：今天是哪個語言、這週碰了哪幾天、每個語言幾天沒碰、週表。只讀使用者的資料，
+//   不等內容，所以首頁一打開就有「今天：德文」和一顆按鈕。
+// - loadLangToday：今天的路做到哪（三步、今天幾題、今天這一篇）。要等內容載入；
+//   網路慢的時候晚一點才有，首頁在那之前先用 loadHome 知道的事決定按鈕。
+//
+// 三種時間（週表、週計畫、複習到期）互不引用，是在這裡才合在一起：
+// 週表只說今天是哪個語言；到期數由回合服務算；讀聽紀錄決定今天這一篇。
+// 這個檔只讀不寫。
+
+export interface LangRow {
+  lang: LangId;
+  name: string;
+  /** 已經有語言包。沒有的話首頁那一列連到舊頁面。 */
+  hasPack: boolean;
+  /** 幾天沒碰：0 是今天碰過；沒有任何紀錄就沒有。 */
+  daysSince: number | undefined;
+  /** 舊頁面的網址。有語言包、或還沒貼，就沒有。 */
+  oldPage: string | undefined;
+}
+
+export interface WeekCell {
+  day: Day;
+  /** 這一天有作答、讀聽紀錄或「今天碰過」（任何一個語言）。 */
+  active: boolean;
+  today: boolean;
+}
+
+export interface HomeModel {
+  today: Day;
+  /** 今天是哪個語言；彈性日是德文、只有第一步。 */
+  suggestion: Suggestion;
+  name: string;
+  hasPack: boolean;
+  /** 今天已經做完一輪今天的複習（今天這個語言）。 */
+  reviewedToday: boolean;
+  /** 今天這個語言沒有語言包時：舊頁面的網址（還沒貼就沒有）。 */
+  oldPage: string | undefined;
+  week: WeekCell[];
+  /** 這週聽讀了幾篇。 */
+  weekTexts: number;
+  /** 這週從弱變會的題數。 */
+  weakToKnown: number;
+  rows: LangRow[];
+  schedule: Schedule;
+  /** 週表整張都還沒設定。 */
+  scheduleUnset: boolean;
+  /** 使用者自己寫的那一句（每天＿＿之後做三步）。沒寫是空字串。 */
+  anchor: string;
+}
+
+/** 舊頁面的網址只收 https:// 開頭的；其他的當成沒貼。 */
+export function safeOldPage(url: string | undefined): string | undefined {
+  const trimmed = (url ?? '').trim();
+  return /^https:\/\/\S+$/i.test(trimmed) ? trimmed : undefined;
+}
+
+/** 這一天有沒有做完一輪今天的複習。舊頁面匯入的回合不算。 */
+async function reviewedOn(storage: StorageAdapter, lang: LangId, day: Day): Promise<boolean> {
+  return (await storage.listRounds(lang, 30)).some((r) => r.day === day && r.source === 'due' && !r.legacy);
+}
+
+export async function loadHome(deps: { storage: StorageAdapter; clock: Clock }): Promise<HomeModel> {
+  const { storage, clock } = deps;
+  const today = toDay(clock.now());
+  const settings = await storage.getSettings();
+  const schedule: Schedule = settings.schedule;
+  const suggestion = suggestFor(schedule, today);
+  const hasPack = hasLangPack(suggestion.lang);
+
+  // 這週（週一到週日）哪幾天有碰：作答、讀聽紀錄、今天碰過，四個語言合起來看。
+  const week = weekDays(today);
+  const monday = week[0] as Day;
+  const activeDays = new Set<Day>();
+  const activeToday = new Set<LangId>();
+  /** 每個語言最後一次有讀聽紀錄的日子。 */
+  const lastSeen: Partial<Record<LangId, Day>> = {};
+  let weekTexts = 0;
+  let weakToKnown = 0;
+  for (const { id } of LANGS) {
+    const days = new Set<Day>();
+    for (const attempt of await storage.listAttempts({ lang: id, since: monday })) days.add(attempt.day);
+    for (const touch of await storage.listTouches(id, monday)) days.add(touch.day);
+    const logs = await loadTextLogs(storage, id);
+    for (const day of seenDays(logs.values())) {
+      if (day >= monday) days.add(day);
+      if (day <= today && (lastSeen[id] === undefined || day > (lastSeen[id] as Day))) lastSeen[id] = day;
+    }
+    weekTexts += countSeenSince(logs, monday);
+    for (const day of days) activeDays.add(day);
+    if (days.has(today)) activeToday.add(id);
+    if (hasLangPack(id)) {
+      for (const state of await storage.getItemStates(id)) {
+        if (state.status === 'known' && state.statusFrom === 'weak' && state.statusSince >= monday) weakToKnown++;
+      }
+    }
+  }
+
+  // 幾天沒碰：作答、今天碰過、讀聽紀錄，取最晚的那一天。
+  const last = await storage.lastActivity();
+  const rows: LangRow[] = LANGS.map(({ id, name }) => {
+    const candidates = [activeToday.has(id) ? today : undefined, last[id], lastSeen[id]].filter((d): d is Day => d !== undefined);
+    const lastDay = candidates.sort().at(-1);
+    const packed = hasLangPack(id);
+    return {
+      lang: id,
+      name,
+      hasPack: packed,
+      daysSince: lastDay === undefined ? undefined : Math.max(0, diffDays(lastDay, today)),
+      oldPage: packed ? undefined : safeOldPage(settings.oldPages[id]),
+    };
+  });
+
+  return {
+    today,
+    suggestion,
+    name: langName(suggestion.lang),
+    hasPack,
+    reviewedToday: hasPack ? await reviewedOn(storage, suggestion.lang, today) : false,
+    oldPage: hasPack ? undefined : safeOldPage(settings.oldPages[suggestion.lang]),
+    week: week.map((day) => ({ day, active: activeDays.has(day), today: day === today })),
+    weekTexts,
+    weakToKnown,
+    rows,
+    schedule,
+    scheduleUnset: isScheduleUnset(schedule),
+    anchor: settings.anchor.trim(),
+  };
+}
+
+export interface LangToday {
+  pack: LoadedPack;
+  texts: readonly TextItem[];
+  logs: Map<string, TextLog>;
+  /** 現在開一輪今天的複習有幾題。 */
+  reviewCount: number;
+  reviewedToday: boolean;
+  /** 今天這一篇。這個語言沒有文章就沒有。 */
+  text: TodayText | undefined;
+  path: DayPath;
+}
+
+/** 一個有語言包的語言今天的路。day 是哪一天；flex：那天是不是彈性日。 */
+export async function loadLangToday(
+  deps: { storage: StorageAdapter; content: ContentService },
+  lang: LangId,
+  day: Day,
+  flex: boolean,
+): Promise<LangToday> {
+  const { storage, content } = deps;
+  const pack = await content.load(lang);
+  const texts = pack.def.files.text !== undefined ? ((await content.loadItems(lang, 'text')) as readonly TextItem[]) : [];
+  const logs = await loadTextLogs(storage, lang);
+  const reviewCount = await countDueRound(storage, pack, day);
+  const reviewedToday = await reviewedOn(storage, lang, day);
+  const picked = texts.length > 0 ? pickToday(texts, logs, day) : {};
+  const text = picked.main ? picked : undefined;
+  const path = dayPath({
+    flex,
+    reviewedToday,
+    reviewCount,
+    ...(text?.main ? { text: { done: text.main.done, said: text.main.said } } : {}),
+  });
+  return { pack, texts, logs, reviewCount, reviewedToday, text, path };
+}

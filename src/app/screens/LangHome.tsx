@@ -1,5 +1,5 @@
 import { toDay } from '../../core/day';
-import { ROUND_SIZE } from '../../core/round';
+import { NEW_PER_ROUND, ROUND_SIZE } from '../../core/round';
 import type { LangId } from '../../core/types';
 import { useApp } from '../context';
 import { useLoad } from '../hooks';
@@ -49,10 +49,11 @@ export function LangHome({ lang }: { lang: LangId }) {
   }
 
   const { pack, summary } = loaded.value;
+  // 新題一輪最多 3 題：核心集裡還沒練過的先進來，再來才是週計畫目前這一段的。
   const fillNote =
     summary.segmentTitle !== undefined
-      ? `到期不滿 ${ROUND_SIZE} 題時，會加進週計畫「${summary.segmentTitle}」這一段裡還沒練過的題目。`
-      : '';
+      ? `新題一輪最多 ${NEW_PER_ROUND} 題，核心集之外的從週計畫「${summary.segmentTitle}」這一段來。`
+      : `新題一輪最多 ${NEW_PER_ROUND} 題。`;
 
   return (
     <div class="page">
@@ -72,7 +73,7 @@ export function LangHome({ lang }: { lang: LangId }) {
             <span class="pill due">到期 {summary.due}</span>
           </div>
           <p class="muted small">
-            到期的題目混合出，最多 {ROUND_SIZE} 題。{fillNote}
+            到期的題目混合出，最多 {ROUND_SIZE} 題，核心集的先出。{fillNote}
           </p>
           <a class="btn pri" href={hashFor([lang, 'round'], { src: 'due' })}>
             複習一輪

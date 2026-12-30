@@ -45,8 +45,10 @@ export interface ErrorTally {
 /**
  * 這筆作答算不算錯。看的是覆寫之後的結果：
  * 結算頁標成「會」的不算錯（打錯字）；猜對但標成「弱」的算錯。
+ * 新題第一次見面就答錯的那一筆（fresh）不算：還沒學過，不是哪一種錯。
  */
-export function countsAsWrong(attempt: Pick<Attempt, 'ok' | 'overridden'>): boolean {
+export function countsAsWrong(attempt: Pick<Attempt, 'ok' | 'overridden' | 'fresh'>): boolean {
+  if (attempt.fresh) return false;
   if (attempt.overridden !== undefined) return attempt.overridden === 'weak';
   return !attempt.ok;
 }

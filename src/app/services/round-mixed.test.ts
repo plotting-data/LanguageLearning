@@ -99,17 +99,30 @@ describe('今天的複習：跨類型', () => {
     expect(new Set(round?.drills)).toEqual(new Set(session.items.map((i) => i.drill.id)));
   });
 
-  it('到期不滿時，用週計畫目前這一段的範圍加進沒練過的：動詞和名詞一起', async () => {
-    const { deps, pack } = setup();
-    const session = (await prepareRound(deps, pack, { kind: 'due' })) as RoundSession;
+  it('到期不滿時，從週計畫目前這一段的範圍加進沒練過的：動詞和名詞都在範圍裡，一輪最多 3 題新的', async () => {
+    const { pack } = setup();
     // 第一段：五核心動詞（2 個）＋家具名詞（4 個）。
-    expect(session.items.map((i) => i.question.itemId).sort()).toEqual(['n001', 'n002', 'n003', 'n006', 'v001', 'v003']);
+    const segment = ['n001', 'n002', 'n003', 'n006', 'v001', 'v003'];
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const { deps } = setup(seed);
+      const session = (await prepareRound(deps, pack, { kind: 'due' })) as RoundSession;
+      const ids = session.items.map((i) => i.question.itemId);
+      expect(ids).toHaveLength(3);
+      expect(ids.every((id) => segment.includes(id))).toBe(true);
+      expect(session.items.every((i) => i.isNew)).toBe(true);
+      for (const id of ids) seen.add(id);
+    }
+    // 不同的種子抽到的不一樣，動詞和名詞都抽得到。
+    expect([...seen].some((id) => id.startsWith('v'))).toBe(true);
+    expect([...seen].some((id) => id.startsWith('n'))).toBe(true);
   });
 });
 
 describe('動詞反射：一題一個人稱', () => {
   it('人稱記在作答紀錄的 variant，也記進這題狀態的 variants', async () => {
     const { deps, storage, pack } = setup();
+    await storage.setItemState(state('v001', { due: TODAY })); // 練過的題：答錯就是弱
     const session = await scopeRound(deps, pack, 'de.verb', ['v001']);
     const item = session.current as RoundItem;
     const person = item.question.variant as Person;
@@ -130,8 +143,26 @@ describe('動詞反射：一題一個人稱', () => {
     expect(new Set(ids).size).toBe(VERBS.length);
   });
 
+  it('新的動詞第一次答錯：不寫狀態，同一輪最後再問的是同一個人稱；再問的結果才記進 variants', async () => {
+    const { deps, storage, pack } = setup();
+    const session = await scopeRound(deps, pack, 'de.verb', ['v001']);
+    const person = (session.current as RoundItem).question.variant as Person;
+    await session.answer('quatsch').saved;
+    expect(await storage.getItemStates('de')).toEqual([]);
+    expect((await storage.listAttempts({ lang: 'de' }))[0]).toMatchObject({ variant: person, ok: false, fresh: true });
+
+    session.next();
+    expect(session.state).toMatchObject({ phase: 'ask', index: 1, total: 2 });
+    expect((session.current as RoundItem).question.variant).toBe(person);
+    await session.answer(verb('v001').forms[person]).saved;
+    const saved = (await storage.getItemStates('de'))[0];
+    expect(saved).toMatchObject({ itemId: 'v001', status: 'known', reps: 0, due: addDays(TODAY, 1) });
+    expect(saved?.variants).toEqual({ [person]: { at: TODAY, ok: true } });
+  });
+
   it('只重測錯題：再出剛剛答錯的那個人稱', async () => {
-    const { deps, pack } = setup();
+    const { deps, storage, pack } = setup();
+    await storage.setItemState(state('v001', { due: TODAY }));
     const session = await scopeRound(deps, pack, 'de.verb', ['v001']);
     const person = (session.current as RoundItem).question.variant;
     await session.answer('quatsch').saved;
@@ -142,6 +173,7 @@ describe('動詞反射：一題一個人稱', () => {
 
   it('答錯的人稱下次到期時先出；答對之後才輪到別的人稱', async () => {
     const { deps, storage, clock, pack } = setup();
+    await storage.setItemState(state('v001', { due: TODAY }));
     const first = await scopeRound(deps, pack, 'de.verb', ['v001']);
     const wrongPerson = (first.current as RoundItem).question.variant as Person;
     await first.answer('quatsch').saved;
@@ -159,13 +191,14 @@ describe('動詞反射：一題一個人稱', () => {
 
   it('結算頁把答錯的標成會：那個人稱也跟著改成對的', async () => {
     const { deps, storage, pack } = setup();
+    await storage.setItemState(state('v001', { due: TODAY })); // 第 1 階，今天到期
     const session = await scopeRound(deps, pack, 'de.verb', ['v001']);
     const person = (session.current as RoundItem).question.variant as Person;
     await session.answer('bisst').saved;
     session.next();
     await session.mark(0, 'known');
     const saved = (await storage.getItemStates('de'))[0];
-    expect(saved).toMatchObject({ status: 'known', reps: 1 });
+    expect(saved).toMatchObject({ status: 'known', reps: 2 });
     expect(saved?.variants?.[person]?.ok).toBe(true);
   });
 });
@@ -197,6 +230,7 @@ describe('句子：自評', () => {
 
   it('答完最後一題直接結算，回合紀錄照寫', async () => {
     const { deps, storage, pack } = setup();
+    for (const id of ['s001', 's002']) await storage.setItemState(state(id, { due: TODAY }));
     const session = await scopeRound(deps, pack, 'de.sentence', ['s001', 's002']);
     await session.answer({ typed: '', ok: false }).saved;
     expect(await storage.listRounds('de')).toEqual([]);
@@ -207,13 +241,32 @@ describe('句子：自評', () => {
 
   it('自己按的對錯照 SRS 的規則算；結算頁照樣可以改標', async () => {
     const { deps, storage, pack } = setup();
+    await storage.setItemState(state('s001', { due: TODAY })); // 第 1 階，今天到期
     const session = await scopeRound(deps, pack, 'de.sentence', ['s001']);
     await session.answer({ typed: '', ok: false }).saved;
     expect((await storage.getItemStates('de'))[0]).toMatchObject({ itemId: 's001', status: 'weak', reps: 0, due: addDays(TODAY, 1) });
     await session.mark(0, 'known');
-    expect((await storage.getItemStates('de'))[0]).toMatchObject({ status: 'known', reps: 1, due: addDays(TODAY, 3) });
+    expect((await storage.getItemStates('de'))[0]).toMatchObject({ status: 'known', reps: 2, due: addDays(TODAY, 7) });
     expect((await storage.listAttempts({ lang: 'de' }))[0]).toMatchObject({ ok: false, overridden: 'known' });
     expect(session.wrongItems()).toEqual([]);
+  });
+
+  it('新的句子自己按錯：不算弱，直接到下一題，同一輪最後再問一次', async () => {
+    const { deps, storage, pack } = setup();
+    const session = await scopeRound(deps, pack, 'de.sentence', ['s001', 's002']);
+    const first = (session.current as RoundItem).question.itemId;
+    const { fresh } = session.answer({ typed: '', ok: false });
+    expect(fresh).toBe(true);
+    // 自評題不停在回饋：已經在第二題了，而這一輪變成三題。
+    expect(session.state).toMatchObject({ phase: 'ask', index: 1, total: 3 });
+    await session.answer({ typed: '', ok: true }).saved;
+    expect(session.state).toMatchObject({ phase: 'ask', index: 2 });
+    expect((session.current as RoundItem).question.itemId).toBe(first);
+    await session.answer({ typed: '', ok: true }).saved;
+    expect(session.state.phase).toBe('summary');
+    const states = Object.fromEntries((await storage.getItemStates('de')).map((s) => [s.itemId, s]));
+    expect(states[first]).toMatchObject({ status: 'known', reps: 0, due: addDays(TODAY, 1) });
+    expect((await storage.listRounds('de'))[0]).toMatchObject({ total: 2, correct: 2 });
   });
 
   it('其他練習不受影響：答完停在回饋，等「下一題」', async () => {
@@ -338,8 +391,11 @@ describe('進度裡有、內容裡已經沒有的題', () => {
     const { deps, storage, pack } = await setupWithGone();
     await storage.setItemState(state('s001', { due: '2026-12-01', status: 'weak', reps: 0 }));
     const session = (await prepareRound(deps, pack, { kind: 'due' })) as RoundSession;
-    // s001 加上週計畫第一段沒練過的六題，和沒有那筆舊紀錄時一樣。
-    expect(session.items.map((i) => i.question.itemId).sort()).toEqual(['n001', 'n002', 'n003', 'n006', 's001', 'v001', 'v003']);
+    // s001 加上週計畫第一段沒練過的三題，和沒有那筆舊紀錄時一樣。
+    const ids = session.items.map((i) => i.question.itemId);
+    expect(ids).toHaveLength(4);
+    expect(ids).toContain('s001');
+    expect(ids.filter((id) => id !== 's001').every((id) => ['n001', 'n002', 'n003', 'n006', 'v001', 'v003'].includes(id))).toBe(true);
   });
 
   it('只剩它到期：今天的複習照樣開得起來', async () => {

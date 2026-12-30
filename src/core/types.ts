@@ -36,9 +36,11 @@ export interface ItemState {
   itemId: ItemId;
   axis: Axis;
   status: Status;
-  /** 0–4：已通過幾個間隔。 */
+  /** 0–7：已通過幾個間隔。 */
   reps: number;
   due: Day;
+  /** 畢業的那一天：最後一階到期後答對。有這個欄位就不再算到期。 */
+  retired?: Day;
   lastCorrect?: Day;
   lastSeen: Day;
   statusSince: Day;
@@ -63,6 +65,8 @@ export interface Attempt {
   roundId?: string;
   /** 結算頁的覆寫：打錯字標會、猜對的標弱。 */
   overridden?: Status;
+  /** 新題第一次見面就答錯的那一筆。它不寫狀態，也不算進錯誤模式。 */
+  fresh?: true;
 }
 
 export type RoundSource = 'due' | 'scope' | 'retest' | 'exam';
@@ -90,7 +94,7 @@ export interface Flag {
   at: string;
 }
 
-/** 語言包自己的狀態：週計畫勾選、text 讀聽紀錄、之後的單元過關。 */
+/** 語言包自己的狀態：週計畫勾選、text 讀聽紀錄（kind: 'text'）、之後的單元過關。 */
 export interface PackState {
   lang: LangId;
   kind: string;
@@ -99,7 +103,7 @@ export interface PackState {
   updatedAt: string;
 }
 
-/** 「今天碰過」。 */
+/** 「今天碰過」。tick 是使用者自己按的；open 是站記的（聽讀了一篇）。 */
 export interface Touch {
   lang: LangId;
   day: Day;
@@ -112,8 +116,12 @@ export type SpeechRate = 0.75 | 1 | 1.25;
 export type ThemeChoice = 'auto' | 'light' | 'dark';
 
 export interface Settings {
-  /** 週表：星期幾（'0' 是週日）→ 語言或彈性。1C 才有畫面。 */
+  /** 週表：星期幾（'0' 是週日）→ 語言或彈性。沒寫的日子是彈性。 */
   schedule: Record<string, ScheduleSlot>;
+  /** 使用者自己寫的那一句：「每天＿＿之後做三步」。顯示在首頁的按鈕下面。 */
+  anchor: string;
+  /** 還沒有語言包的語言，舊頁面的網址。只存在裝置上。 */
+  oldPages: Partial<Record<LangId, string>>;
   /** 每個語言選定的 voice（voiceURI）。 */
   voices: Partial<Record<LangId, string>>;
   rate: SpeechRate;
@@ -124,6 +132,8 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   schedule: {},
+  anchor: '',
+  oldPages: {},
   voices: {},
   rate: 1,
   speakAnswer: true,

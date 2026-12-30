@@ -266,6 +266,30 @@ describe('文章的畫面', () => {
     expect(screen.getByRole('link', { name: '‹ 文章' }).getAttribute('href')).toBe('#/de/texts');
   });
 
+  it('按了「讀完了」才記一筆讀聽紀錄，也算今天碰過；只是點開看不記', async () => {
+    const s = services();
+    await open(s, '#/de/text/tx001');
+    expect(await s.storage.listPackState('de', 'text')).toEqual([]);
+    expect(await s.storage.listTouches('de')).toEqual([]);
+
+    fireEvent.click(screen.getByRole('button', { name: '讀完了' }));
+    expect(await screen.findByText('今天讀過這一篇了。')).toBeTruthy();
+    expect((await s.storage.getPackState('de', 'text', 'tx001'))?.value).toEqual({ seen: [{ day: '2026-12-30', stage: 'free', mode: 'read' }] });
+    expect(await s.storage.listTouches('de')).toMatchObject([{ day: '2026-12-30', how: 'open' }]);
+    // 自己打開來讀的，不影響今天的路挑哪一篇、做到哪。
+    expect(screen.queryByRole('button', { name: '讀完了' })).toBeNull();
+  });
+
+  it('聽完了是另一筆；使用者自己按過的「今天碰過」不會被蓋掉', async () => {
+    const s = services();
+    await s.storage.touch({ lang: 'de', day: '2026-12-30', how: 'tick', at: '2026-12-30T07:00:00.000Z' });
+    await open(s, '#/de/text/tx001?mode=listen');
+    fireEvent.click(screen.getByRole('button', { name: '聽完了' }));
+    expect(await screen.findByText('今天聽過這一篇了。')).toBeTruthy();
+    expect((await s.storage.getPackState('de', 'text', 'tx001'))?.value).toEqual({ seen: [{ day: '2026-12-30', stage: 'free', mode: 'listen' }] });
+    expect(await s.storage.listTouches('de')).toMatchObject([{ how: 'tick', at: '2026-12-30T07:00:00.000Z' }]);
+  });
+
   it('每行可播；連播把整篇排去念，念到哪就標哪一行', async () => {
     const s = services();
     await open(s, '#/de/text/tx001');
@@ -412,7 +436,7 @@ describe('進度裡有、內容裡已經沒有的題', () => {
 describe('檢視不出題、不寫作答紀錄', () => {
   it('把每個檢視都操作一遍：沒有作答紀錄、沒有回合紀錄、每題狀態沒動', async () => {
     const s = services();
-    for (const hash of ['#/de/sentences', '#/de/grammar', '#/de/errors', '#/de/plan', '#/de/texts', '#/de/text/tx001', '#/de/text/tx001?mode=speak', '#/de/text/tx001?mode=retell']) {
+    for (const hash of ['#/de/sentences', '#/de/grammar', '#/de/errors', '#/de/plan', '#/de/texts', '#/de/text/tx001', '#/de/text/tx001?mode=speak', '#/de/text/tx001?mode=retell', '#/de/today', '#/']) {
       const view = await open(s, hash);
       for (const button of Array.from(document.querySelectorAll('main button:not(:disabled)')).slice(0, 12)) fireEvent.click(button);
       for (const checkbox of Array.from(document.querySelectorAll('main input[type="checkbox"]:not(:disabled)')).slice(0, 2)) fireEvent.click(checkbox);
@@ -427,7 +451,7 @@ describe('檢視不出題、不寫作答紀錄', () => {
   it('介面上不出現「落後」「補」「streak」這類字，也沒有計時的東西', async () => {
     const s = services();
     await s.storage.setItemState(state('n001', { due: '2026-11-01', status: 'weak', reps: 0 }));
-    for (const hash of ['#/de', '#/de/sentences', '#/de/grammar', '#/de/errors', '#/de/plan', '#/de/texts', '#/de/text/tx001', '#/de/text/tx001?mode=retell', '#/de/text/tx001?mode=speak']) {
+    for (const hash of ['#/', '#/de', '#/de/today', '#/de/sentences', '#/de/grammar', '#/de/errors', '#/de/plan', '#/de/texts', '#/de/text/tx001', '#/de/text/tx001?mode=retell', '#/de/text/tx001?mode=speak']) {
       const view = await open(s, hash);
       expect(document.body.textContent, hash).not.toMatch(/落後|逾期|補|欠|streak|XP|連續 ?\d+ ?天|排行|計時|倒數/i);
       expect(document.querySelector('progress, meter, [role="timer"]'), hash).toBeNull();

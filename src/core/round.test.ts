@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from './day';
 import {
+  NEW_PER_ROUND,
   ROUND_SIZE,
   effectiveOk,
+  finalResults,
   interleave,
   isRoundComplete,
+  newItemScore,
   planRound,
   reduceRound,
   roundScore,
+  sourceIndex,
   startRoundState,
   wrongItemIds,
   type Candidate,
@@ -74,20 +78,32 @@ describe('planRound：到期模式', () => {
     expect(round.map((c) => c.itemId).sort()).toEqual(expected.sort());
   });
 
-  it('到期不滿 10 題：用 fill 裡沒練過的補滿', () => {
+  it('到期不滿 10 題：從 fill 加進沒練過的，一輪最多 3 題新的', () => {
     const nouns = cands('n', 'de.noun', 30);
     const states = mapOf([state('n001', TODAY), state('n002', TODAY), state('n003', addDays(TODAY, 5))]);
     const fill = nouns.slice(0, 15);
     const round = planRound({ mode: 'due', candidates: nouns, fill, states, today: TODAY, rng: seededRng(3) });
     const ids = round.map((c) => c.itemId);
-    expect(ids).toHaveLength(10);
+    expect(ids).toHaveLength(2 + NEW_PER_ROUND);
     expect(ids).toContain('n001');
     expect(ids).toContain('n002');
-    // 練過但還沒到期的不拿來補。
+    // 練過但還沒到期的不拿來加。
     expect(ids).not.toContain('n003');
-    // 補的都在 fill 的範圍裡。
+    // 加進來的都在 fill 的範圍裡。
     expect(ids.every((id) => fill.some((c) => c.itemId === id))).toBe(true);
-    expect(new Set(ids).size).toBe(10);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('newLimit 可以調；到期的已經滿 10 題就不加新的', () => {
+    const nouns = cands('n', 'de.noun', 30);
+    const none = planRound({ mode: 'due', candidates: nouns, fill: nouns, newLimit: 0, states: new Map(), today: TODAY, rng: seededRng(3) });
+    expect(none).toEqual([]);
+    const five = planRound({ mode: 'due', candidates: nouns, fill: nouns, newLimit: 5, states: new Map(), today: TODAY, rng: seededRng(3) });
+    expect(five).toHaveLength(5);
+    const full = mapOf(nouns.slice(0, 12).map((c) => state(c.itemId, TODAY)));
+    const round = planRound({ mode: 'due', candidates: nouns, fill: nouns, states: full, today: TODAY, rng: seededRng(3) });
+    expect(round).toHaveLength(ROUND_SIZE);
+    expect(round.every((c) => full.has(stateKey(c.itemId, c.axis)))).toBe(true);
   });
 
   it('fill 裡沒有新題就不補，一輪可以不滿 10 題', () => {
@@ -101,6 +117,76 @@ describe('planRound：到期模式', () => {
     const nouns = cands('n', 'de.noun', 20);
     const round = planRound({ mode: 'due', candidates: nouns, states: new Map(), today: TODAY, rng: seededRng(5) });
     expect(round).toEqual([]);
+  });
+});
+
+describe('planRound：核心集', () => {
+  const nouns = cands('n', 'de.noun', 30);
+  const cases = cands('c', 'de.case', 10);
+  const all = [...nouns, ...cases];
+  // 核心：c003、c001、n010、n011、n012（這就是新題進來的順序）。
+  const core = ['c003', 'c001', 'n010', 'n011', 'n012'];
+  const ids = (round: Candidate[]) => round.map((c) => c.itemId);
+
+  it('核心裡到期的先出，就算其他題等得更久', () => {
+    // 核心 2 題今天才到期；其他 12 題早就到期了。
+    const states = mapOf([
+      state('n010', TODAY),
+      state('c001', TODAY),
+      ...nouns.slice(12, 24).map((c) => state(c.itemId, addDays(TODAY, -30))),
+    ]);
+    const round = planRound({ mode: 'due', candidates: all, core, newLimit: 0, states, today: TODAY, rng: seededRng(1) });
+    expect(round).toHaveLength(ROUND_SIZE);
+    expect(ids(round)).toContain('n010');
+    expect(ids(round)).toContain('c001');
+  });
+
+  it('核心裡還沒練過的排在其他到期的前面，照名單的順序，一輪最多 3 題', () => {
+    const others = nouns.slice(12, 24);
+    const states = mapOf(others.map((c) => state(c.itemId, addDays(TODAY, -30))));
+    for (let seed = 0; seed < 10; seed++) {
+      const round = planRound({ mode: 'due', candidates: all, core, states, today: TODAY, rng: seededRng(seed) });
+      expect(round).toHaveLength(ROUND_SIZE);
+      const fresh = ids(round).filter((id) => !states.has(stateKey(id, 'say')));
+      // 名單的前三個：c003、c001、n010。
+      expect(fresh.sort()).toEqual(['c001', 'c003', 'n010']);
+      // 其餘 7 個位置給其他到期的題。
+      expect(ids(round).filter((id) => states.has(stateKey(id, 'say')))).toHaveLength(7);
+    }
+  });
+
+  it('核心到期的已經占滿 10 題：不進新題，也輪不到其他題', () => {
+    const bigCore = nouns.slice(0, 12).map((c) => c.itemId);
+    const states = mapOf([
+      ...nouns.slice(0, 10).map((c) => state(c.itemId, TODAY)),
+      ...cases.map((c) => state(c.itemId, addDays(TODAY, -30))),
+    ]);
+    const round = planRound({ mode: 'due', candidates: all, core: bigCore, states, today: TODAY, rng: seededRng(2) });
+    expect(ids(round).sort()).toEqual(nouns.slice(0, 10).map((c) => c.itemId));
+  });
+
+  it('核心的新題用掉了名額，就不再從 fill 加', () => {
+    const round = planRound({ mode: 'due', candidates: all, core, fill: nouns, states: new Map(), today: TODAY, rng: seededRng(3) });
+    expect(ids(round).sort()).toEqual(['c001', 'c003', 'n010']);
+  });
+
+  it('核心的新題不到 3 題：剩下的名額給 fill', () => {
+    const states = mapOf(['c003', 'c001', 'n010', 'n011'].map((id) => state(id, addDays(TODAY, 9))));
+    const fill = nouns.slice(20);
+    const round = planRound({ mode: 'due', candidates: all, core, fill, states, today: TODAY, rng: seededRng(4) });
+    expect(round).toHaveLength(3);
+    expect(ids(round)).toContain('n012');
+    expect(ids(round).filter((id) => fill.some((c) => c.itemId === id))).toHaveLength(2);
+  });
+
+  it('名單裡出不了題的 id 不影響其他題', () => {
+    const round = planRound({ mode: 'due', candidates: all, core: ['x999', 'c003'], states: new Map(), today: TODAY, rng: seededRng(5) });
+    expect(ids(round)).toEqual(['c003']);
+  });
+
+  it('指定範圍的一輪不看核心集', () => {
+    const round = planRound({ mode: 'scope', candidates: nouns, core, states: new Map(), today: TODAY, rng: seededRng(6) });
+    expect(round).toHaveLength(ROUND_SIZE);
   });
 });
 
@@ -291,5 +377,94 @@ describe('reduceRound', () => {
 
   it('沒有題目就直接是結算', () => {
     expect(startRoundState(0).phase).toBe('summary');
+  });
+});
+
+describe('reduceRound：新題和忘掉的題分開算', () => {
+  /** 一題：是不是新題、答對沒有。 */
+  type Step = { id: string; isNew?: boolean; ok: boolean };
+
+  function answer(s: RoundState, step: Step): RoundState {
+    const next = reduceRound(s, { type: 'answered', itemId: step.id, ok: step.ok, ...(step.isNew ? { isNew: true } : {}) });
+    return reduceRound(next, { type: 'next' });
+  }
+
+  it('新題第一次答錯：這一輪多一題，排在最後再問同一題', () => {
+    let s = startRoundState(3);
+    s = answer(s, { id: 'n001', ok: true });
+    s = reduceRound(s, { type: 'answered', itemId: 'n002', ok: false, isNew: true });
+    expect(s).toMatchObject({ base: 3, total: 4, reasks: [1] });
+    expect(s.results[1]).toMatchObject({ isNew: true, fresh: true, ok: false });
+    expect(isRoundComplete(s)).toBe(false);
+    s = reduceRound(s, { type: 'next' });
+    s = answer(s, { id: 'n003', ok: true });
+    // 第 4 次作答出的是原本的第 2 題。
+    expect(s).toMatchObject({ phase: 'ask', index: 3 });
+    expect(sourceIndex(s, 3)).toBe(1);
+    expect(sourceIndex(s, 2)).toBe(2);
+    s = reduceRound(s, { type: 'answered', itemId: 'n002', ok: true, isNew: true });
+    expect(s.results[3]).toMatchObject({ isNew: true, again: true, ok: true });
+    expect(s.results[3]).not.toHaveProperty('fresh');
+    expect(isRoundComplete(s)).toBe(true);
+    s = reduceRound(s, { type: 'next' });
+    expect(s.phase).toBe('summary');
+  });
+
+  it('再問的那一次答錯，不會再多問一次', () => {
+    let s = startRoundState(1);
+    s = answer(s, { id: 'n001', isNew: true, ok: false });
+    expect(s).toMatchObject({ total: 2, phase: 'ask', index: 1 });
+    s = answer(s, { id: 'n001', isNew: true, ok: false });
+    expect(s).toMatchObject({ total: 2, phase: 'summary' });
+    expect(wrongItemIds(s)).toEqual(['n001']);
+  });
+
+  it('新題第一次就答對、或不是新題的答錯：都不多問', () => {
+    let s = startRoundState(2);
+    s = answer(s, { id: 'n001', isNew: true, ok: true });
+    s = answer(s, { id: 'n002', ok: false });
+    expect(s).toMatchObject({ total: 2, phase: 'summary', reasks: [] });
+  });
+
+  it('分數只算不是新題的；新題另外算', () => {
+    let s = startRoundState(5);
+    s = answer(s, { id: 'n001', ok: true });
+    s = answer(s, { id: 'n002', ok: false });
+    s = answer(s, { id: 'n003', isNew: true, ok: true }); // 第一次就會
+    s = answer(s, { id: 'n004', isNew: true, ok: false }); // 再問一次才會
+    s = answer(s, { id: 'n005', isNew: true, ok: false }); // 再問還是不會
+    s = answer(s, { id: 'n004', isNew: true, ok: true });
+    s = answer(s, { id: 'n005', isNew: true, ok: false });
+    expect(s.phase).toBe('summary');
+    expect(roundScore(s)).toEqual({ correct: 1, total: 2 });
+    expect(newItemScore(s)).toEqual({ total: 3, first: 1, later: 1 });
+    // 一題一列，照第一次出現的順序；新題看的是最後一次。
+    expect(finalResults(s).map((r) => [r.itemId, r.ok])).toEqual([
+      ['n001', true],
+      ['n002', false],
+      ['n003', true],
+      ['n004', true],
+      ['n005', false],
+    ]);
+    expect(wrongItemIds(s)).toEqual(['n002', 'n005']);
+  });
+
+  it('改標改的是再問的那一次；第一次答錯的那一筆不能改', () => {
+    let s = startRoundState(1);
+    s = answer(s, { id: 'n001', isNew: true, ok: false });
+    s = answer(s, { id: 'n001', isNew: true, ok: false });
+    const before = s;
+    expect(reduceRound(s, { type: 'marked', index: 0, mark: 'known' })).toBe(before);
+    s = reduceRound(s, { type: 'marked', index: 1, mark: 'known' });
+    expect(newItemScore(s)).toEqual({ total: 1, first: 0, later: 1 });
+    expect(wrongItemIds(s)).toEqual([]);
+  });
+
+  it('全部都是新題：分數是 0／0', () => {
+    let s = startRoundState(2);
+    s = answer(s, { id: 'n001', isNew: true, ok: true });
+    s = answer(s, { id: 'n002', isNew: true, ok: true });
+    expect(roundScore(s)).toEqual({ correct: 0, total: 0 });
+    expect(newItemScore(s)).toEqual({ total: 2, first: 2, later: 0 });
   });
 });

@@ -42,8 +42,11 @@ export interface StorageChange {
 export interface StorageAdapter {
   // 每題狀態與到期
   getItemStates(lang: LangId): Promise<ItemState[]>;
-  /** 答完一題：作答紀錄和新狀態一次寫入。 */
-  recordAnswer(input: { attempt: Attempt; state: ItemState }): Promise<void>;
+  /**
+   * 答完一題：作答紀錄和新狀態一次寫入。
+   * 新題第一次見面就答錯時不給 state：只寫作答紀錄，這一題還是沒有狀態。
+   */
+  recordAnswer(input: { attempt: Attempt; state?: ItemState }): Promise<void>;
   /** 結算頁覆寫一題的判定。overridden 為 null 是取消覆寫。 */
   markAnswer(input: { attemptId: string; overridden: Status | null; state: ItemState }): Promise<void>;
   setItemState(state: ItemState): Promise<void>;
