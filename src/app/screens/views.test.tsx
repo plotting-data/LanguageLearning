@@ -5,6 +5,8 @@ import { attempt, state } from '../../storage/contract';
 import { deContent } from '../../test/de-pack';
 import { makeServices, renderWith, type TestServices } from '../../test/harness';
 import { App } from '../App';
+import type { ContentService } from '../services/content';
+import { recordLookup } from '../services/reading';
 
 // 檢視的畫面：從路由進去，用假的服務（記憶體儲存、假語音、七個練習都在的德文假內容）。
 
@@ -377,6 +379,151 @@ describe('文章的畫面', () => {
     expect(panel.textContent).toContain('der Tisch');
     expect(panel.textContent).toContain('桌子');
     expect(panel.textContent).toContain('這張桌子很漂亮。');
+  });
+
+  it('點字看註解：基礎字表的字也查得到（冠詞、形容詞）', async () => {
+    await open(services(), '#/de/text/tx001');
+    fireEvent.click(await screen.findByRole('button', { name: 'schön' }));
+    await waitFor(() => expect(document.querySelector('.tgloss .hit')?.textContent).toContain('漂亮'));
+    fireEvent.click(screen.getByRole('button', { name: 'Der' }));
+    expect(document.querySelector('.tgloss .lemma')?.textContent).toBe('der');
+    expect(document.querySelector('.tgloss')?.textContent).toContain('定冠詞');
+  });
+
+  it('點開一個字的註解會記一筆點字紀錄；人名地名不記；收起來不多記', async () => {
+    const s = services();
+    await open(s, '#/de/text/tx001');
+    const clicked = async () => ((await s.storage.getPackState('de', 'gloss', 'main'))?.value as { clicked?: Record<string, string> } | undefined)?.clicked;
+    await waitFor(() => expect(document.querySelector('.ttext')).toBeTruthy());
+    // 等詞條載好（載好之前認不出這個字是誰，不記）。
+    fireEvent.click(screen.getByRole('button', { name: 'schön' }));
+    await waitFor(() => expect(document.querySelector('.tgloss .hit')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'schön' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tisch' }));
+    await waitFor(async () => expect(await clicked()).toMatchObject({ n001: '2026-12-30' }));
+    // 對不到詞條的字用字形記。
+    fireEvent.click(screen.getByRole('button', { name: 'kommst' }));
+    await waitFor(async () => expect(await clicked()).toMatchObject({ '~kommst': '2026-12-30' }));
+    // 人名、地名不算進可理解度，不記。
+    fireEvent.click(screen.getByRole('button', { name: 'Österreich' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Österreich' }));
+    await act(async () => {});
+    expect(Object.keys((await clicked()) ?? {}).sort()).toEqual(['n001', 'wd013', '~kommst'].sort());
+    // 這不是作答紀錄，也不算今天碰過。
+    expect(await s.storage.listAttempts({ lang: 'de' })).toEqual([]);
+    expect(await s.storage.listTouches('de')).toEqual([]);
+  });
+
+  it('清單標可理解度：照基礎字表和題庫估；點過的字會讓那一篇的新字變多', async () => {
+    const s = services();
+    const view = await open(s, '#/de/texts');
+    const row = (id: string) => document.querySelector(`a[href="#/de/text/${id}"]`) as HTMLElement;
+    await waitFor(() => expect(row('tx010').querySelector('.pill')?.textContent).toBe('好讀'));
+    expect(row('tx001').querySelector('.pill')?.textContent).toBe('偏難');
+    expect(row('tx001').textContent).toContain('新字 3 個');
+    expect(row('tx010').textContent).not.toContain('新字');
+    expect(row('tx012').textContent).toContain('新字 1 個');
+    view.unmount();
+
+    await open(s, '#/de/text/tx010');
+    fireEvent.click(screen.getByRole('button', { name: 'U-Bahn' }));
+    await waitFor(async () => expect((await s.storage.getPackState('de', 'gloss', 'main'))?.value).toEqual({ clicked: { n006: '2026-12-30' } }));
+    window.location.hash = '#/de/texts';
+    await waitFor(() => expect(row('tx010')?.textContent).toContain('新字 1 個'));
+    expect(row('tx010').querySelector('.pill')?.textContent).toBe('有一點新');
+  });
+
+  it('清單開著的時候紀錄變了，標示會跟著變，不用離開再回來', async () => {
+    const s = services();
+    await open(s, '#/de/texts');
+    const row = (id: string) => document.querySelector(`a[href="#/de/text/${id}"]`) as HTMLElement;
+    await waitFor(() => expect(row('tx010').querySelector('.pill')?.textContent).toBe('好讀'));
+    // 每題的狀態變了。
+    await act(async () => {
+      await s.storage.setItemState(weak('n006'));
+    });
+    await waitFor(() => expect(row('tx010').querySelector('.pill')?.textContent).toBe('有一點新'));
+    // 點字紀錄變了。
+    await act(async () => {
+      await recordLookup(s.storage, s.clock, 'de', 'n001');
+    });
+    await waitFor(() => expect(row('tx001').textContent).toContain('新字 4 個'));
+  });
+
+  it('詞條還在載的時候點的字：先只有整句中文，載好之後換成註解，那一次點字也補記（記成詞條，不是字形）', async () => {
+    const good = deContent();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const content: ContentService = {
+      load: (lang) => good.load(lang),
+      loadItems: async (lang, type) => {
+        if (type === 'word') await gate;
+        return good.loadItems(lang, type);
+      },
+    };
+    const s = services({ overrides: { content } });
+    await open(s, '#/de/text/tx001');
+    fireEvent.click(screen.getByRole('button', { name: 'Tisch' }));
+    expect(document.querySelector('.tgloss')?.textContent).toContain('沒有個別的註解');
+    await act(async () => {});
+    expect(await s.storage.getPackState('de', 'gloss', 'main')).toBeUndefined();
+
+    await act(async () => {
+      release();
+      await gate;
+    });
+    await waitFor(() => expect(document.querySelector('.tgloss .lemma')?.textContent).toBe('der Tisch'));
+    await waitFor(async () => expect((await s.storage.getPackState('de', 'gloss', 'main'))?.value).toEqual({ clicked: { n001: '2026-12-30' } }));
+  });
+
+  it('基礎字表載不到：題庫的名詞照樣有註解，但不記點字，清單也不標可理解度', async () => {
+    const good = deContent();
+    const content: ContentService = {
+      load: (lang) => good.load(lang),
+      loadItems: (lang, type) => (type === 'word' ? Promise.reject(new Error('沒有網路')) : good.loadItems(lang, type)),
+    };
+    const s = services({ overrides: { content } });
+    const view = await open(s, '#/de/text/tx001');
+    fireEvent.click(screen.getByRole('button', { name: 'Tisch' }));
+    await waitFor(() => expect(document.querySelector('.tgloss .lemma')?.textContent).toBe('der Tisch'));
+    // 字表的字這時候沒有註解，只有整句中文。
+    fireEvent.click(screen.getByRole('button', { name: 'schön' }));
+    expect(document.querySelector('.tgloss')?.textContent).toContain('沒有個別的註解');
+    await act(async () => {});
+    expect(await s.storage.getPackState('de', 'gloss', 'main')).toBeUndefined();
+    view.unmount();
+
+    await open(s, '#/de/texts');
+    expect(screen.getByRole('link', { name: /L1 · 從哪裡來/ })).toBeTruthy();
+    await act(async () => {});
+    expect(document.querySelectorAll('.pill')).toHaveLength(0);
+    expect(document.body.textContent).not.toContain('新字');
+    expect(screen.queryByText(/標示是照你已經會的字估的/)).toBeNull();
+  });
+
+  it('點字紀錄存不進去：畫面說一聲，註解照樣看得到', async () => {
+    const s = services();
+    const real = s.storage.setPackState.bind(s.storage);
+    s.storage.setPackState = async (state) => {
+      if (state.kind === 'gloss') throw new Error('空間不夠');
+      return real(state);
+    };
+    await open(s, '#/de/text/tx001');
+    fireEvent.click(await screen.findByRole('button', { name: 'schön' }));
+    await waitFor(() => expect(document.querySelector('.tgloss .hit')).toBeTruthy());
+    expect(await screen.findByText(/沒有存成功：空間不夠/)).toBeTruthy();
+  });
+
+  it('清單的可理解度跟著每題的狀態：題庫那一題變弱，那個字就算不會', async () => {
+    const s = services();
+    await s.storage.setItemState(weak('n006'));
+    await open(s, '#/de/texts');
+    const row = (id: string) => document.querySelector(`a[href="#/de/text/${id}"]`) as HTMLElement;
+    await waitFor(() => expect(row('tx010').querySelector('.pill')?.textContent).toBe('有一點新'));
+    expect(row('tx010').textContent).toContain('新字 1 個');
   });
 
   it('網址帶模式：聽（原文遮住）、你來說（對方的台詞自動播）', async () => {

@@ -1,8 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { validateDe } from '../../src/packs/de/schema';
-import { formatReport, migrateDe, serializeDe, type ExcludeRules, type MigrateInput } from './migrate-de-core';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DE_ITEM_FILES, DE_OBJECT_FILES } from '../../src/packs/de/schema';
+import { PLAN_OVERRIDE_KEY, describeOverwrite, formatReport, keepPackSettings, migrateDe, serializeDe, type ExcludeRules, type MigrateInput, type Overrides } from './migrate-de-core';
 
 // 轉換腳本的測試。用的是照舊資料形狀編的小份假資料，不依賴 import/（它不進 git）。
 
@@ -85,9 +90,9 @@ function run(input = fixture()) {
   return { ...out, files, byId };
 }
 
-/** 轉換不產生 texts.json（文章是另外組的）；驗證整包時補一個空的。 */
+/** 轉換不產生 texts.json 和 words.json（文章和基礎字表是另外寫的）；驗證整包時各補一個空的。 */
 function validate(files: Record<string, unknown>) {
-  return validateDe({ ...files, texts: [] });
+  return validateDe({ ...files, texts: [], words: [] });
 }
 
 describe('migrateDe', () => {
@@ -100,6 +105,30 @@ describe('migrateDe', () => {
     const { files } = run();
     expect(files).not.toHaveProperty('texts');
     expect(Object.keys(serializeDe(files))).not.toContain('texts.json');
+  });
+
+  it('也不產生 words.json：基礎字表直接寫在 JSON，重跑轉換不會蓋掉它', () => {
+    const { files } = run();
+    expect(files).not.toHaveProperty('words');
+    expect(Object.keys(serializeDe(files))).not.toContain('words.json');
+  });
+
+  it('重跑轉換時，pack.json 裡手寫的設定（核心集、可理解度的級距）從現有的檔帶過來', () => {
+    const { files } = run();
+    const migrated = files.pack as unknown as Record<string, unknown>;
+    expect(migrated).not.toHaveProperty('core');
+    const existing = { ...migrated, name: '舊的名字', core: { limit: 60, ids: ['n001'] }, coverage: { easy: 95, some: 85 } };
+    const kept = keepPackSettings(migrated, existing);
+    expect(kept.core).toEqual({ limit: 60, ids: ['n001'] });
+    expect(kept.coverage).toEqual({ easy: 95, some: 85 });
+    // 轉換自己會產生的鍵以新轉出來的為準。
+    expect(kept.name).toBe(migrated.name);
+    // 轉換哪天自己會產生 coverage 的話，也是以新轉出來的為準，不被舊檔蓋回去。
+    expect(keepPackSettings({ ...migrated, coverage: { easy: 90, some: 80 } }, existing).coverage).toEqual({ easy: 90, some: 80 });
+    expect(validate({ ...files, pack: kept }).issues).toEqual([]);
+    // 沒有現有的檔、或它不是物件：原樣回傳。
+    expect(keepPackSettings(migrated, undefined)).toBe(migrated);
+    expect(keepPackSettings(migrated, [])).toBe(migrated);
   });
 
   it('id 原樣保留，照 order 排', () => {
@@ -313,6 +342,93 @@ describe('改寫表（含個資的項目）', () => {
     input.overrides = { s001: { id: 's002' } };
     expect(() => migrateDe(input)).toThrow();
   });
+
+  it('改寫表新加的欄位排在共通欄位前面（和手寫的順序一樣），所以重轉不會只因為順序不同就改到檔案', () => {
+    const input = fixture();
+    input.overrides = { e01: { match: { drill: 'de.case', where: { caseType: 'akk' } }, rev: 2 } };
+    const { byId, files } = run(input);
+    const keys = Object.keys(byId('errors', 'e01'));
+    expect(keys.slice(keys.indexOf('match'))).toEqual(['match', 'order', 'addedOn', 'rev', 'checkedOn']);
+    expect(byId('errors', 'e01').rev).toBe(2);
+    expect(validate(files).issues).toEqual([]);
+  });
+
+  it('改寫表的 plan：改週計畫最外層的說明；別的欄位不給改', () => {
+    const input = fixture();
+    input.overrides = { [PLAN_OVERRIDE_KEY]: { notes: '照進度走，不看日期。' } };
+    const { files, report } = run(input);
+    expect((files.plan as unknown as { notes: string }).notes).toBe('照進度走，不看日期。');
+    expect(Object.keys(files.plan as object)[0]).toBe('notes');
+    expect(report.overridden).toEqual([PLAN_OVERRIDE_KEY]);
+    expect(validate(files).issues).toEqual([]);
+
+    input.overrides = { [PLAN_OVERRIDE_KEY]: { segments: [] } };
+    expect(() => migrateDe(input)).toThrow(/只能改 notes/);
+  });
+});
+
+describe('describeOverwrite：重轉之前先說清楚會改到現有的哪些內容', () => {
+  const existing = {
+    pack: { name: '德文', labels: { source: { own: '我寫的' } }, core: { limit: 60, ids: ['n001'] } },
+    plan: { notes: '新的說明', segments: [] },
+    errors: [
+      { id: 'e01', label: '甲', match: { drill: 'de.case' }, rev: 2 },
+      { id: 'e02', label: '乙', rev: 1 },
+      { id: 'e03', label: '丙', rev: 1 },
+    ],
+    nouns: [{ id: 'n001', de: 'Tisch' }],
+    texts: [{ id: 'tx018' }],
+  };
+
+  it('內容一樣就什麼都不說；排版和鍵的順序不同不算', () => {
+    const same = JSON.parse(JSON.stringify(existing)) as typeof existing;
+    expect(describeOverwrite(existing, same)).toEqual([]);
+    const reordered = { ...same, errors: [{ rev: 2, match: { drill: 'de.case' }, label: '甲', id: 'e01' }, ...same.errors.slice(1)] };
+    expect(describeOverwrite(existing, reordered)).toEqual([]);
+  });
+
+  it('項目檔：說幾筆會變、是哪幾筆、哪些欄位；會不見的和新的另外說', () => {
+    const next = {
+      errors: [
+        { id: 'e01', label: '甲', rev: 1 },
+        { id: 'e02', label: '乙', rev: 1 },
+        { id: 'e04', label: '丁', rev: 1 },
+      ],
+      nouns: [{ id: 'n001', de: 'Tisch' }],
+    };
+    expect(describeOverwrite(existing, next)).toEqual(['errors.json：1 筆會變（e01；欄位：match、rev）；1 筆會不見（e03）；1 筆是新的（e04）']);
+  });
+
+  it('pack、plan：說最外層哪幾個鍵會變', () => {
+    const next = { pack: { name: '德文', labels: {} }, plan: { notes: '舊的說明', segments: [] } };
+    expect(describeOverwrite(existing, next)).toEqual(['pack.json：labels、core 會變', 'plan.json：notes 會變']);
+  });
+
+  it('轉換不產生的檔（文章、基礎字表）和還不存在的檔不管', () => {
+    expect(describeOverwrite(existing, { verbs: [{ id: 'v001' }] })).toEqual([]);
+    expect(describeOverwrite({}, { nouns: [] })).toEqual([]);
+  });
+});
+
+// 本機才跑：import/ 不進 git，CI 上沒有。它擋的是「改了 content/ 卻沒記進轉換的規則」，
+// 那樣下次重轉就會把改的東西蓋掉（1B 加的錯誤模式比對規則、句子來源的顯示名就差點這樣不見）。
+describe.skipIf(!existsSync(resolve('import/de/items.json')))('本機：重轉的結果和 content/de 一模一樣', () => {
+  it('每個檔的內容都一樣，連排版也一樣', () => {
+    const read = (path: string) => JSON.parse(readFileSync(resolve(path), 'utf8')) as unknown;
+    const migrated = migrateDe({
+      items: read('import/de/items.json') as Record<string, unknown>[],
+      meta: read('import/de/meta.json') as Record<string, unknown>,
+      overrides: read('scripts/seeds/de-overrides.json') as Overrides,
+      exclude: read('scripts/seeds/de-exclude.json') as ExcludeRules,
+    });
+    const files = { ...migrated.files, pack: keepPackSettings(migrated.files.pack as unknown as Record<string, unknown>, read('content/de/pack.json')) };
+    const existing: Record<string, unknown> = {};
+    for (const name of [...DE_OBJECT_FILES, ...DE_ITEM_FILES]) existing[name] = read(`content/de/${name}.json`);
+    expect(describeOverwrite(existing, files)).toEqual([]);
+    for (const [name, body] of Object.entries(serializeDe(files))) {
+      expect(body === readFileSync(resolve('content/de', name), 'utf8'), `${name} 的排版和重轉的不一樣`).toBe(true);
+    }
+  });
 });
 
 describe('排除規則（不放進公開 content/ 的項目）', () => {
@@ -343,7 +459,9 @@ describe('排除規則（不放進公開 content/ 的項目）', () => {
     const written = Object.values(serializeDe(files)).join('\n');
     expect(written).not.toContain('tb001');
     expect(written).not.toContain('Wie heißen Sie?');
-    expect(written).not.toContain('"textbook"');
+    // 沒有任何一筆的來源是課本。pack.json 的顯示名表裡有 textbook 這個鍵（「課本」），那是標籤，不是內容。
+    expect(written).not.toContain('"source": "textbook"');
+    expect((files.pack as unknown as { labels: Record<string, Record<string, string>> }).labels.source).toEqual({ own: '我寫的', textbook: '課本', claude: '對話裡的' });
   });
 
   it('其他項目指到它們的 sentenceIds 一併拿掉；整個陣列空了就不寫這個欄位', () => {
@@ -426,5 +544,70 @@ describe('serializeDe', () => {
 
   it('轉兩次結果一模一樣', () => {
     expect(serializeDe(run().files)).toEqual(serializeDe(run().files));
+  });
+});
+
+// 整支腳本跑一次（另開一個行程）：上面測的是純函式，這裡看的是它們有沒有真的被接上。
+describe('migrate-de.ts：重轉到已經有內容的資料夾', () => {
+  const temps: string[] = [];
+  afterEach(() => {
+    for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+  const temp = () => {
+    const dir = mkdtempSync(join(tmpdir(), 'langapp-migrate-'));
+    temps.push(dir);
+    return dir;
+  };
+  const cli = (args: string[]) =>
+    execFileSync(process.execPath, ['--import', 'tsx', 'scripts/migrate-de.ts', ...args], { cwd: resolve('.'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+
+  it('核心集和可理解度的級距留著；文章和基礎字表不動，而且連它們一起驗；會改到的地方先說', { timeout: 60_000 }, () => {
+    const input = fixture();
+    const inDir = temp();
+    const outDir = temp();
+    writeFileSync(join(inDir, 'items.json'), JSON.stringify(input.items));
+    writeFileSync(join(inDir, 'meta.json'), JSON.stringify(input.meta));
+    const overrides = join(inDir, 'overrides.json');
+    const exclude = join(inDir, 'exclude.json');
+    writeFileSync(overrides, '{}');
+    writeFileSync(exclude, JSON.stringify({ sentences: { source: 'textbook' } }));
+    const args = ['--in', inDir, '--out', outDir, '--overrides', overrides, '--exclude', exclude];
+    const read = (name: string) => JSON.parse(readFileSync(join(outDir, name), 'utf8')) as Record<string, unknown>;
+
+    // 第一次：資料夾是空的。
+    expect(cli(args)).toContain('寫入');
+    expect(existsSync(join(outDir, 'texts.json'))).toBe(false);
+    expect(existsSync(join(outDir, 'words.json'))).toBe(false);
+
+    // 之後直接寫在 content/ 的東西：核心集、級距、一篇文章、基礎字表。
+    writeFileSync(join(outDir, 'pack.json'), JSON.stringify({ ...read('pack.json'), core: { limit: 60, ids: ['n001'] }, coverage: { easy: 95, some: 85 } }));
+    const common = { addedOn: '2026-12-31', rev: 1 };
+    // 這一行九個字都只有基礎字表對得到：驗證時沒把字表一起讀進來的話，新字會超過上限。
+    const words = ['ich', 'heute', 'hier', 'und', 'nicht', 'dort', 'aber', 'auch', 'gern'].map((text, i) => ({ id: `wd00${i + 1}`, type: 'word', text, zh: '測試', pos: 'adv', order: i + 1, ...common }));
+    const texts = [{ id: 'tx018', type: 'text', title: '測試', kind: 'prose', level: 1, lines: [{ text: 'Ich heute hier und nicht dort, aber auch gern.', zh: '測試' }], order: 18, ...common }];
+    writeFileSync(join(outDir, 'words.json'), JSON.stringify(words));
+    writeFileSync(join(outDir, 'texts.json'), JSON.stringify(texts));
+    // 直接在 JSON 改了一筆，沒有記進改寫表。
+    const nouns = read('nouns.json') as unknown as Record<string, unknown>[];
+    writeFileSync(join(outDir, 'nouns.json'), JSON.stringify(nouns.map((n) => (n.id === 'n001' ? { ...n, zh: '書桌' } : n))));
+
+    // 沒加 --force：不寫。
+    expect(() => cli(args)).toThrow();
+    expect((read('pack.json').core as { ids: string[] }).ids).toEqual(['n001']);
+
+    const out = cli([...args, '--force']);
+    // 會被蓋掉的那一筆先說了。
+    expect(out).toContain('nouns.json：1 筆會變（n001；欄位：zh）');
+    expect((read('nouns.json') as unknown as { id: string; zh: string }[]).find((n) => n.id === 'n001')?.zh).toBe('桌子');
+    // 只存在 content/ 的設定留著。
+    expect(read('pack.json').core).toEqual({ limit: 60, ids: ['n001'] });
+    expect(read('pack.json').coverage).toEqual({ easy: 95, some: 85 });
+    expect(out).not.toContain('pack.json：');
+    // 文章和基礎字表原封不動。
+    expect(read('texts.json')).toEqual(texts);
+    expect(read('words.json')).toEqual(words);
+
+    // 再轉一次：已經一樣了。
+    expect(cli([...args, '--force'])).toContain('重轉的結果和');
   });
 });

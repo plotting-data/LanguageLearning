@@ -1,11 +1,26 @@
-// 點字看註解：把文章裡的一個字對回題庫的詞條。純函式，不分語言。
-// 詞條由語言包提供（LangPack.lexicon）。1C 的可理解度也會用這份索引。
+// 點字看註解：把文章裡的一個字對回詞條。純函式，不分語言。
+// 詞條由語言包提供（LangPack.lexicon）：題庫的名詞、動詞，加上基礎字表。
+// 可理解度（src/core/coverage.ts）用的是同一份索引。
 
 export interface LexForm {
   /** 文章裡會出現的字形。只能是一個字，不含空白。 */
   form: string;
-  /** 同一行裡也要有這個字才算（可分動詞的另一半）。 */
+  /** 同一句裡也要有這個字才算（可分動詞的另一半）。 */
   requires?: string;
+  /**
+   * 拆成兩半的字，這個字形是哪一半。有寫 requires 才有用：
+   *   head：前面那一半（變位的動詞）。它配的是同一句裡、它後面最近的、在子句最後的那個前綴。
+   *   tail：後面那一半（前綴）。它自己要在子句的最後，而且前面有一個動詞配的正是它。
+   * 沒寫就只看另一半在不在同一行。
+   */
+  half?: 'head' | 'tail';
+  /** 子句的最後後面可以接的字（und、oder…）。後面是標點或行尾一定算。 */
+  joiners?: readonly string[];
+  /**
+   * 這個字形後面通常還接著別的字（冠詞、所有格）。它落在子句最後的時候，排到其他意思後面：
+   * 「Was darf es sein?」的 sein 是動詞，不是「他的」。只影響順序，不會讓它查不到。
+   */
+  leads?: true;
   /** 這個字形是什麼：複數、過去分詞、du… */
   info?: string;
 }
@@ -18,6 +33,8 @@ export interface LexEntry {
   lemma: string;
   zh: string;
   forms: readonly LexForm[];
+  /** 人名、地名。查得到註解，但不算進可理解度。 */
+  proper?: true;
 }
 
 export interface GlossHit {
@@ -26,6 +43,8 @@ export interface GlossHit {
   lemma: string;
   zh: string;
   info?: string;
+  /** 人名、地名。 */
+  proper?: true;
 }
 
 export type GlossIndex = ReadonlyMap<string, readonly { entry: LexEntry; form: LexForm }[]>;
@@ -79,16 +98,150 @@ export function lineWords(line: string): string[] {
     .map((t) => glossKey(t.text));
 }
 
+const isWordToken = (token: TextToken | undefined): token is TextToken => token !== undefined && token.word;
+
+type Candidate = { entry: LexEntry; form: LexForm };
+
+/** 第一個字母是大寫（有大小寫之分的字母才算）。 */
+function startsUpper(text: string): boolean {
+  const first = text.charAt(0);
+  return first !== first.toLowerCase();
+}
+
+/** 第一個字母是小寫。數字這類沒有大小寫的不算。 */
+function startsLower(text: string): boolean {
+  const first = text.charAt(0);
+  return first !== first.toUpperCase();
+}
+
+/** 一句話結束的標點。一行裡可以有不只一句，拆開的兩半要在同一句裡。 */
+const SENTENCE_END = /[.!?:;…]/;
+
+/** 這個字在句子的開頭：前面沒有字，或前面是句號、問號、驚嘆號、冒號。句首的大寫看不出詞類。 */
+function startsSentence(tokens: readonly TextToken[], at: number): boolean {
+  for (let i = at - 1; i >= 0; i--) {
+    const token = tokens[i] as TextToken;
+    if (token.word) return false;
+    if (/[.!?:…]/.test(token.text)) return true;
+  }
+  return true;
+}
+
+/** 第 at 個 token 所在的那一句：從哪個 token 到哪個 token（都含）。 */
+function sentenceSpan(tokens: readonly TextToken[], at: number): readonly [number, number] {
+  let start = at;
+  for (let i = at - 1; i >= 0; i--) {
+    const token = tokens[i] as TextToken;
+    if (!token.word && SENTENCE_END.test(token.text)) break;
+    start = i;
+  }
+  let end = at;
+  for (let i = at + 1; i < tokens.length; i++) {
+    const token = tokens[i] as TextToken;
+    if (!token.word && SENTENCE_END.test(token.text)) break;
+    end = i;
+  }
+  return [start, end];
+}
+
 /**
- * 查一個字。line 是它所在的那一行，用來確認可分動詞的另一半也在。
- * 另一半也在的排前面（比較明確）；同一個項目只回一次。
+ * 這個字在子句的最後：
+ * - 後面沒有東西了，或標點緊跟在它後面（句號、逗號、右引號、右括號）；
+ * - 或隔一個空白之後是破折號；
+ * - 或下一個字是可以接在子句後面的字（und、oder…）。
+ * 隔一個空白才出現的左引號、左括號不算：「ein „Geschenk“」的 ein 後面還有東西。
  */
-export function lookupWord(index: GlossIndex, word: string, line: string): GlossHit[] {
-  const candidates = index.get(glossKey(word));
+function closesClause(tokens: readonly TextToken[], at: number, joiners: readonly string[]): boolean {
+  const next = tokens[at + 1];
+  if (next === undefined) return true;
+  if (!next.word) {
+    if (/^\S/.test(next.text)) return true;
+    if (/^\s+[–—-](\s|$)/.test(next.text)) return true;
+  }
+  const after = next.word ? next : tokens[at + 2];
+  return after === undefined || joiners.includes(glossKey(after.text));
+}
+
+/** 這個字形對不對得上這個 token 的大小寫：小寫的字對不到開頭大寫的字形。 */
+function caseFits(token: TextToken, form: LexForm): boolean {
+  return !(startsLower(token.text) && startsUpper(form.form));
+}
+
+/**
+ * 把第 at 個字當成拆開的動詞（head）：它配到的前綴在哪。
+ * 一個動詞只會有一個前綴，所以取同一句裡、它後面最近的、在子句最後的那一個；
+ * 「Ich steige aus und steige dann ein.」的第一個 steige 配的是 aus，不是句尾的 ein。
+ */
+function partnerOf(index: GlossIndex, tokens: readonly TextToken[], at: number): { at: number; entries: ReadonlySet<LexEntry> } | undefined {
+  const token = tokens[at];
+  if (!isWordToken(token)) return undefined;
+  const end = sentenceSpan(tokens, at)[1];
+  let best: number | undefined;
+  let entries = new Set<LexEntry>();
+  for (const c of index.get(glossKey(token.text)) ?? []) {
+    if (c.form.half !== 'head' || c.form.requires === undefined || !caseFits(token, c.form)) continue;
+    const other = glossKey(c.form.requires);
+    for (let j = at + 1; j <= end; j++) {
+      const t = tokens[j];
+      if (!isWordToken(t) || glossKey(t.text) !== other || !closesClause(tokens, j, c.form.joiners ?? [])) continue;
+      if (best === undefined || j < best) {
+        best = j;
+        entries = new Set([c.entry]);
+      } else if (j === best) entries.add(c.entry);
+      break;
+    }
+  }
+  return best === undefined ? undefined : { at: best, entries };
+}
+
+/** 這個字形在這個位置算不算。只有拆成兩半的字形要看前後。 */
+function fits(index: GlossIndex, tokens: readonly TextToken[], at: number, c: Candidate): boolean {
+  const { form } = c;
+  if (form.requires === undefined) return true;
+  const other = glossKey(form.requires);
+  const isOther = (i: number) => isWordToken(tokens[i]) && glossKey((tokens[i] as TextToken).text) === other;
+  if (form.half === 'head') {
+    const partner = partnerOf(index, tokens, at);
+    return partner !== undefined && partner.entries.has(c.entry) && isOther(partner.at);
+  }
+  if (form.half === 'tail') {
+    const start = sentenceSpan(tokens, at)[0];
+    for (let i = start; i < at; i++) {
+      if (!isOther(i)) continue;
+      const partner = partnerOf(index, tokens, i);
+      if (partner !== undefined && partner.at === at && partner.entries.has(c.entry)) return true;
+    }
+    return false;
+  }
+  for (let i = 0; i < tokens.length; i++) if (i !== at && isOther(i)) return true;
+  return false;
+}
+
+/**
+ * 查一行裡的第 at 個 token（tokenizeLine 的索引）。不是字就什麼都沒有。
+ *
+ * - 小寫的字對不到開頭大寫的字形：morgen 不是 der Morgen，essen 不是 das Essen。
+ * - 拆成兩半的字（可分動詞）要兩半在同一句、先後也對、前綴在子句的最後才算，而且排最前面。
+ * - 後面通常還接著別的字的字形（冠詞、所有格），落在子句最後時排到後面。
+ * - 不在句首的字，大小寫一樣的字形排前面（句中的 Essen 先列名詞）。
+ * - 其他照詞條的順序；同一個項目只回一次。
+ */
+export function lookupAt(index: GlossIndex, tokens: readonly TextToken[], at: number): GlossHit[] {
+  const token = tokens[at];
+  if (!isWordToken(token)) return [];
+  const candidates = index.get(glossKey(token.text));
   if (!candidates) return [];
-  const others = new Set(lineWords(line));
-  const usable = candidates.filter((c) => c.form.requires === undefined || others.has(glossKey(c.form.requires)));
-  const ordered = [...usable.filter((c) => c.form.requires !== undefined), ...usable.filter((c) => c.form.requires === undefined)];
+  const upper = startsUpper(token.text);
+  const initial = startsSentence(tokens, at);
+  const usable = candidates.filter((c) => caseFits(token, c.form) && fits(index, tokens, at, c));
+  const rank = (c: Candidate): number => {
+    const split = c.form.requires !== undefined ? 0 : 4;
+    const trailing = c.form.leads === true && closesClause(tokens, at, c.form.joiners ?? []) ? 2 : 0;
+    const sameCase = initial || startsUpper(c.form.form) === upper ? 0 : 1;
+    return split + trailing + sameCase;
+  };
+  // sort 是穩定的：同分的照詞條原本的順序。
+  const ordered = [...usable].sort((a, b) => rank(a) - rank(b));
   const seen = new Set<string>();
   const hits: GlossHit[] = [];
   for (const { entry, form } of ordered) {
@@ -96,7 +249,20 @@ export function lookupWord(index: GlossIndex, word: string, line: string): Gloss
     seen.add(entry.itemId);
     const hit: GlossHit = { itemId: entry.itemId, type: entry.type, lemma: entry.lemma, zh: entry.zh };
     if (form.info !== undefined) hit.info = form.info;
+    if (entry.proper) hit.proper = true;
     hits.push(hit);
   }
   return hits;
+}
+
+/**
+ * 查一個字。line 是它所在的那一行；查的是它在這一行第一次出現的地方
+ * （先找寫法完全一樣的，沒有才不分大小寫）。知道是第幾個 token 的話用 lookupAt。
+ */
+export function lookupWord(index: GlossIndex, word: string, line: string): GlossHit[] {
+  const tokens = tokenizeLine(line);
+  const key = glossKey(word);
+  let at = tokens.findIndex((t) => t.word && t.text === word);
+  if (at < 0) at = tokens.findIndex((t) => t.word && glossKey(t.text) === key);
+  return at < 0 ? [] : lookupAt(index, tokens, at);
 }

@@ -4,7 +4,7 @@ import { PLAN_STATE_ID, PLAN_STATE_KIND } from '../../core/plan';
 import type { RoundRecord } from '../../core/types';
 import { attempt, state } from '../../storage/contract';
 import { MemoryStorage } from '../../storage/memory';
-import { CASES, DE_META, DE_PLAN, ERRORS, GRAMMAR, NOUNS, NUMBERS, ORDERS, SENTENCES, TEXTS, TIMES, VERBS } from '../../test/de-fixtures';
+import { CASES, DE_META, DE_PLAN, ERRORS, GRAMMAR, NOUNS, NUMBERS, ORDERS, SENTENCES, TEXTS, TIMES, VERBS, WORDS } from '../../test/de-fixtures';
 import { DE_TEST_DEF, dePack } from '../../test/de-pack';
 import { createContentService } from './content';
 import { errorOverview, patternScope } from './errors';
@@ -173,6 +173,7 @@ describe('內容的載入：分兩步', () => {
     'de/grammar.json': GRAMMAR,
     'de/errors.json': ERRORS,
     'de/texts.json': TEXTS,
+    'de/words.json': WORDS,
   };
 
   function fakeFetch(log: string[], broken: Set<string> = new Set()): FetchLike {

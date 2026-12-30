@@ -80,6 +80,9 @@ describe('個資檢查', () => {
 });
 
 describe('content/ 的驗證', () => {
+  /** content/de/ 的每一個檔。測試把它們複製到暫存資料夾再動手腳。 */
+  const DE_FILES = ['pack', 'plan', 'nouns', 'verbs', 'cases', 'orders', 'times', 'numbers', 'sentences', 'grammar', 'errors', 'texts', 'words'];
+
   it('repo 裡的 content/ 全部通過（npm test 也會擋住有問題的內容）', () => {
     const results = validateContentDir(resolve('content'));
     const lines = results.flatMap((r) => r.issues.map((issue) => formatIssue(r.lang, issue)));
@@ -102,8 +105,11 @@ describe('content/ 的驗證', () => {
       errors: count('errors'),
     }).toEqual({ nouns: 308, verbs: 103, cases: 78, orders: 41, times: 24, numbers: 30, sentences: 34, grammar: 55, errors: 19 });
     const ids = (name: string) => (files[name] as { id: string }[]).map((x) => x.id);
-    // 文章是 1B 從句子組出來的，不在舊資料裡。公開的只有我寫的兩篇，id 沿用原本的。
-    expect(ids('texts')).toEqual(['tx016', 'tx017']);
+    // 文章不在舊資料裡：tx016、tx017 是 1B 從我寫的句子組的，id 沿用原本的；tx018 起是 1C 寫的原創短文。
+    expect(ids('texts')).toEqual(['tx016', 'tx017', 'tx018', 'tx019', 'tx020', 'tx021', 'tx022', 'tx023', 'tx024', 'tx025', 'tx026', 'tx027']);
+    // 基礎字表也不在舊資料裡，是 1C 加的。
+    expect(ids('words')[0]).toBe('wd001');
+    expect(count('words')).toBeGreaterThan(150);
     expect(ids('nouns')[0]).toBe('n001');
     expect(ids('nouns').at(-1)).toBe('n308');
     expect(ids('sentences')[0]).toBe('s001');
@@ -119,7 +125,7 @@ describe('content/ 的驗證', () => {
     const root = tempDir();
     const de = join(root, 'de');
     mkdirSync(de);
-    for (const name of ['pack', 'plan', 'nouns', 'verbs', 'cases', 'orders', 'times', 'numbers', 'sentences', 'grammar', 'errors', 'texts']) {
+    for (const name of DE_FILES) {
       writeFileSync(join(de, `${name}.json`), readFileSync(resolve('content/de', `${name}.json`)));
     }
     const clean = validateContentDir(root).flatMap((r) => r.issues);
@@ -136,7 +142,7 @@ describe('content/ 的驗證', () => {
     const root = tempDir();
     const de = join(root, 'de');
     mkdirSync(de);
-    for (const name of ['pack', 'plan', 'nouns', 'verbs', 'cases', 'orders', 'times', 'numbers', 'sentences', 'grammar', 'errors', 'texts']) {
+    for (const name of DE_FILES) {
       writeFileSync(join(de, `${name}.json`), readFileSync(resolve('content/de', `${name}.json`)));
     }
     const nouns = JSON.parse(readFileSync(join(de, 'nouns.json'), 'utf8')) as Record<string, unknown>[];
@@ -163,7 +169,7 @@ describe('content/ 的驗證', () => {
     mkdirSync(de);
     const load = (name: string) => JSON.parse(readFileSync(resolve('content/de', `${name}.json`), 'utf8')) as Record<string, unknown>[];
     const data: Record<string, unknown> = {};
-    for (const name of ['pack', 'plan', 'nouns', 'verbs', 'cases', 'orders', 'times', 'numbers', 'sentences', 'grammar', 'errors', 'texts']) data[name] = load(name);
+    for (const name of DE_FILES) data[name] = load(name);
 
     (data.nouns as Record<string, unknown>[])[0]!.sentenceIds = ['s999'];
     (data.orders as Record<string, unknown>[])[0]!.answer = 'Das passt nicht.';
@@ -183,7 +189,7 @@ describe('content/ 的驗證', () => {
     const root = tempDir();
     const de = join(root, 'de');
     mkdirSync(de);
-    const names = ['pack', 'plan', 'nouns', 'verbs', 'cases', 'orders', 'times', 'numbers', 'sentences', 'grammar', 'errors', 'texts'];
+    const names = DE_FILES;
     for (const name of names) writeFileSync(join(de, `${name}.json`), readFileSync(resolve('content/de', `${name}.json`)));
     const pack = JSON.parse(readFileSync(join(de, 'pack.json'), 'utf8')) as { core: { limit: number; ids: string[] } };
 
@@ -216,7 +222,7 @@ describe('content/ 的驗證', () => {
     const root = tempDir();
     const de = join(root, 'de');
     mkdirSync(de);
-    const names = ['pack', 'plan', 'nouns', 'verbs', 'cases', 'orders', 'times', 'numbers', 'sentences', 'grammar', 'errors', 'texts'];
+    const names = DE_FILES;
     for (const name of names) writeFileSync(join(de, `${name}.json`), readFileSync(resolve('content/de', `${name}.json`)));
     const texts = JSON.parse(readFileSync(join(de, 'texts.json'), 'utf8')) as { id: string; lines: unknown[]; say?: unknown }[];
     const first = texts[0]!;
@@ -233,6 +239,128 @@ describe('content/ 的驗證', () => {
     first.say = { line: 0 };
     writeFileSync(join(de, 'texts.json'), JSON.stringify(texts));
     expect(lines().some((l) => l.includes(`texts.json › ${first.id} › say.line`))).toBe(true);
+  });
+
+  it('基礎字表：同一個字只收一次、題庫有的不重複收、forms 不重複', () => {
+    const root = tempDir();
+    const de = join(root, 'de');
+    mkdirSync(de);
+    for (const name of DE_FILES) writeFileSync(join(de, `${name}.json`), readFileSync(resolve('content/de', `${name}.json`)));
+    const words = JSON.parse(readFileSync(join(de, 'words.json'), 'utf8')) as Record<string, unknown>[];
+    const lines = () => validateContentDir(root).flatMap((r) => r.issues.map((issue) => formatIssue(r.lang, issue)));
+    const base = { type: 'word', addedOn: '2026-12-31', rev: 1 };
+    const write = (extra: Record<string, unknown>[]) => writeFileSync(join(de, 'words.json'), JSON.stringify([...words, ...extra]));
+
+    const und = String(words.find((w) => w.text === 'und')?.id);
+    write([{ ...base, id: 'wd900', text: 'und', zh: '和', pos: 'conj', order: 900 }]);
+    expect(lines()).toEqual([`content/de/words.json › wd900 › text：「und」和 ${und} 重複`]);
+
+    // 大小寫不同是不同的字（sie 她、Sie 您）。
+    write([{ ...base, id: 'wd900', text: 'Und', zh: '和', pos: 'conj', order: 900 }]);
+    expect(lines()).toEqual([]);
+
+    write([{ ...base, id: 'wd900', text: 'Tisch', zh: '桌子', pos: 'noun', order: 900 }]);
+    expect(lines()).toEqual(['content/de/words.json › wd900 › text：題庫已經有「Tisch」（n001）；基礎字表只收題庫沒有的字']);
+
+    write([{ ...base, id: 'wd900', text: 'einsteigen', zh: '上車', pos: 'verb', order: 900 }]);
+    expect(lines()[0]).toContain('題庫已經有「einsteigen」');
+    // 和題庫的動詞同形、但不是動詞的字可以收：字表裡所有格的 sein（他的）就是這樣。
+    expect(words.find((w) => w.text === 'sein')).toMatchObject({ pos: 'art' });
+    write([{ ...base, id: 'wd900', text: 'essen', zh: '（測試）', pos: 'adv', order: 900 }]);
+    expect(lines()).toEqual([]);
+    // 名詞一定大寫，寫法一樣就是同一個字，不管詞類填什麼都擋。
+    write([{ ...base, id: 'wd900', text: 'Tisch', zh: '桌子', pos: 'adv', order: 900 }]);
+    expect(lines()[0]).toContain('題庫已經有「Tisch」');
+
+    write([{ ...base, id: 'wd900', text: 'neulich', zh: '最近', pos: 'adv', forms: ['neulich'], order: 900 }]);
+    expect(lines()).toEqual(['content/de/words.json › wd900 › forms：forms 不要重複，也不用再寫一次 text']);
+
+    // 欄位：只能是一個字、詞類要在清單裡、id 前綴是 wd。
+    write([{ ...base, id: 'wd900', text: 'zu Hause', zh: '在家', pos: 'adv', order: 900 }]);
+    expect(lines().some((l) => l.includes('words.json › wd900 › text') && l.includes('只能是一個字'))).toBe(true);
+    // 文章切不出來的寫法（有句點）也擋：寫了也永遠對不到。連字號和撇號可以。
+    write([{ ...base, id: 'wd900', text: 'z.B.', zh: '例如', pos: 'adv', order: 900 }]);
+    expect(lines().some((l) => l.includes('words.json › wd900 › text') && l.includes('只能是一個字'))).toBe(true);
+    write([{ ...base, id: 'wd900', text: 'T-Shirt-artig', zh: '（測試）', pos: 'adv', forms: ["geht's"], order: 900 }]);
+    expect(lines()).toEqual([]);
+    write([{ ...base, id: 'wd900', text: 'neulich', zh: '最近', pos: 'adverb', order: 900 }]);
+    expect(lines().some((l) => l.includes('words.json › wd900 › pos'))).toBe(true);
+    write([{ ...base, id: 'w900', text: 'neulich', zh: '最近', pos: 'adv', order: 900 }]);
+    expect(lines()).toEqual(['content/de/words.json › w900：這個檔的 id 前綴要是 wd']);
+  });
+
+  it('文章的長度與新字：超過 120 個字、新字超過 5 個、新字那一行沒有備註都會被擋；少了基礎字表也是', () => {
+    const root = tempDir();
+    const de = join(root, 'de');
+    mkdirSync(de);
+    for (const name of DE_FILES) writeFileSync(join(de, `${name}.json`), readFileSync(resolve('content/de', `${name}.json`)));
+    const texts = JSON.parse(readFileSync(join(de, 'texts.json'), 'utf8')) as { id: string; lines: { text: string; zh: string; note?: string }[] }[];
+    const lines = () => validateContentDir(root).flatMap((r) => r.issues.map((issue) => formatIssue(r.lang, issue)));
+    const first = texts[0]!;
+    const original = first.lines;
+    const save = () => writeFileSync(join(de, 'texts.json'), JSON.stringify(texts));
+
+    // 5 個新字還可以（人名和數字不算）；第 6 個就擋，訊息裡列出是哪幾個。
+    first.lines = [...original, { text: 'Lena mag Xylophon, Zither, Fagott, Cembalo und Tuba, 7 Stück.', zh: '測試' }];
+    save();
+    expect(lines()).toEqual([`content/de/texts.json › ${first.id} › lines：新字有 6 個（Xylophon、Zither、Fagott、Cembalo、Tuba、Stück），上限是 5。常用字加進 words.json，不然換一個題庫有的字`]);
+    first.lines = [...original, { text: 'Lena mag Xylophon, Zither, Fagott, Cembalo und Tuba.', zh: '測試', note: '五種樂器。' }];
+    save();
+    expect(lines()).toEqual([]);
+
+    // 新字點了沒有個別的註解，所以它出現的每一行都要有備註；沒有的話指出是第幾行、哪個字。
+    first.lines = [...original, { text: 'Lena mag Xylophon.', zh: '測試', note: 'das Xylophon＝木琴。' }, { text: 'Das Xylophon ist neu und die Tuba auch.', zh: '測試' }];
+    save();
+    expect(lines()).toEqual([`content/de/texts.json › ${first.id} › lines.${original.length + 1}.note：這一行有新字（Xylophon、Tuba）卻沒有備註；把它的意思寫在這一行的 note`]);
+
+    // 字數：每出現一次算一次。
+    first.lines = Array.from({ length: 31 }, () => ({ text: 'Ich habe einen Tisch.', zh: '我有一張桌子。' }));
+    save();
+    expect(lines()).toEqual([`content/de/texts.json › ${first.id} › lines：這一篇有 124 個字，上限是 120；拆成兩篇`]);
+    first.lines = Array.from({ length: 30 }, () => ({ text: 'Ich habe einen Tisch.', zh: '我有一張桌子。' }));
+    save();
+    expect(lines()).toEqual([]);
+
+    // 字表整個不見：每一篇的常用字都變成新字，一定過不了。
+    first.lines = original;
+    save();
+    writeFileSync(join(de, 'words.json'), '[]');
+    const without = lines();
+    expect(without.length).toBe(texts.length);
+    expect(without.every((l) => l.includes('新字有'))).toBe(true);
+  });
+
+  it('可理解度的級距：好讀的門檻要比有一點新的高', () => {
+    const root = tempDir();
+    const de = join(root, 'de');
+    mkdirSync(de);
+    for (const name of DE_FILES) writeFileSync(join(de, `${name}.json`), readFileSync(resolve('content/de', `${name}.json`)));
+    const pack = JSON.parse(readFileSync(join(de, 'pack.json'), 'utf8')) as Record<string, unknown>;
+    const lines = () => validateContentDir(root).flatMap((r) => r.issues.map((issue) => formatIssue(r.lang, issue)));
+    expect(pack.coverage).toEqual({ easy: 95, some: 85 });
+
+    writeFileSync(join(de, 'pack.json'), JSON.stringify({ ...pack, coverage: { easy: 85, some: 85 } }));
+    expect(lines()).toEqual(['content/de/pack.json › coverage：easy 要比 some 大（例如 95 和 85）']);
+    writeFileSync(join(de, 'pack.json'), JSON.stringify({ ...pack, coverage: { easy: 120, some: 85 } }));
+    expect(lines().some((l) => l.includes('pack.json') && l.includes('coverage'))).toBe(true);
+    // 沒寫也可以：用程式裡的預設。
+    writeFileSync(join(de, 'pack.json'), JSON.stringify({ ...pack, coverage: undefined }));
+    expect(lines()).toEqual([]);
+  });
+
+  it('repo 裡的原創短文（tx018 起）：對話和短文各半，每篇都有關鍵字和說哪一句', () => {
+    const { files } = readPackDir(resolve('content/de'));
+    const texts = (files.texts as { id: string; kind: string; keywords?: string[]; say?: { line: number }; lines: { from?: string }[] }[]).filter((t) => t.id >= 'tx018');
+    expect(texts).toHaveLength(10);
+    expect(texts.filter((t) => t.kind === 'dialogue')).toHaveLength(5);
+    expect(texts.filter((t) => t.kind === 'prose')).toHaveLength(5);
+    for (const t of texts) {
+      expect(t.keywords?.length ?? 0, t.id).toBeGreaterThanOrEqual(5);
+      expect(t.keywords?.length ?? 0, t.id).toBeLessThanOrEqual(8);
+      expect(t.say, t.id).toBeDefined();
+      // 自己寫的，不是從句子庫組的。
+      expect(t.lines.every((line) => line.from === undefined), t.id).toBe(true);
+    }
   });
 
   it('還沒登記驗證器的語言資料夾會被擋', () => {

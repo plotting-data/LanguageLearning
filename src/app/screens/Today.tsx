@@ -18,7 +18,7 @@ import { ViewPending, ViewShell } from './ViewShell';
 //
 // 現在該顯示哪一步，全部從讀聽紀錄推導（src/core/reading.ts 的 pickToday），
 // 所以中途離開再回來，會接在還沒做的那一步。
-// 這個畫面只寫讀聽紀錄，不出題、不寫作答紀錄。
+// 這個畫面只寫讀聽紀錄和點字紀錄，不出題、不寫作答紀錄。
 //
 // 「今天」是進來這個畫面時的那一天，回到前景時才重算。做到一半跨過半夜也照原本那一天
 // 做完、記在那一天：不然按了「說了」會找不到那一筆，或是做完馬上跳到隔天的下一次。
@@ -56,8 +56,10 @@ export function TodayScreen({ lang }: { lang: LangId }) {
   );
   const pack = loaded.status === 'ready' ? loaded.value.pack : undefined;
   const speaker = useSpeaker(lang, pack?.def.speech);
-  const gloss = useGloss(pack);
+  const { gloss, recorder } = useGloss(lang);
   const [saveError, setSaveError] = useState<string>();
+  // 點字記在進來這個畫面的那一天，和讀聽紀錄記的是同一天。
+  const onLookup = recorder(setSaveError, today);
   const home = { href: hashFor([]), label: '首頁' };
 
   const save = useCallback((work: Promise<void>) => {
@@ -104,6 +106,7 @@ export function TodayScreen({ lang }: { lang: LangId }) {
           text={before}
           stage="retell"
           gloss={gloss}
+          onLookup={onLookup}
           onSpeak={speaker.speak}
           onPlayAll={speaker.playAll}
           onStop={speaker.stop}
@@ -124,6 +127,7 @@ export function TodayScreen({ lang }: { lang: LangId }) {
           text={mainText}
           stage={main.stage}
           gloss={gloss}
+          onLookup={onLookup}
           onSpeak={speaker.speak}
           onPlayAll={speaker.playAll}
           onStop={speaker.stop}

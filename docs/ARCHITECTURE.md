@@ -11,7 +11,7 @@
 | --- | --- | --- |
 | 1A 垂直切片 | 骨架、PWA、StorageAdapter、回合引擎、migrate-de、名詞性別 drill、部署 | 已驗收（2026-12-30） |
 | 1B 德文補齊 | 六個練習（動詞反射、格填空、語序、時間、數字、句子）；五個檢視；text 第一批；舊進度匯入 | 已驗收（2026-12-30） |
-| 1C 首頁與每天的三步 | 首頁一顆「開始」走三步、週表、另外三個語言、間隔往後延、核心集、可理解度分級、原創短文 10 篇、手機排版 | 設計已確認（2026-12-30）。分兩次部署：第一次（首頁與引擎）程式寫好，還沒部署；第二次（字表、短文、可理解度）還沒做，設計在第 17 節 |
+| 1C 首頁與每天的三步 | 首頁一顆「開始」走三步、週表、另外三個語言、間隔往後延、核心集、可理解度分級、原創短文 10 篇、手機排版 | 設計已確認（2026-12-30）。分兩次部署：第一次（首頁與引擎）2026-12-31 部署，等使用者在手機上看；第二次（字表、短文、可理解度）2026-12-31 寫好、本機驗過，還沒部署，設計在第 17 節 |
 
 網址：<https://plotting-data.github.io/LanguageLearning/>
 
@@ -36,7 +36,9 @@ Service Worker 在開發用的內建瀏覽器裡註冊不了，所以安裝、�
 - 幾個改掉原本規格的決定（第 14 節第 16–19 點），已經寫回 BRIEF.md 和 LEARNING.md，兩份的最後各有一段「修訂」。
 - 1C 的範圍照報告的第一批重排（第 14 節第 20、21 點），分兩次部署。第一次的部分已經寫進第 2–13 節；第二次的設計在第 17 節。
 
-1C 的第一次部署（首頁與引擎）在 2026-12-31 寫好，還沒部署。
+1C 的第二次部署（字表、短文、可理解度）在 2026-12-31 寫好。驗收指令全過；在內建瀏覽器走過文章清單的標示、點字註解、點字紀錄、「你來說」。德文和中文由另一個 agent 校對了兩輪，程式由另一個 agent 複核過（第 14 節第 22 點、17.3）。還沒部署，手機上的項目（17.5）還沒看。
+
+1C 的第一次部署（首頁與引擎）在 2026-12-31 部署（PR #4，合併成 `c72f4a5`）。GitHub 上的驗證、測試、建置、發佈都成功；部署後抓線上的站核對過：程式是 `c72f4a5`，核心集 45 題和兩篇文章的 `say` 都在，內容和 `main` 相同。使用者還沒回報手機上的結果。
 
 - 開發時在內建瀏覽器（手機尺寸、乾淨的資料、建好的站）走過一遍：
   - 首頁一開始是彈性日，只有「複習 3 題」一步；把今天那一格點成德文，三步就出來。
@@ -57,7 +59,7 @@ out/                       轉換產生的進度匯入檔，不進 git
 scripts/                   migrate-de、migrate-de-progress、build-de-texts、validate-content、check-private、make-icons、seeds/
 public/                    圖示（由 scripts/make-icons.ts 產生）
 src/
-  core/                    純邏輯：types、day、rng、normalize、srs、round、plan、schedule、daily、reading、drill、transfer、errors、gloss
+  core/                    純邏輯：types、day、rng、normalize、srs、round、plan、schedule、daily、reading、drill、transfer、errors、gloss、coverage
   content/                 schema/（共用型態）、version.ts、load.ts
   packs/                   types.ts、registry.ts、schema.ts（驗證器登記）、field.tsx（打字題共用的輸入框）、drill.css
   packs/<lang>/            schema.ts、consts.ts、index.ts、lexicon.logic.ts、drills/*.logic.ts 加 *.view.tsx
@@ -99,25 +101,31 @@ core ← storage ← app
 | --- | --- | --- |
 | `pack.json` | 語言包設定：主題、標籤顯示名、格填空預設選項 | `src/content/schema/shared.ts` |
 | `nouns.json`、`verbs.json`、`cases.json`、`orders.json`、`times.json`、`numbers.json` | 德文專屬 | `src/packs/de/schema.ts` |
-| `sentences.json`、`grammar.json`、`errors.json`、`texts.json`、`plan.json` | 跨語言共用 | `src/content/schema/shared.ts` |
+| `sentences.json`、`grammar.json`、`errors.json`、`texts.json`、`words.json`、`plan.json` | 跨語言共用 | `src/content/schema/shared.ts` |
 
 - **命名原則：** 共用型態用語言中立的欄位名（`text`），專屬型態維持原欄位名（`de`、`inf`）。
 - **id 原樣保留，只在語言內唯一。**
 - **去練連結是結構化的：** `{"drill": "de.case", "where": {"caseType": "dat"}}` 或 `{"view": "grammar", "family": "語序"}`。
 - **錯誤模式的比對規則和去練連結同一個形狀：** `errors.json` 的項目可以寫 `match`（`drill` 加 `where` 或 `ids`）。這個範圍裡的練習錯題就歸到這個模式，同一條規則也當這個模式的「去練」。驗證規則和連結共用。
 - **text：** `{ id: "tx001", type: "text", title, kind: "dialogue" | "prose", level: 1 | 2, lines: [{ text, zh, speaker?, from?, note? }], keywords?, say? }`。`say: { line, hint? }` 是今天的路第三步「說一句」用哪一行（從 1 算）和一句中文提示；沒寫就用第一行。`from` 是來源句的 id。有 `speaker` 的行才算對話：`dialogue` 至少要有兩個說話者，`prose` 不能有 `speaker`。`dialogue` 裡沒寫 `speaker` 的行是旁白或獨白。
+- **word（基礎字表）：** `{ id: "wd001", type: "word", text, zh, pos, forms? }`。題庫的名詞、動詞以外的常用字，加上文章裡的人名地名（`pos: "name"`）。不出題；用途是文章的點字註解和可理解度（第 11 節）。`text` 和 `forms` 的每一個都要是文章切得出來的一個字（字母或數字，中間可以有連字號或撇號）。`forms` 是其他會出現的字形；德文的形容詞沒寫 `forms` 時，字尾由語言包自動展開。
 - **`pack.json` 的 `labels` 分組名和連結的條件欄位同名**（`kind`、`sets`、`caseType`、`artType`、`gender`），範圍的顯示名直接查表。
 - **核心集在 `pack.json` 的 `core`：** `{ limit, ids }`。今天的複習先顧這些題；`ids` 的順序就是新題進來的順序。德文上限 60，先放 45 題（第 14 節第 21 點）。
-- **驗證：** `npm run validate:content` 對每個檔跑 zod（多寫的欄位會被擋），再跑跨檔檢查：id 不重複、前綴對、參照對得上、文法卡和錯誤模式互指一致、語序字塊拼得回答案、格題恰好一個 `___`、答案在選項裡、主題存在、連結的每個條件都對得到題目、核心集的每個 id 都出得了題而且不超過上限、文章的 `say.line` 在範圍內。同一套檢查掛在 `npm test`（`scripts/lib/scripts.test.ts`）和 `npm run build`。
+- **可理解度的級距在 `pack.json` 的 `coverage`：** `{ easy, some }`，百分比。德文是 95 和 85；沒寫就用程式裡的預設（同樣是 95、85）。
+- **驗證：** `npm run validate:content` 對每個檔跑 zod（多寫的欄位會被擋），再跑跨檔檢查：id 不重複、前綴對、參照對得上、文法卡和錯誤模式互指一致、語序字塊拼得回答案、格題恰好一個 `___`、答案在選項裡、主題存在、連結的每個條件都對得到題目、核心集的每個 id 都出得了題而且不超過上限、文章的 `say.line` 在範圍內、基礎字表同一個字只收一次而且不和題庫的名詞動詞重複（和題庫動詞同形、但不是動詞的字可以收，例如所有格的 sein）、每篇文章不超過 120 個字、每篇的新字（基礎字表和題庫都對不到的）不超過 5 個、新字出現的每一行都有 `note`、可理解度的級距 `easy` 比 `some` 大。同一套檢查掛在 `npm test`（`scripts/lib/scripts.test.ts`）和 `npm run build`。
 - **公開的內容不放課本與講義的句子**（第 14 節第 15 點）：`validate:content` 另外擋 `source: "textbook"` 的句子（`scripts/lib/content-fs.ts` 的 `publicContentIssues`）。這條只管 `content/` 這個公開的資料夾；schema 仍然允許這個來源，留給之後不公開的內容用。
 - **型別：** TS 型別全部由 schema 的 `z.infer` 產生。
 - **載入：** `src/content/load.ts` 用 `BASE_URL + 'content/<lang>/<file>.json'` 取檔，只檢查 `pack.json` 的 `schemaVersion`。`ContentService`（`src/app/services/content.ts`）分兩步：
   - `load(lang)`：`pack`、`plan`，加上有 drill 在用的型態。語言首頁和回合只等這些。
-  - `loadItems(lang, type)`：其他型態（文法卡、錯誤模式、text），檢視打開時才等。`load()` 完成後會在背景先把它們抓一次，Service Worker 就有離線的版本；背景抓失敗不報錯，用到時再試。
-- **轉換：** `scripts/migrate-de.ts` 讀 `import/de`，套用 `scripts/seeds/` 的兩份表，驗證、檢查個資，然後寫入 `content/de`。`content/de` 已有檔案時要 `--force`。轉換只是起點，之後 `content/` 才是正本。沒有轉換規則的舊欄位會印出提醒，不會默默不見。它不產生、也不覆寫 `texts.json`（舊資料沒有文章）；驗證時會連已經存在的 `texts.json` 一起驗。
+  - `loadItems(lang, type)`：其他型態（文法卡、錯誤模式、text、基礎字表），檢視打開時才等。`load()` 完成後會在背景先把它們抓一次，Service Worker 就有離線的版本；背景抓失敗不報錯，用到時再試。
+- **轉換：** `scripts/migrate-de.ts` 讀 `import/de`，套用 `scripts/seeds/` 的兩份表，驗證、檢查個資，然後寫入 `content/de`。`content/de` 已有檔案時要 `--force`。轉換只是起點，之後 `content/` 才是正本。沒有轉換規則的舊欄位會印出提醒，不會默默不見。
+  - 它不產生、也不覆寫 `texts.json` 和 `words.json`（舊資料沒有文章和基礎字表）；驗證時會連已經存在的這兩個檔一起驗。
+  - `pack.json` 裡不是從舊資料來的設定（`core`、`coverage`）只存在這個檔，重跑時從現有的檔帶過來（`keepPackSettings`）。
+  - **重轉的結果要和 `content/de` 一模一樣**，連排版也一樣。做得到是因為站自己加的東西都記在轉換的規則裡：句子來源的顯示名在轉換的標籤表，錯誤模式的比對規則和週計畫的說明在 `de-overrides.json`。本機有 `import/` 時，`scripts/lib/migrate-de-core.test.ts` 會驗這一條（CI 上沒有 `import/`，會跳過）。
+  - 以後直接在 JSON 改了東西卻沒記進規則，重轉就會把它蓋掉。所以寫檔之前會先列出現有的內容哪幾筆、哪些欄位會變（`describeOverwrite`；排版和鍵的順序不同不算）；`--dry-run` 也看得到這一段。
   - `de-exclude.json`：不帶過去的項目，寫法是「檔名 → 條件」，條件和去練連結的 `where` 同一種。現在只有一條：`source` 是 `textbook` 的句子。符合的項目不寫出去，其他項目指到它們的 `sentenceIds`（以及其他 `…Ids` 欄位）一併拿掉。少了這個檔，轉換會停下來。
-  - `de-overrides.json`：要改寫的項目（含個資的，以及原本用講義句當例句的語序題、文法卡、動詞備註）。排除先做，所以改寫表還指到被排除的 id 會直接失敗。
-- **text 的組稿：** `scripts/build-de-texts.ts` 照手寫的組稿表（`scripts/seeds/de-texts.ts`：哪幾句、順序、誰講、標題、關鍵字，也可以寫 `order` 和 `addedOn`）從 `content/de/sentences.json` 帶入句子，寫出 `content/de/texts.json`，不動其他檔。一問一答的句子（中間有「 — 」）拆成兩行、兩個說話者。同樣只是起點：`texts.json` 已經存在時要 `--force`。組稿表現在只有我寫的兩篇（`tx016`、`tx017`），重跑的結果和 `texts.json` 相同。
+  - `de-overrides.json`：要改寫的項目（含個資的；原本用講義句當例句的語序題、文法卡、動詞備註；站自己加的錯誤模式比對規則）。新加的欄位排在共通欄位（`note`、`order`、`rev`…）前面，和手寫的順序一樣。排除先做，所以改寫表還指到被排除的 id 會直接失敗。另外有一個不是 id 的鍵 `plan`，只能改週計畫最外層的 `notes`。
+- **text 的組稿：** `scripts/build-de-texts.ts` 照手寫的組稿表（`scripts/seeds/de-texts.ts`：哪幾句、順序、誰講、標題、關鍵字，也可以寫 `order` 和 `addedOn`）從 `content/de/sentences.json` 帶入句子，寫出 `content/de/texts.json`，不動其他檔。一問一答的句子（中間有「 — 」）拆成兩行、兩個說話者。同樣只是起點：`texts.json` 已經存在時要 `--force`。組稿表現在只有我寫的兩篇（`tx016`、`tx017`）；不在組稿表上的篇（`tx018` 起的原創短文，直接寫在 JSON）重跑時原樣留著（`keepOtherTexts`）。
 - **舊進度：** `scripts/migrate-de-progress.ts` 把 `import/de/progress.json` 轉成站的匯入檔 `out/de-progress.import.json`，見第 6 節。
 
 ## 4. 使用者資料模型
@@ -160,9 +168,10 @@ interface RoundRecord {
 }
 ```
 
-其餘：`Flag`（有疑問）、`PackState`（週計畫勾選、text 讀聽紀錄、之後的單元過關）、`Touch`（今天碰過）、`Settings`（週表、voice、語速、開關、主題、首頁那一句 `anchor`、舊頁面的網址 `oldPages`）。
+其餘：`Flag`（有疑問）、`PackState`（週計畫勾選、text 讀聽紀錄、點字紀錄、之後的單元過關）、`Touch`（今天碰過）、`Settings`（週表、voice、語速、開關、主題、首頁那一句 `anchor`、舊頁面的網址 `oldPages`）。
 
 - **讀聽紀錄**是 `PackState`：`kind: 'text'`、`id` 是文章的 id、`value: { seen: [{ day, stage, mode?, said? }] }`。`stage` 是 `first`、`again`、`retell`（今天的路記的）或 `free`（自己從文章清單打開、按了「讀完了」「聽完了」）。規則在 `src/core/reading.ts`。
+- **點字紀錄**也是 `PackState`：`kind: 'gloss'`、`id: 'main'`（一個語言一筆）、`value: { clicked: { 字: 哪一天 } }`，記每個字最後一次點開註解是哪一天。「字」對得到詞條時是詞條的 id（`n001`、`wd013`），對不到時是「~」加字形（`~wetter`）。規則在 `src/core/coverage.ts`。它不是作答紀錄，也不算「今天碰過」。
 - **`Touch.how`**：`tick` 是使用者自己按的「今天碰過」；`open` 是站記的（聽讀了一篇）。
 - **舊頁面的網址**只存在裝置上和使用者自己的匯出檔裡，不進 repo；只收 `https://` 開頭的。
 
@@ -231,6 +240,7 @@ interface StorageAdapter {
 | 有疑問 | `at` 較新的贏 |
 | 週計畫勾選 | 聯集，同一項取較早的日期 |
 | 文章的讀聽紀錄 | 聯集；同一筆只要有一邊說了就算說了 |
+| 點字紀錄 | 每個字取較晚點的那一天 |
 | 其他 packState | `updatedAt` 較新的贏 |
 | 今天碰過 | 聯集 |
 | 設定 | 保留本機 |
@@ -285,7 +295,7 @@ interface Drill<I, P, R> extends DrillLogic<I, P, R, PackMeta> {
 ```
 
 - **分工：** drill 管出題內容、判題、畫面；引擎管抽題、到期、寫紀錄、結算、重測、標記、念答案。
-- **語言包**（`src/packs/<lang>/index.ts`）：`{ id, name, files, planFile, drills, mainMode, speech, lexicon?, gate? }`。`mainMode` 對回 LEARNING 的「轉移」；`lexicon` 給文章的點字註解（第 11 節）；`gate` 留給 Phase 3。語言包是用到才載入的（`src/packs/registry.ts`）。
+- **語言包**（`src/packs/<lang>/index.ts`）：`{ id, name, files, planFile, drills, mainMode, speech, lexicon?, lexiconTypes?, gate? }`。`mainMode` 對回 LEARNING 的「轉移」；`lexicon` 給文章的點字註解和可理解度（第 11 節），`lexiconTypes` 列出它會讀哪幾種內容，沒有練習在用的型態（基礎字表）app 才知道要先載；`gate` 留給 Phase 3。語言包是用到才載入的（`src/packs/registry.ts`）。
 - **打字題共用一個輸入框元件**（`src/packs/field.tsx`）：關掉自動修正與拼字檢查、輸入法選字的 Enter 不送出、回饋時不能改、換題清空但沿用同一個 `<input>`。
 - **`browseBy`** 的每個條件各列一組範圍。顯示名查 `pack.json` 的 `themes` 或 `labels[條件]`；查不到的（句子的 `lesson`）就列出題目裡實際出現的值。
 
@@ -517,7 +527,7 @@ hash 路由（GitHub Pages 沒有 SPA fallback，這樣 deep link 不會 404）�
 
 `src/views/` 的元件只拿資料和 callback；資料的載入、連結的網址、播音、存檔都由 `src/app/screens/` 的同名畫面傳進去。檢視不出題、不寫作答紀錄。檢視不分語言：內容是哪個語言由 `lang` 傳進來，不寫死。
 
-接點在 `src/app/services/`：`links.ts`（內容裡的連結 → 網址）、`errors.ts`（錯誤模式的統計）、`plan.ts`（週計畫的勾選與每日加練）。
+接點在 `src/app/services/`：`links.ts`（內容裡的連結 → 網址）、`errors.ts`（錯誤模式的統計）、`plan.ts`（週計畫的勾選與每日加練）、`reading.ts`（讀聽紀錄與點字紀錄的讀寫）、`coverage.ts`（詞條索引與每一篇的可理解度，只讀不寫）。
 
 | 檢視 | 內容 | 會寫入的東西 |
 | --- | --- | --- |
@@ -525,8 +535,8 @@ hash 路由（GitHub Pages 沒有 SPA fallback，這樣 deep link 不會 404）�
 | 文法卡 `GrammarCards` | 依家族篩選。規則一直看得到；展開看說明、例句（可播音）、相關的錯誤模式。有連結的卡有「去練」 | 無 |
 | 錯誤模式 `ErrorPatterns` | 一張表：每個模式在對話批改錯幾次、在練習錯幾次。歸不到模式的練習錯題依練習另外列 | 無 |
 | 週計畫 `PlanChecklist` | 分段的打勾清單與每日加練 | `packState`（`kind: 'plan'`、`id: 'main'`、`value: { done }`） |
-| 文章 `TextList`、`TextReader` | 分兩級的清單；讀、聽、重述、你來說 | 讀聽紀錄：在讀或聽的最下面按了「讀完了」「聽完了」才記一筆 `free`（由畫面寫，檢視只通知） |
-| 今天這一篇 `TextPath`、`SayStep` | 今天的路的第二、三步（見上面「首頁與今天的路」） | 讀聽紀錄（同上，由畫面寫） |
+| 文章 `TextList`、`TextReader` | 分兩級的清單，每一篇標可理解度；讀、聽、重述、你來說 | 讀聽紀錄：在讀或聽的最下面按了「讀完了」「聽完了」才記一筆 `free`。點字紀錄：點開一個字的註解時記一筆。兩種都由畫面寫，檢視只通知（`onDone`、`onLookup`） |
+| 今天這一篇 `TextPath`、`SayStep` | 今天的路的第二、三步（見上面「首頁與今天的路」） | 讀聽紀錄、點字紀錄（同上，由畫面寫） |
 
 - **錯誤模式的統計**（`src/core/errors.ts`，純函式）
   - 對話批改的次數是 `examples.length`。
@@ -539,16 +549,44 @@ hash 路由（GitHub Pages 沒有 SPA fallback，這樣 deep link 不會 404）�
   - 不顯示「還有 N 項沒做」這類計數，也沒有日期。驗收文字裡的「2 秒內答」原樣顯示，由使用者自己判斷，站不計時。
   - 每日加練：今天的回合紀錄裡，`scopeLabel` 含有 `daily[].match` 的就標「今天做過」。
 - **文章**
-  - 讀：每行可播、可連播。點一個字看註解：題庫對得到的名詞、動詞詞形帶出原形和中文，對不到的只顯示整句中文與備註。
+  - 讀：每行可播、可連播。點一個字看註解：基礎字表和題庫對得到的字帶出原形和中文，對不到的（這一篇的新字）只顯示整句中文與那一行的備註，所以新字的意思寫在那一行的 `note`。
   - 聽：原文先遮住，連播時標出念到哪一行，每行可以個別打開。
   - 重述：隱藏原文，只給關鍵字；說完再打開原文對照。
   - 換模式、或把原文蓋回去，正在播的會停（見第 10 節）。
   - 你來說（`dialogue` 才有）：選自己是哪個說話者。對方的台詞和旁白自動播並顯示，我的台詞只給中文；按「看答案」顯示並念出來，再按「下一句」。流程在 `src/views/roleplay.logic.ts`。
-  - 可理解度的三級標示在 1C 的第二次部署（第 17 節）。
+  - 清單上每一篇標可理解度（見下面）。
 - **點字註解**（`src/core/gloss.ts`，純函式）
-  - 語言包的 `lexicon(itemsOf)` 回傳詞條：`{ itemId, lemma, zh, forms: [{ form, requires?, info? }] }`。德文在 `src/packs/de/lexicon.logic.ts`：名詞收單數、複數、女性形；動詞收原形、六個人稱形、過去分詞。
-  - 可分動詞的人稱形拆成兩個字：`steige` 要同一行裡也有 `ein` 才算 einsteigen，反過來點 `ein` 也一樣。反身動詞只比對動詞本身。
-  - 比對不分大小寫。一個字可以對到不只一個詞條（`Essen`／`essen`），全部列出。
+  - 語言包的 `lexicon(itemsOf)` 回傳詞條：`{ itemId, type, lemma, zh, forms: [{ form, requires?, half?, joiners?, info? }], proper? }`。德文在 `src/packs/de/lexicon.logic.ts`：
+    - 基礎字表：那個字本身加上 `forms`；形容詞沒寫 `forms` 就自動加字尾（schön → schöne、schöner、schönes、schönen、schönem）。人名地名標 `proper`。
+    - 名詞：單數、複數、女性形。
+    - 動詞：原形、六個人稱形、過去分詞。反身動詞只比對動詞本身。
+  - 詞條索引由 `src/app/services/coverage.ts` 的 `loadGlossIndex` 建：語言包用 `lexiconTypes` 說它要讀哪幾種內容，基礎字表不是練習在用的型態，要另外載。同一份內容只建一次。
+    - 回傳 `{ index, complete }`。某一種內容載不到（剛更新完就離線、基礎字表還沒抓過）不會讓整個索引失敗：用載到的建，標成不完整，下次再試。這時候題庫的名詞、動詞照樣有註解，但字表的字會被認成新字，所以**不記點字、也不標可理解度**。
+    - 索引還在載的時候點的字先記著（`app/screens/Texts.tsx` 的 `useGloss`），載好了才寫點字紀錄：那時候才認得出這個字是誰。
+  - 查的是「這一行的第幾個字」（`lookupAt(index, tokens, at)`），不是只看字形，因為同一個字在不同位置可以是不同的東西：
+    - **大小寫。** 小寫的字對不到開頭大寫的字形：`morgen` 是「明天」，不是 `der Morgen`；`essen` 不是 `das Essen`。反過來不擋（句首的動詞是大寫）。
+    - **可分動詞拆開的兩半。** 變位的那一半（`head`）配的是同一句裡、它後面最近的、在子句最後的那個前綴（`tail`）。一行可以有不只一句，句號、問號、驚嘆號、冒號、分號就是一句的結束。
+      - 「在子句的最後」＝後面沒有東西了；或標點緊跟在它後面（句號、逗號、右引號）；或隔一個空白之後是破折號；或下一個字在 `joiners` 裡（德文是 und、oder、aber、denn、sondern，加上比較的 als、wie）。
+      - 所以「Ich kaufe im Supermarkt ein.」的 `ein` 是 einkaufen 的前綴，「Ich kaufe ein Geschenk.」的 `ein` 是冠詞；句首的「Um acht …」不會因為後面有 `steige` 就變成 umsteigen；「Ich steige aus und steige dann ein.」的兩個 `steige` 各配各的。
+      - 分不出來的一種：「Ich kaufe ein oder zwei Brote.」的 `ein` 後面是 oder，會被當成前綴。
+    - **後面通常還接著別的字的字形**（`leads`；德文是 `pos: "art"` 的冠詞和所有格）落在子句最後時，排到其他意思後面：「Was darf es sein?」先列動詞 sein，「sein Bruder」先列「他的」。只影響順序，不會讓它查不到（「Nein, ich habe keine.」的 `keine` 照樣有註解）。
+    - **順序。** 兩半都對上的排最前面；再來是上面那一條；不在句首的字，大小寫一樣的字形排前面（句中的 `Essen` 先列名詞、`Sie` 先列「您」）；其餘照詞條的順序，德文是基礎字表在前（`meine` 先列 mein，再列 meinen 的 ich）。
+  - 一個字可以對到不只一個詞條，全部列出；同一個詞條只列一次。
+- **可理解度**（`src/core/coverage.ts`，純函式；對回 LEARNING.md 的「可理解輸入」）
+  - 一篇文章裡的字，有多少落在已會字集裡。每個字先對到詞條，用的是點字註解的同一份索引和同一套查法：
+
+    | 這個字 | 一開始 | 什麼時候變 |
+    | --- | --- | --- |
+    | 對得到基礎字表 | 會 | 點過註解之後算不會，直到之後又讀到它而沒有點 |
+    | 對得到題庫的名詞、動詞 | 會 | 同上；另外，那一題的狀態是「弱」時算不會，答對就回來 |
+    | 都對不到（文章帶進來的新字） | 不會 | 在兩個不同的日子讀到、都沒點，就算會 |
+
+  - 「讀到」＝含這個字的任何一篇有讀的紀錄（`core/reading.ts` 的 `readDays`：`first`，或自己打開來讀的 `free`），而且那一天在最後一次點它之後。只聽不算。
+  - 對得到詞條的字用詞條的 id 認，所以點了 `Tische`，`Tisch` 也跟著算不會。對不到的用字形認（`bezahle` 和 `bezahlen` 是兩個）。
+  - 人名、地名和阿拉伯數字不算。每出現一次算一次；「新字 N 個」是不重複的個數。
+  - 顯示（`views/TextList.tsx`）：每一篇標「好讀」（95% 以上）、「有一點新」（85% 以上）、「偏難」，還不會的字不是零個就加「新字 N 個」。不顯示百分比。「偏難」不上警告的顏色。
+  - 只用來標示：不當門檻，也不拿來挑今天這一篇。一開始沒有任何紀錄也有結果，已會字集就是基礎字表加題庫。
+  - `src/app/services/coverage.ts` 的 `loadCoverage` 把內容、點字紀錄、讀聽紀錄、每題的狀態合起來算；清單不等它，算好了標示才出現，紀錄變了會跟著重算。詞條不完整時沒有結果，清單就不標。點字紀錄由 `services/reading.ts` 的 `recordLookup` 寫，一筆一筆排著寫，連點幾個字不會互相蓋掉。
 
 ## 12. PWA 與部署
 
@@ -572,7 +610,7 @@ hash 路由（GitHub Pages 沒有 SPA fallback，這樣 deep link 不會 404）�
 - `scripts/lib/scripts.test.ts` 會驗 repo 裡真正的 `content/`。
 - `scripts/architecture.test.ts` 擋模組邊界與硬規則。
 - 畫面測試共用 `src/test/harness.tsx`（記憶體儲存、假語音、固定時鐘與亂數）。
-- 假內容有兩包：`src/test/fixtures.ts` 只有名詞（1A 的測試）；`src/test/de-fixtures.ts` 加 `de-pack.ts` 七個練習和檢視的內容都有（跨類型的回合、檢視）。
+- 假內容有兩包：`src/test/fixtures.ts` 只有名詞（1A 的測試）；`src/test/de-fixtures.ts` 加 `de-pack.ts` 七個練習和檢視的內容都有（跨類型的回合、檢視），也有一小份基礎字表（可理解度、點字註解）。
 
 ## 14. 已定案的決定
 
@@ -639,6 +677,15 @@ hash 路由（GitHub Pages 沒有 SPA fallback，這樣 deep link 不會 404）�
     | 「今天碰過」要不要選類型 | 不用選 |
     | 10 篇短文的主題 | 上班的一天、週末、點餐、買東西、約時間與搭車，各兩篇（一篇對話、一篇短文） |
 
+22. **1C 第二次部署實作時定的細節**（2026-12-31；和上面的決定不衝突，等使用者在手機上看過一併確認）：
+    - 基礎字表不收名詞和動詞：題庫沒有的名詞、動詞算那一篇的新字（理由在 17.2）。
+    - 新字的意思寫在那一行的 `note`，不另外做每篇的生字表。
+    - 點字註解改成看位置（大小寫、可分動詞的兩半），因為字表進來之後查錯的地方看得到了（17.2 的表）。
+    - 清單不顯示可理解度的百分比；「偏難」不用警告的顏色。
+    - 重跑 `migrate:de` 會保留 `pack.json` 的 `core` 和 `coverage`；重跑 `texts:de` 會保留不在組稿表上的篇。之前這兩支加 `--force` 會把它們無聲無息地蓋掉。
+    - 順著這一條查到 1B 也有三樣東西只存在 `content/`、重轉會不見：錯誤模式的 8 條比對規則、句子來源的顯示名、週計畫的說明。都補進了轉換的規則，現在重轉的結果和 `content/de` 一模一樣（第 3 節「轉換」）。
+    - 程式由另一個 agent 複核過，找到的四個問題都改了：這一條的轉換、可分動詞的兩半只在同一句裡配、所有格的 sein 收得進字表、字表載不到時註解不會整個消失。
+
 沿用的預設：
 
 - 不做：名詞翻卡、格填空的選擇模式、20 題或整個範圍一輪、作答計時。格題的 `options` 保留，只在開提示時顯示。
@@ -659,7 +706,8 @@ hash 路由（GitHub Pages 沒有 SPA fallback，這樣 deep link 不會 404）�
 
 - 老師每週的對話教材能不能放進公開的內容。使用者提到它們多半是老師從公開的 YouTube 影片整理成文字的，少數是課本。影片的連結可以放；文字要看影片的授權標示和老師同不同意，還沒查。在那之前維持第 15、19 點。
 - 題庫裡有沒有哪些主題其實還沒學過。有的話，那些主題在已會字集裡改成預設不會（17.2）。
-- 原創短文的最後一層校對由誰看：老師、母語者，或挑一兩篇帶去課堂問（17.3）。
+- 原創短文的最後一層校對由誰看：老師、母語者，或挑一兩篇帶去課堂問（17.3）。前兩層（自動檢查、另一個 agent 逐行校對）做完了。
+- 基礎字表的例句（使用者選的是之後再加）。
 - git 歷史裡的課本句要不要清。使用者沒有另外說就不動。
 - 雲端用哪一家服務（第 18 點）。
 - 1C 之後各批的先後：複核報告的第二、三批，和 Phase 2、3 的語言。
@@ -689,7 +737,7 @@ hash 路由（GitHub Pages 沒有 SPA fallback，這樣 deep link 不會 404）�
 | 交錯 | `core/round.ts`：到期優先、類型輪流、每題一次、上限 10 |
 | 情境線索 | 句子練習的題目：有 `cue` 就用 `cue`，沒有才用中文句意 |
 | 語塊 | 句子是項目，有自己的練習（`de.sentence`）；名詞與動詞的 `sentenceIds` 指回句子 |
-| 可理解輸入 | `texts.json`、文章檢視、點字註解（`core/gloss.ts`）；今天這一篇先聽、再讀、再聽（`views/TextPath.tsx`）；可理解度的三級標示在 1C 的第二次部署 |
+| 可理解輸入 | `texts.json`（原創短文每篇最多 120 個字、新字最多 5 個，`validate:content` 會擋）、基礎字表 `words.json`、文章檢視、點字註解（`core/gloss.ts`）；今天這一篇先聽、再讀、再聽（`views/TextPath.tsx`）；文章清單的三級標示（`core/coverage.ts`） |
 | 輸出與注意差距 | 站不批改；句子庫顯示 `original`／`why`／`errorIds`，錯誤模式檢視把對話批改和練習的錯放在同一張表 |
 | 流暢度 | 文章檢視的連播、重述、你來說；同一篇三次（`core/reading.ts`）；沒有計時 |
 | 轉移 | 語言包的 `mainMode`、drill 的 `input` |
@@ -707,48 +755,66 @@ hash 路由（GitHub Pages 沒有 SPA fallback，這樣 deep link 不會 404）�
 
 | 次 | 內容 | 狀態 | 寫在哪 |
 | --- | --- | --- | --- |
-| 第一次：首頁與引擎 | 週表、首頁、三步、另外三個語言、間隔往後延、核心集與新題的規則、讀聽紀錄。第二步先用現有的兩篇文章 | 程式寫好，還沒部署 | 第 4、6、8、9、11 節 |
-| 第二次：字表、短文、可理解度 | 基礎字表、原創短文 10 篇、文章清單的三級標示、點字紀錄 | 還沒做 | 17.2、17.3 |
+| 第一次：首頁與引擎 | 週表、首頁、三步、另外三個語言、間隔往後延、核心集與新題的規則、讀聽紀錄。第二步先用現有的兩篇文章 | 2026-12-31 部署（PR #4），等使用者在手機上看 | 第 4、6、8、9、11 節 |
+| 第二次：字表、短文、可理解度 | 基礎字表、原創短文 10 篇、文章清單的三級標示、點字紀錄 | 2026-12-31 寫好、本機驗過，還沒部署 | 第 11 節的「點字註解」「可理解度」、17.2、17.3 |
 
 先做第一次的理由：使用者最大的問題是用得少，一顆按鈕的首頁越早到手機上越好；現有的兩篇文章照「同一篇三次」夠用兩週。
 
-### 17.2 基礎字表與可理解度（第二次部署，還沒實作）
+### 17.2 基礎字表與可理解度（第二次部署）
 
-**基礎字表。** 新的共用型態 `word`，檔案是 `content/de/words.json`，id 前綴 `wd`：`{ text, zh, pos, forms? }`，之後可以加例句。
+怎麼查字、怎麼算，寫在第 11 節的「點字註解」和「可理解度」；資料的形狀在第 3、4 節。這裡只記這一批定下來的範圍和取捨。
 
-- 收不是題庫名詞、動詞的常用字：冠詞、代名詞、介詞與縮寫、連接詞、疑問詞、副詞、常用形容詞、數字的說法，以及文章裡用到的人名地名（`pos: "name"`）。
-- 不出題，沒有練習用它；用途是點字註解和可理解度。
-- `forms` 列出會出現的其他字形。德文形容詞的字尾（-e、-er、-es、-en、-em）由 `src/packs/de/lexicon.logic.ts` 自動展開，不規則的才寫。
-- 複核報告把它排在第二批（200 筆、含例句）。可理解度和短文的新字檢查都要靠它，所以提前；1C 先做精簡版：做到現有內容和 10 篇短文用得到的字，不含例句。
+**基礎字表收什麼。** `content/de/words.json`，id 前綴 `wd`，第一版 189 筆，不含例句（使用者選的精簡版）。
 
-**已會字集**（`src/core/coverage.ts`，新，純函式）。一個字先對到詞條，用的是點字註解的同一份索引：
+- 收題庫沒有的詞類：冠詞與限定詞、所有格、代名詞、介詞與縮寫、連接詞、疑問詞、否定與回答與招呼、副詞、形容詞、數字的說法。封閉的幾類（人稱代名詞、所有格、介詞、零到二十和整十的數字）一次收齊；副詞和形容詞先收現有 12 篇文章用得到的，加上幾個成對的（billig、spät、wenig、lang、lieb）和比較級（mehr、besser、lieber）。
+- 所有格的 `sein`（他的）和動詞 sein 同形，兩個都收：字表那一筆的 `pos` 是 `art`，查的時候靠位置排順序（第 11 節的 `leads`）。
+- 還沒收：二十以上不是整十的數字，只收了用到的（achtundzwanzig）。
+- 另外三小類：題庫動詞的過去式（`war`、`hatte`）、固定用法裡的名詞（`Hause`、`Dank`、`Wiedersehen`）和語言名（`Deutsch`、`Englisch`）、文章裡的人名地名（`pos: "name"`）。
+- **名詞和動詞不收**：它們要嘛在題庫，要嘛就是某一篇的新字。這條線讓「新字」有意義：題庫是照課堂整理的，題庫沒有的名詞、動詞多半是真的沒學過；副詞、形容詞題庫本來就不收，沒辦法從題庫看出來學過沒有，所以先當成會，點了註解再改。`validate:content` 會擋和題庫重複的字。
+- 複核報告把字表排在第二批（200 筆、含例句）。可理解度和短文的新字檢查都要靠它，所以提前做。
 
-| 這個字 | 一開始 | 什麼時候變 |
+**這一批順手修的：點字註解查錯的幾種情況。** 字表進來之後，幾乎每個字都點得出註解，查錯的地方也就看得到了，所以一起改（第 11 節「點字註解」）：
+
+| 句子 | 原本 | 現在 |
 | --- | --- | --- |
-| 對得到基礎字表 | 會 | 點過註解之後算不會，直到下一次讀到它而沒有點 |
-| 對得到題庫的名詞、動詞 | 會 | 同上；另外，那一題的狀態是「弱」時算不會，答對就回來 |
-| 都對不到（文章帶進來的新字） | 不會 | 在兩個不同的日子讀到、都沒點，就算會 |
+| Sie hat **morgen** Geburtstag. | der Morgen（早上） | morgen（明天） |
+| **Um** Viertel vor acht … ich steige ein. | umsteigen | um（在…點） |
+| Für meine Kollegin kaufe ich noch **ein** Geschenk. | einkaufen 的前綴 | ein（冠詞） |
+| Im Büro lese ich **meine** E-Mails. | meinen（認為） | mein（我的）在前 |
+| Ich stehe um sieben auf. Wann stehst du **auf**? | aufstehen（ich） | aufstehen（du） |
 
-- 「讀到」＝讀聽紀錄裡 `first` 或讀的 `free`（`core/reading.ts` 的 `readDays`，已經有了），而且日子在最後一次點它之後。
-- 點字紀錄：`packState`，`kind: 'gloss'`、`id: 'main'`、`value: { clicked: { 詞條 id 或字形: 哪一天 } }`。合併匯入時每個字取較晚的那一天。
-- 可理解度＝文章的字落在已會字集裡的比例。人名、地名和阿拉伯數字不算。
-- 顯示：文章清單每一篇標「好讀」（95% 以上）、「有一點新」（85% 到 95%）、「偏難」（85% 以下），加「新字 N 個」。級距放在 `pack.json` 的 `coverage`，不改程式就能調。不當門檻，也不拿來決定今天這一篇。
-- 一開始沒有任何紀錄也有數字：已會字集就是基礎字表加題庫。
+檢視查字的介面跟著改成「這一行的第幾個字」（`ReaderCore.gloss(tokens, at)`），可理解度算每個字的時候用同一個函式，兩邊不會不一致。
 
-### 17.3 原創短文 10 篇（第二次部署，還沒寫）
+**已會字集的取捨。**
 
-- 主題（使用者選的）：上班的一天、週末、點餐、買東西、約時間與搭車，各兩篇（一篇對話、一篇短文）。
-- 規格（寫的時候放進 CONTENT.md）：
-  - 每篇 80 到 120 個字。
-  - 新字（對不到基礎字表和題庫的）每篇最多 5 個。
-  - 同一個主題的兩篇用同一批字，才會重複遇到。
-  - 用題庫裡的單字和文法卡教過的句型。
-  - 每篇有 `keywords` 和 `say`。
-- 自己寫，不照抄也不改寫課本和講義（CONTENT.md「課本與講義的原句不放」）。人物用編的名字，不用使用者的個資。
-- `validate:content` 多檢查：字數不超過 120、新字不超過 5 個。現有的兩篇比 80 個字短，所以下限只寫在規格裡，不擋。
+- 對不到詞條的字用字形認，所以 `bezahlen` 和 `bezahle` 各算各的。要合在一起得替新字建詞條，那就等於把它收進題庫；這一批不做。
+- 題庫的名詞、動詞一律先當成會，包含還沒練過的。題庫是照課堂整理的；有哪些主題其實還沒學過，等使用者說了再改（第 14 節「還沒定」）。
+- 不顯示百分比，只顯示三級和新字數：數字會被當成分數看。
+
+### 17.3 原創短文 10 篇（第二次部署）
+
+`content/de/texts.json` 的 `tx018`–`tx027`，直接寫在 JSON（不經過組稿表）。五個主題是使用者選的，各兩篇：
+
+| 主題 | 短文 | 對話 |
+| --- | --- | --- |
+| 上班的一天（第二級） | tx018 上班的一天 | tx019 午休前 |
+| 週末 | tx020 我的週末 | tx021 週末要做什麼 |
+| 點餐 | tx023 在餐廳 | tx022 在咖啡廳點餐 |
+| 買東西 | tx025 去超市買東西 | tx024 買菜 |
+| 約時間與搭車 | tx027 搭車上班 | tx026 約看電影 |
+
+- 規格寫在 CONTENT.md「原創短文」：每篇 80 到 120 個字、新字最多 5 個、同一個主題的兩篇用同一批字、用題庫的單字和文法卡教過的句型、每篇有 `keywords` 和 `say`。
+- 這 10 篇每篇 83 到 104 個字，新字 0 到 4 個。全部的新字：Wetter、Stück、Kilo、Fuß、bezahlen（各出現在兩篇）、Apfelkuchen、Schokoladenkuchen、stimmt、Bäcker、Einkaufszettel、Karten、Verspätung。每個新字的意思寫在它出現的每一行的 `note`（`validate:content` 會擋漏寫的）。
+- 上班的那兩篇是第二級：用了新一期的東西（weil 子句、helfen 加第三格、工作的單字）。其他八篇是第一級。
+- `order` 接在現有兩篇後面（18 到 27），今天的路照這個順序開新的一篇。
+- 自己寫，不照抄也不改寫課本和講義（CONTENT.md「課本與講義的原句不放」）。人物用編的名字（Lena、Tom），不用使用者的個資。
+- `validate:content` 擋上限（120 個字、5 個新字）。下限只寫在規格裡，不擋：現有的兩篇比 80 個字短。
 - 校對三層：
-  1. 自動檢查。
-  2. 另一個沒看過草稿的 agent 專門挑德文和中文對照的錯，改完才填 `checkedOn`。
+  1. 自動檢查（上面那兩條，加上原本的 schema 與跨檔檢查）。
+  2. 另一個沒看過草稿的 agent 逐行挑德文、中文對照、備註、字表的錯，改完才填 `checkedOn`。2026-12-31 做了兩輪：
+     - 第一輪（118 行、175 筆字表）沒有找到德文或中文的錯。照它的建議改了：一個寫錯構詞的備註（Einkaufszettel）；一處情節不通（筆電壞了卻在寫郵件，改成印表機）；兩句換成比較自然的說法（Wie geht es dir heute?、wandern gehen）；上班那一篇兩行對調；幾句中文改得更貼原文（「你來說」時中文就是提示）；新字每次出現的那一行都補上備註；幾個固定說法加備註（Das macht …、Kommt sofort!、es gibt）；字表 11 筆的中文改得更合文章裡的用法。
+     - 第二輪只看改過的地方和新增的字：都對，另外指出對調之後關鍵字的順序要跟著換，也改了。
+     - 順手用本機的舊資料比過：10 篇沒有任何一句和課本、講義的句子相同。
   3. 使用者決定要不要請老師或母語者抽看（第 14 節「還沒定」）。
 
 ### 17.4 這次不做
@@ -774,7 +840,11 @@ hash 路由（GitHub Pages 沒有 SPA fallback，這樣 deep link 不會 404）�
 
 第二次部署之後：
 
-- 文章清單有三級標示和新字數；點過的字會讓那一篇的新字數變多。
+- 文章清單有 12 篇，每一篇有三級標示；有新字的那幾篇寫「新字 N 個」。
+- 點文章裡的字：冠詞、介詞、形容詞這些基礎字表的字也有註解；新字（例如 Wetter）顯示整句中文和備註。
+- 點過的字會讓那一篇的新字數變多。要到之後的某一天又讀了含這個字的一篇（按「讀完了」，或今天的路第一次聽讀那一篇）而沒有點，它才回去；同一天讀完不算。
 - 新的短文聽得到、讀得到，對話可以「你來說」。
+- 今天的路照順序開到新的短文（現有兩篇之後是「上班的一天」）。
+- 更新之後，原本的進度、讀聽紀錄都還在。
 
-自動化測試涵蓋：間隔與畢業、取題順序、新題的規則與結算、挑今天這一篇、三步做到哪、週表、合併匯入、首頁與今天的畫面、設定頁的兩個新欄位。
+自動化測試涵蓋：間隔與畢業、取題順序、新題的規則與結算、挑今天這一篇、三步做到哪、週表、合併匯入、首頁與今天的畫面、設定頁的兩個新欄位；第二次部署加上查字的位置規則、基礎字表的詞條、已會字集與三級、點字紀錄的寫入與合併、清單的標示、字表載不到時的退路、內容檢查（字表重複、字數、新字數、新字的備註）、兩支腳本整支跑一次（重轉不會蓋掉手寫的內容）。

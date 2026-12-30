@@ -119,6 +119,7 @@ function ReadStep({ props, onNext }: { props: ReaderCore; onNext(): void }) {
             onReveal={() => undefined}
             onPlay={() => props.onSpeak(line.text)}
             gloss={props.gloss}
+            onLookup={props.onLookup}
           />
         ))}
       </ol>

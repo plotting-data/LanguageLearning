@@ -529,3 +529,9 @@ details.more[open] > summary::after {
 .tgroup {
   white-space: nowrap;
 }
+
+/* 文章清單：標題下面一行小字（對話 · 11 行 · 新字 2 個） */
+.text-meta {
+  display: block;
+  margin-top: 2px;
+}

@@ -55,10 +55,11 @@ npm run validate:content
 | `grammar.json` | `g` | `title`、`rule`、`body`、`examples`、`family`、`lesson`、`level`、`link`、`errorIds` |
 | `errors.json` | `e` | `label`、`family`、`rule`、`tip`、`examples`、`grammarIds`、`match` |
 | `texts.json` | `tx` | `title`、`kind`（`dialogue` `prose`）、`level`（`1` `2`）、`lines`、`keywords`、`say` |
+| `words.json` | `wd` | 基礎字表：`text`、`zh`、`pos`、`forms`，見下面 |
 | `plan.json` | — | 週計畫，見下面 |
-| `pack.json` | — | 主題、標籤顯示名、格填空的預設選項、核心集（`core`） |
+| `pack.json` | — | 主題、標籤顯示名、格填空的預設選項、核心集（`core`）、可理解度的級距（`coverage`） |
 
-欄位的確切定義和註解在 `src/packs/de/schema.ts`（德文專屬）和 `src/content/schema/shared.ts`（句子、文法卡、錯誤模式、週計畫）。
+欄位的確切定義和註解在 `src/packs/de/schema.ts`（德文專屬）和 `src/content/schema/shared.ts`（句子、文法卡、錯誤模式、文章、基礎字表、週計畫）。
 
 ### 各型態要注意的
 
@@ -97,9 +98,68 @@ npm run validate:content
   - `keywords` 是重述時給的關鍵字，寫德文，五到八個。沒寫的話重述時只有標題可以看。
   - `say` 是今天的路第三步「說一句」用哪一行：`{"line": 3, "hint": "換成你自己的工作"}`。`line` 從 1 算；`hint` 是一句中文提示，可不寫。挑一句換幾個字就能講自己的事的。沒寫 `say` 就用第一行。
   - `order` 也是今天的路開新文章的順序：小的先開。
-  - 文章裡的字不用另外標：點字註解是拿名詞、動詞題庫自動對的。
+  - 文章裡的字不用另外標：點字註解是拿基礎字表和名詞、動詞題庫自動對的。對不到的字就是這一篇的新字，把它的意思寫在那一行的 `note`（`"note": "das Wetter＝天氣。"`），點那個字的時候會顯示。
+  - 一篇最多 120 個字、最多 5 個新字，`validate:content` 會擋，並列出是哪幾個新字。寫新文章的規格見下面的「原創短文」。
 - **文法卡和錯誤模式互相指**
   - 文法卡的 `errorIds` 和錯誤模式的 `grammarIds` 兩邊要一致，只寫一邊會被擋。
+
+### 基礎字表（`words.json`）
+
+```json
+{"id": "wd062", "type": "word", "text": "und", "zh": "和、而且", "pos": "conj", "order": 62, "addedOn": "2026-12-31", "rev": 1}
+{"id": "wd007", "type": "word", "text": "mein", "zh": "我的", "pos": "art", "forms": ["meine", "meinen", "meinem", "meiner", "meines"], "order": 7, "addedOn": "2026-12-31", "rev": 1}
+```
+
+不出題。它有兩個用途：文章裡點一個字時顯示註解，以及估每一篇的可理解度（哪些字算已經會）。
+
+- **收什麼：** 題庫沒有的詞類。冠詞、代名詞、介詞和縮寫（im、zum）、連接詞、疑問詞、否定與回答與招呼、副詞、形容詞、數字的說法。另外三小類：題庫動詞的過去式（`war`、`hatte`）、固定用法裡的名詞（`nach Hause` 的 `Hause`）、文章裡的人名地名。
+- **不收什麼：** 一般的名詞和動詞。它們要嘛加進題庫（`nouns.json`、`verbs.json`），要嘛就留著當那一篇的新字。題庫已經有的字放進來會被擋；和題庫的動詞同形、但不是動詞的字可以收（所有格的 `sein`，`pos` 是 `art`）。
+- `text` 只能是一個字，照字典的寫法：一般小寫，名詞和 `Sie`、`Ihr` 大寫。大小寫不同是不同的字（`sie` 她、`Sie` 您）。字母或數字，中間可以有連字號或撇號；有空白或句點的（`zu Hause`、`z.B.`）會被擋，因為文章裡切不出這樣的一個字。
+- `pos`（詞類）：
+
+  | 值 | 意思 | 值 | 意思 |
+  | --- | --- | --- | --- |
+  | `art` | 冠詞、所有格、dieser 這類（後面通常接名詞） | `adj` | 形容詞 |
+  | `pron` | 代名詞 | `num` | 數字的說法 |
+  | `prep` | 介詞與縮寫 | `part` | 否定、回答、招呼、語氣詞 |
+  | `conj` | 連接詞 | `verb` | 題庫動詞的過去式 |
+  | `q` | 疑問詞 | `noun` | 固定用法裡的名詞 |
+  | `adv` | 副詞 | `name` | 人名、地名（不算進可理解度） |
+
+- `forms` 是文章裡會出現的其他字形，每個都是一個字，不用再寫一次 `text`。
+  - 形容詞不用寫：字尾會自動展開（schön → schöne、schöner、schönes、schönen、schönem；本身以 e 結尾的 müde → müder、müdes、müden、müdem）。
+  - 不照這個規則的才自己寫（teuer → `["teure", "teurer", "teures", "teuren", "teurem"]`）。有寫 `forms` 就只用寫的那些。
+- `zh` 寫短短的意思；固定用法可以順便寫（`"nach"`：`往（城市、國家）；在…之後；nach Hause＝回家`）。
+- 這裡的字一開始都算「已經會」。在文章裡點過它的註解之後算不會，直到之後又讀到它而沒有點。所以不確定學過沒有的常用字可以放進來；真的沒學過的內容詞不要放，讓它留著當新字。
+- 寫新文章時，`validate:content` 說某個字是新字、而它其實是常用的功能詞或副詞，就把它加進這個檔。
+- `example`（例句）之後才會用到，現在不用寫。
+- 新的字接在最後面、用下一個號碼，不要插在中間：`id` 定了就不改，點字紀錄靠它對回來。
+- 還沒收的：二十以上不是整十的數字（einundzwanzig…），用到再加。
+
+### 原創短文
+
+`texts.json` 裡 `tx018` 之後的文章是自己寫的，直接加在 JSON 裡。規格：
+
+- 每篇 80 到 120 個字（每出現一次算一次，數字不算）。超過 120 會被擋；下限程式不擋，自己注意。
+- 新字最多 5 個。新字＝基礎字表和題庫都對不到的字；人名、地名（基礎字表裡 `pos` 是 `name` 的）和阿拉伯數字不算。
+- 每個新字的意思寫在它那一行的 `note`。同一個新字出現在好幾行，每一行都要有 `note`（點字只看得到那一行的備註）；漏了會被擋。
+- 同一個主題寫兩篇（一篇對話、一篇短文），用同一批字，新字才會重複遇到。
+- 用題庫裡的單字和文法卡教過的句型。
+- 每篇都寫 `keywords`（五到八個）和 `say`。
+- 自己寫，不照抄也不改寫課本和講義（見上面的「課本與講義的原句不放」）。人物用編的名字，不用真人的個資；新的名字要加進基礎字表（`pos: "name"`）。
+- 校對過才填 `checkedOn`。校對要找沒看過草稿的人或另一個 agent 逐行看：德文對不對、自然不自然，中文有沒有對上，備註有沒有寫錯。
+
+想知道某一篇有哪些字對不到，最快的方法是先寫進去、跑 `npm run validate:content`：超過 5 個新字時它會列出來。
+
+### 可理解度的級距（`pack.json` 的 `coverage`）
+
+```json
+"coverage": {"easy": 95, "some": 85}
+```
+
+- 文章清單每一篇的標示：已經會的字佔 95% 以上是「好讀」，85% 以上是「有一點新」，再低是「偏難」。`easy` 要比 `some` 大。
+- 只是參考，不擋任何一篇，也不影響今天的路挑哪一篇。
+- 沒寫就用 95 和 85。
 
 ### 核心集（`pack.json` 的 `core`）
 
@@ -161,11 +221,19 @@ npm run validate:content
 
 | 指令 | 做什麼 |
 | --- | --- |
-| `npm run migrate:de` | `import/de` 的題庫 → `content/de`（不含 `texts.json`；課本與講義來源的句子不帶） |
-| `npm run texts:de` | 照 `scripts/seeds/de-texts.ts` 的組稿表（現在只有我寫的兩篇），從 `content/de/sentences.json` 組出 `content/de/texts.json`。加 `--list` 只印出每篇的標題與句子 |
+| `npm run migrate:de` | `import/de` 的題庫 → `content/de`（不含 `texts.json` 和 `words.json`；課本與講義來源的句子不帶） |
+| `npm run texts:de` | 照 `scripts/seeds/de-texts.ts` 的組稿表（只有從句子組的那兩篇），從 `content/de/sentences.json` 組出那兩篇。加 `--list` 只印出每篇的標題與句子 |
 | `npm run migrate:de:progress` | `import/de/progress.json` → `out/de-progress.import.json`，在站裡用「設定 → 匯入… → 合併」接回來。`out/` 不進 git |
 
-`migrate:de` 和 `texts:de` 在目標檔已經存在時要加 `--force` 才會覆寫，而且會蓋掉你手改的內容。
+`migrate:de` 和 `texts:de` 在目標檔已經存在時要加 `--force` 才會覆寫。它們產生的檔會整個重寫，所以直接改在 JSON 裡、沒有記進轉換規則的東西會被蓋掉。
+
+- 現在重跑 `migrate:de` 的結果和 `content/de` 一模一樣：站自己加的東西都記在規則裡了（見下面的改寫表）。想確認就跑 `npm run migrate:de -- --dry-run`，它會說「重轉的結果和現有的內容一樣」，不一樣的話會列出哪幾筆、哪些欄位會變。
+- 所以要改從舊資料轉來的那幾個檔（名詞、動詞、格填空、語序、時間、數字、句子、文法卡、錯誤模式、`plan.json`），兩種做法擇一：
+  - 直接改 JSON，同時把同樣的改動記進 `scripts/seeds/de-overrides.json`；
+  - 或是只改 JSON，然後不要再跑 `migrate:de --force`。
+- 重跑時一定會留著的（它們本來就不是從舊資料或組稿表來的）：
+  - `migrate:de`：`pack.json` 的 `core` 和 `coverage`；`texts.json` 和 `words.json` 整個不動。
+  - `texts:de`：`texts.json` 裡不在組稿表上的篇（`tx018` 之後的原創短文）。
 
 ### 題庫（`migrate:de`）
 
@@ -195,10 +263,13 @@ npm run validate:content
 
 鍵是檔名，值是條件，寫法和連結的 `where` 一樣。符合的項目不會寫進 `content/`；名詞、動詞裡指到它們的 `sentenceIds` 一併拿掉，整個陣列空了就不寫這個欄位。少了這個檔，轉換會停下來。
 
-要改寫的項目記在 `scripts/seeds/de-overrides.json`：含個資的，以及原本拿講義句當例句的語序題、文法卡、動詞備註。
+要改寫的項目記在 `scripts/seeds/de-overrides.json`：含個資的；原本拿講義句當例句的語序題、文法卡、動詞備註；站自己加的東西（錯誤模式的 `match`、週計畫的說明）。
 
 ```json
-{ "s005": { "text": "…", "zh": "…" } }
+{ "s005": { "text": "…", "zh": "…" }, "e01": { "match": {"drill": "de.case"}, "rev": 2 }, "plan": { "notes": "…" } }
 ```
 
-鍵是 id，值是要換掉的欄位（用新的欄位名）。值寫 `null` 是拿掉那個欄位。排除先做，所以這張表不能指到被排除的 id。
+- 鍵是 id，值是要換掉或加上的欄位（用新的欄位名）。值寫 `null` 是拿掉那個欄位。
+- 新加的欄位會排在 `note`、`order`、`addedOn`、`rev`、`checkedOn` 這些共通欄位前面。
+- `plan` 不是 id：它改的是週計畫最外層的 `notes`，別的欄位不給改。
+- 排除先做，所以這張表不能指到被排除的 id。

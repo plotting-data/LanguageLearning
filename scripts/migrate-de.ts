@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { validateDe } from '../src/packs/de/schema';
-import { formatReport, migrateDe, serializeDe, type ExcludeRules, type Overrides } from './lib/migrate-de-core';
+import { describeOverwrite, formatReport, keepPackSettings, migrateDe, serializeDe, type ExcludeRules, type Overrides } from './lib/migrate-de-core';
 import { PRIVATE_LIST, findPrivate, readPrivateList } from './lib/private';
 
 // 一次性轉換：import/de（舊德文頁的匯出）→ content/de/*.json。
@@ -69,10 +69,17 @@ const { files, report } = migrated;
 
 console.log(formatReport(report));
 
-// 文章（texts.json）不是這支轉出來的。已經有的話一起驗：重轉之後它指到的句子還要在。
-const textsPath = join(outDir, 'texts.json');
-const existingTexts = existsSync(textsPath) ? readJson(textsPath) : [];
-const { issues } = validateDe({ ...files, texts: existingTexts });
+// 核心集和可理解度的級距只存在 pack.json，不是從舊資料來的：沿用現有的。
+const packPath = join(outDir, 'pack.json');
+if (existsSync(packPath)) files.pack = keepPackSettings(files.pack as Record<string, unknown>, readJson(packPath));
+
+// 文章（texts.json）和基礎字表（words.json）不是這支轉出來的。已經有的話一起驗：
+// 重轉之後文章指到的句子還要在，文章的新字也還要在上限以內。
+const existingOf = (name: string): unknown => {
+  const path = join(outDir, `${name}.json`);
+  return existsSync(path) ? readJson(path) : [];
+};
+const { issues } = validateDe({ ...files, texts: existingOf('texts'), words: existingOf('words') });
 if (issues.length > 0) {
   console.error(`\n轉出來的內容沒過驗證（${issues.length} 個問題），沒有寫檔：`);
   for (const issue of issues.slice(0, 50)) {
@@ -82,6 +89,21 @@ if (issues.length > 0) {
 }
 
 const texts = serializeDe(files);
+
+// content/ 才是正本。重轉會把這支產生的每個檔整個重寫，所以先說清楚現有的內容哪裡會變。
+const existingContent: Record<string, unknown> = {};
+for (const name of Object.keys(files)) {
+  const path = join(outDir, `${name}.json`);
+  if (existsSync(path)) existingContent[name] = readJson(path);
+}
+const overwrite = describeOverwrite(existingContent, files);
+if (overwrite.length > 0) {
+  console.log(`\n重轉會改到 ${values.out} 現有的內容。這些地方現在的寫法只存在 content/，寫出去之後就沒了：`);
+  for (const line of overwrite) console.log(`  ${line}`);
+  console.log('要留著的話，先把它記進 scripts/seeds/de-overrides.json（或轉換的規則），再跑一次。');
+} else if (Object.keys(existingContent).length > 0) {
+  console.log(`\n重轉的結果和 ${values.out} 現有的內容一樣。`);
+}
 
 // 個資檢查：清單上的字串不能出現在要寫出去的內容裡。
 const privateList = readPrivateList(resolve(PRIVATE_LIST));

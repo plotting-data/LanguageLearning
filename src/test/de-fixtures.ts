@@ -1,4 +1,4 @@
-import type { ErrorPattern, Grammar, PackMeta, Plan, Sentence, TextItem } from '../content/schema/shared';
+import type { ErrorPattern, Grammar, PackMeta, Plan, Sentence, TextItem, Word } from '../content/schema/shared';
 import type { CaseItem, Noun, NumberItem, OrderItem, TimeItem, Verb } from '../packs/de/schema';
 
 // 測試用的德文內容：每種型態幾筆，涵蓋判題規則裡的各種情況。
@@ -329,6 +329,42 @@ export const TEXTS: TextItem[] = [
     order: 3,
     ...COMMON,
   },
+];
+
+// ───────── 基礎字表 ─────────
+//
+// 只放上面三篇文章用得到的幾個字。對不到的（kommst、komme、Hast、Wochenende）留著當「新字」：
+//   tx001：算進去 18 個字，3 個對不到 → 偏難
+//   tx010：11 個字都對得到 → 好讀
+//   tx012：5 個字，1 個對不到 → 偏難
+
+const word = (n: number, text: string, pos: Word['pos'], zh: string, forms?: string[]): Word => ({
+  id: `wd${String(n).padStart(3, '0')}`,
+  type: 'word',
+  text,
+  zh,
+  pos,
+  ...(forms ? { forms } : {}),
+  order: n,
+  ...COMMON,
+});
+
+export const WORDS: Word[] = [
+  word(1, 'der', 'art', '定冠詞', ['die', 'das', 'den', 'dem']),
+  word(2, 'ich', 'pron', '我'),
+  word(3, 'du', 'pron', '你'),
+  word(4, 'mich', 'pron', '我（受格）'),
+  word(5, 'in', 'prep', '在…裡面'),
+  word(6, 'aus', 'prep', '來自'),
+  word(7, 'am', 'prep', 'an＋dem'),
+  word(8, 'woher', 'q', '從哪裡'),
+  word(9, 'ja', 'part', '是'),
+  word(10, 'hallo', 'part', '哈囉'),
+  word(11, 'jetzt', 'adv', '現在'),
+  word(12, 'heute', 'adv', '今天'),
+  word(13, 'schön', 'adj', '漂亮'),
+  word(14, 'müde', 'adj', '累'),
+  word(15, 'Österreich', 'name', '奧地利'),
 ];
 
 export function textItem(id: string): TextItem {

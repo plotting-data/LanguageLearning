@@ -1,15 +1,15 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/preact';
 import { describe, expect, it, vi } from 'vitest';
-import { buildGlossIndex, lookupWord } from '../core/gloss';
+import { buildGlossIndex, lookupAt, type TextToken } from '../core/gloss';
 import type { ItemBase } from '../core/types';
 import { deLexicon } from '../packs/de/lexicon.logic';
 import { NOUNS, TEXTS, VERBS, textItem } from '../test/de-fixtures';
-import { TextList } from './TextList';
+import { COVERAGE_LABEL, TextList, type TextBadge } from './TextList';
 import { TextReader, canRoleplay, isTextMode, type PlayHandlers, type TextReaderProps } from './TextReader';
 
 // 檢視碰不到語言包；測試裡自己把德文的詞條接進來，和實際的畫面做的事一樣。
 const index = buildGlossIndex(deLexicon((type): readonly ItemBase[] => (type === 'noun' ? NOUNS : type === 'verb' ? VERBS : [])));
-const gloss = (word: string, line: string) => lookupWord(index, word, line);
+const gloss = (tokens: readonly TextToken[], at: number) => lookupAt(index, tokens, at);
 
 /** 假的播音：記下被要求念什麼，並留著連播的通知，測試自己觸發。 */
 function player() {
@@ -198,7 +198,7 @@ describe('文章：讀', () => {
     fireEvent.click(word('Woher'));
     const panel = lines()[0]?.querySelector('.tgloss') as HTMLElement;
     expect(panel.querySelector('.hit')).toBeNull();
-    expect(panel.textContent).toContain('題庫裡沒有「Woher」');
+    expect(panel.textContent).toContain('「Woher」沒有個別的註解');
     expect(within(panel).getByText('哈囉！你從哪裡來？')).toBeTruthy();
     expect(within(panel).getByText('備註：Woher 配 kommen')).toBeTruthy();
   });
@@ -211,6 +211,25 @@ describe('文章：讀', () => {
     expect((lines()[0]?.querySelector('.tgloss') as HTMLElement).textContent).toContain('上車');
     fireEvent.click(word('U-Bahn'));
     expect((lines()[0]?.querySelector('.tgloss') as HTMLElement).textContent).toContain('地鐵');
+  });
+
+  it('點開一個字會通知外面是哪一行的第幾個字；收起來不通知；檢視自己不存', () => {
+    const looked: string[] = [];
+    render(<TextReader {...props('tx001', { onLookup: (tokens, at) => void looked.push(`${tokens.map((t) => t.text).join('')}@${tokens[at]?.text}`) })} />);
+    fireEvent.click(word('Tisch'));
+    expect(looked).toEqual(['Der Tisch ist schön.@Tisch']);
+    // 再點一次是收起來，不算查。
+    fireEvent.click(word('Tisch'));
+    expect(looked).toHaveLength(1);
+    // 換一個字：又通知一次。
+    fireEvent.click(word('Lampen'));
+    expect(looked).toEqual(['Der Tisch ist schön.@Tisch', 'Hast du Lampen?@Lampen']);
+  });
+
+  it('沒有接 onLookup 也照樣可以點字', () => {
+    render(<TextReader {...props('tx001')} />);
+    fireEvent.click(word('Tisch'));
+    expect(document.querySelector('.tgloss')?.textContent).toContain('桌子');
   });
 
   it('一次只開一個字；再點一次同一個字就收起來', () => {
@@ -460,6 +479,40 @@ describe('文章清單', () => {
     expect(links[0]?.textContent).toContain('對話 · 5 行');
     expect(links[1]?.textContent).toContain('短文 · 2 行');
     expect(within(screen.getByRole('region', { name: '第二級' })).getAllByRole('link')).toHaveLength(1);
+  });
+
+  it('沒給可理解度就不標，也不出現說明', () => {
+    render(<TextList texts={TEXTS} hrefFor={(id) => `#/de/text/${id}`} />);
+    expect(document.querySelectorAll('.pill')).toHaveLength(0);
+    expect(document.body.textContent).not.toContain('新字');
+    expect(screen.queryByText(/標示是照你已經會的字估的/)).toBeNull();
+  });
+
+  it('可理解度：每一篇標好讀、有一點新、偏難，加上還不會的字有幾個', () => {
+    const coverage = new Map<string, TextBadge>([
+      ['tx001', { level: 'some', newWords: 3 }],
+      ['tx010', { level: 'easy', newWords: 0 }],
+      ['tx012', { level: 'hard', newWords: 12 }],
+    ]);
+    render(<TextList texts={TEXTS} hrefFor={(id) => `#/de/text/${id}`} coverage={coverage} />);
+    const row = (id: string) => document.querySelector(`a[href="#/de/text/${id}"]`) as HTMLElement;
+    expect(row('tx001').querySelector('.pill')?.textContent).toBe('有一點新');
+    expect(row('tx001').textContent).toContain('對話 · 5 行 · 新字 3 個');
+    expect(row('tx010').querySelector('.pill')?.textContent).toBe('好讀');
+    // 沒有新字就不寫「新字 0 個」。
+    expect(row('tx010').textContent).toContain('短文 · 2 行');
+    expect(row('tx010').textContent).not.toContain('新字');
+    expect(row('tx012').querySelector('.pill')?.textContent).toBe('偏難');
+    expect(row('tx012').textContent).toContain('新字 12 個');
+    // 偏難不上警告的顏色：只是參考，不擋人。
+    expect(row('tx012').querySelector('.pill')?.className).toBe('pill');
+    expect(screen.getByText(/標示是照你已經會的字估的，只是參考/)).toBeTruthy();
+    expect(COVERAGE_LABEL).toEqual({ easy: '好讀', some: '有一點新', hard: '偏難' });
+  });
+
+  it('還沒算到的那一篇先不標', () => {
+    render(<TextList texts={TEXTS} hrefFor={(id) => `#/de/text/${id}`} coverage={new Map([['tx010', { level: 'easy', newWords: 0 }]])} />);
+    expect(document.querySelectorAll('.pill')).toHaveLength(1);
   });
 
   it('沒有文章', () => {

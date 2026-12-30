@@ -7,17 +7,25 @@ import {
   PackSchema,
   PlanSchema,
   SentenceSchema,
+  TEXT_MAX_NEW_WORDS,
+  TEXT_MAX_WORDS,
   TextItemSchema,
+  WordSchema,
   type ErrorPattern,
   type Grammar,
   type PackMeta,
   type Plan,
   type Sentence,
   type TextItem,
+  type Word,
 } from '../../content/schema/shared';
+import { countWords, unmatchedWords } from '../../core/coverage';
 import { matchesWhere } from '../../core/drill';
+import { buildGlossIndex } from '../../core/gloss';
 import { norm } from '../../core/normalize';
+import type { ItemBase } from '../../core/types';
 import { ART_TYPES, CASE_TYPES, GENDERS, VERB_KINDS } from './consts';
+import { deLexicon } from './lexicon.logic';
 
 // 德文專屬的內容型態，以及整個德文語言包的跨檔檢查。
 
@@ -142,6 +150,7 @@ export interface DeContent {
   grammar: Grammar[];
   errors: ErrorPattern[];
   texts: TextItem[];
+  words: Word[];
 }
 
 /** content/de/ 裡的檔名（不含 .json），照這個順序載入與檢查。 */
@@ -156,6 +165,7 @@ export const DE_ITEM_FILES = [
   'grammar',
   'errors',
   'texts',
+  'words',
 ] as const;
 export type DeItemFile = (typeof DE_ITEM_FILES)[number];
 /** 有練習會出題的檔。核心集只能列這些檔裡的項目。 */
@@ -174,6 +184,7 @@ const ID_PREFIX: Record<DeItemFile, readonly string[]> = {
   grammar: ['g'],
   errors: ['e'],
   texts: ['tx'],
+  words: ['wd'],
 };
 
 /** 德文的 drill、它出哪個檔的題、「去練」連結可以用哪些條件。 */
@@ -259,6 +270,7 @@ export function validateDe(files: Record<string, unknown>): { issues: Issue[]; c
   const grammar = take('grammar', GrammarSchema);
   const errors = take('errors', ErrorPatternSchema);
   const texts = take('texts', TextItemSchema);
+  const words = take('words', WordSchema);
 
   const byFile: Record<DeItemFile, readonly { id: string; order: number }[]> = {
     nouns,
@@ -271,6 +283,7 @@ export function validateDe(files: Record<string, unknown>): { issues: Issue[]; c
     grammar,
     errors,
     texts,
+    words,
   };
 
   // id 不重複、前綴對、同型態的 order 不重複
@@ -430,6 +443,63 @@ export function validateDe(files: Record<string, unknown>): { issues: Issue[]; c
   // 錯誤模式的比對規則和去練連結同一個形狀，檢查也一樣。
   for (const e of errors) checkLink('errors.json', e.id, 'match', e.match);
 
+  // 基礎字表：同一個字只收一次；題庫已經有的名詞、動詞不重複收。
+  // 和題庫的動詞同形、但不是動詞的字可以收（所有格的 sein 和動詞 sein）。
+  const wordByText = new Map<string, string>();
+  const nounByText = new Map(nouns.map((n) => [n.de, n.id]));
+  const verbByText = new Map(verbs.map((v) => [v.inf.replace(/^sich\s+/, ''), v.id]));
+  for (const w of words) {
+    const same = wordByText.get(w.text);
+    if (same !== undefined) issues.push({ file: 'words.json', id: w.id, path: 'text', message: `「${w.text}」和 ${same} 重複` });
+    else wordByText.set(w.text, w.id);
+    const inBank = nounByText.get(w.text) ?? (w.pos === 'verb' ? verbByText.get(w.text) : undefined);
+    if (inBank !== undefined) {
+      issues.push({ file: 'words.json', id: w.id, path: 'text', message: `題庫已經有「${w.text}」（${inBank}）；基礎字表只收題庫沒有的字` });
+    }
+    const forms = w.forms ?? [];
+    if (forms.includes(w.text) || new Set(forms).size !== forms.length) {
+      issues.push({ file: 'words.json', id: w.id, path: 'forms', message: 'forms 不要重複，也不用再寫一次 text' });
+    }
+  }
+
+  // 可理解度的級距：好讀的門檻要比有一點新的高。
+  if (pack?.coverage !== undefined && pack.coverage.easy <= pack.coverage.some) {
+    issues.push({ file: 'pack.json', path: 'coverage', message: 'easy 要比 some 大（例如 95 和 85）' });
+  }
+
+  // 文章的長度與新字：對照的是點字註解的同一份詞條（題庫的名詞、動詞，加上基礎字表）。
+  const lexItems: Record<string, readonly ItemBase[]> = { noun: nouns, verb: verbs, word: words };
+  const glossIndex = buildGlossIndex(deLexicon((type) => lexItems[type] ?? []));
+  for (const t of texts) {
+    const count = countWords(t.lines);
+    if (count > TEXT_MAX_WORDS) {
+      issues.push({ file: 'texts.json', id: t.id, path: 'lines', message: `這一篇有 ${count} 個字，上限是 ${TEXT_MAX_WORDS}；拆成兩篇` });
+    }
+    const fresh = unmatchedWords(glossIndex, t.lines);
+    if (fresh.length > TEXT_MAX_NEW_WORDS) {
+      issues.push({
+        file: 'texts.json',
+        id: t.id,
+        path: 'lines',
+        message: `新字有 ${fresh.length} 個（${fresh.join('、')}），上限是 ${TEXT_MAX_NEW_WORDS}。常用字加進 words.json，不然換一個題庫有的字`,
+      });
+      continue;
+    }
+    // 新字點了沒有個別的註解，只會顯示那一行的中文和備註，所以它出現的每一行都要有備註。
+    t.lines.forEach((line, i) => {
+      if (line.note !== undefined) return;
+      const here = unmatchedWords(glossIndex, [line]);
+      if (here.length > 0) {
+        issues.push({
+          file: 'texts.json',
+          id: t.id,
+          path: `lines.${i}.note`,
+          message: `這一行有新字（${here.join('、')}）卻沒有備註；把它的意思寫在這一行的 note`,
+        });
+      }
+    });
+  }
+
   // 文章：來源句要存在；有沒有說話者要和 kind 一致。
   for (const t of texts) {
     if (t.say !== undefined && t.say.line > t.lines.length) {
@@ -485,7 +555,7 @@ export function validateDe(files: Record<string, unknown>): { issues: Issue[]; c
   return {
     issues,
     content: complete
-      ? { pack, plan, nouns, verbs, cases, orders, times, numbers, sentences, grammar, errors, texts }
+      ? { pack, plan, nouns, verbs, cases, orders, times, numbers, sentences, grammar, errors, texts, words }
       : undefined,
   };
 }

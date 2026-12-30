@@ -148,6 +148,18 @@ export function buildTexts(input: BuildTextsInput): BuildTextsOutput {
 }
 
 /**
+ * 重跑組稿時，把現有 texts.json 裡不在組稿表上的篇留下來（直接寫在 JSON 的原創短文）。
+ * 組稿表上的篇用新組的；全部照 order 排。
+ */
+export function keepOtherTexts(built: readonly TextItem[], existing: unknown): TextItem[] {
+  const seeded = new Set(built.map((text) => text.id));
+  const others = Array.isArray(existing)
+    ? (existing as (TextItem | null)[]).filter((text): text is TextItem => text !== null && typeof text === 'object' && !seeded.has(text.id))
+    : [];
+  return [...built, ...others].sort((a, b) => a.order - b.order);
+}
+
+/**
  * texts.json 的排版。文章一筆很長，所以不像其他檔一筆一行：
  * 每篇展開，裡面的 lines 一行一句。
  */

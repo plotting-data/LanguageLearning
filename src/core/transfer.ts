@@ -1,3 +1,4 @@
+import { GLOSS_LOG_KIND, mergeGlossLogs, readGlossLog } from './coverage';
 import { PLAN_STATE_KIND, readPlanProgress, type PlanDone } from './plan';
 import { TEXT_LOG_KIND, mergeTextLogs, readTextLog } from './reading';
 import type { Attempt, Flag, ItemState, PackState, RoundRecord, Settings, Touch } from './types';
@@ -87,6 +88,11 @@ function mergePackState(local: PackState, incoming: PackState): PackState {
     const base = incoming.updatedAt > local.updatedAt ? incoming : local;
     return { ...base, value: mergeTextLogs(readTextLog(local.value), readTextLog(incoming.value)) };
   }
+  if (local.kind === GLOSS_LOG_KIND) {
+    // 點字紀錄：每個字取較晚點的那一天。
+    const base = incoming.updatedAt > local.updatedAt ? incoming : local;
+    return { ...base, value: mergeGlossLogs(readGlossLog(local.value), readGlossLog(incoming.value)) };
+  }
   if (local.kind !== PLAN_STATE_KIND) return newer<PackState>((s) => s.updatedAt)(local, incoming);
   // 週計畫勾選：聯集，同一項取較早的日期。
   const a = readPlanProgress(local.value).done;
@@ -105,7 +111,7 @@ function mergePackState(local: PackState, incoming: PackState): PackState {
  * - 每題狀態：updatedAt 較新的贏
  * - 作答紀錄、回合：以 id 聯集
  * - 有疑問：at 較新的贏
- * - 週計畫勾選：聯集；文章的讀聽紀錄：聯集；其他 packState：updatedAt 較新的贏
+ * - 週計畫勾選：聯集；文章的讀聽紀錄：聯集；點字紀錄：每個字取較晚的那一天；其他 packState：updatedAt 較新的贏
  * - 今天碰過：聯集
  * - 設定：保留本機
  */

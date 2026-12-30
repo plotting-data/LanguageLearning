@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readTextLog } from '../../core/reading';
 import { MemoryStorage } from '../../storage/memory';
 import { fixedClock } from '../../test/fixtures';
-import { loadTextLogs, recordSaid, recordSeen } from './reading';
+import { loadTextLogs, recordLookup, recordSaid, recordSeen } from './reading';
 
 // 讀聽紀錄的讀寫。規則在 src/core/reading.ts；這裡看的是存進去的東西和「今天碰過」。
 
@@ -64,5 +64,70 @@ describe('讀聽紀錄的讀寫', () => {
     expect(await storage.listAttempts({ lang: 'de' })).toEqual([]);
     expect(await storage.listRounds('de')).toEqual([]);
     expect(await storage.getItemStates('de')).toEqual([]);
+  });
+});
+
+describe('點字紀錄的寫入', () => {
+  const clicked = async (storage: MemoryStorage) => ((await storage.getPackState('de', 'gloss', 'main'))?.value as { clicked: Record<string, string> } | undefined)?.clicked;
+
+  it('記下這個字是哪一天點的：一個語言一筆，不算今天碰過，也不是作答紀錄', async () => {
+    const { storage, clock } = setup();
+    await recordLookup(storage, clock, 'de', 'n001');
+    expect(await clicked(storage)).toEqual({ n001: '2026-12-30' });
+    expect(await storage.listPackState('de', 'gloss')).toHaveLength(1);
+    expect(await storage.listTouches('de')).toEqual([]);
+    expect(await storage.listAttempts({ lang: 'de' })).toEqual([]);
+    expect(await storage.getItemStates('de')).toEqual([]);
+  });
+
+  it('同一個字同一天再點不會重寫；隔天再點就換成新的那一天', async () => {
+    const { storage, clock } = setup();
+    await recordLookup(storage, clock, 'de', 'n001');
+    const first = (await storage.getPackState('de', 'gloss', 'main'))?.updatedAt;
+    clock.set('2026-12-30T21:00:00');
+    await recordLookup(storage, clock, 'de', 'n001');
+    expect((await storage.getPackState('de', 'gloss', 'main'))?.updatedAt).toBe(first);
+    clock.set('2026-12-31T08:00:00');
+    await recordLookup(storage, clock, 'de', 'n001');
+    expect(await clicked(storage)).toEqual({ n001: '2026-12-31' });
+  });
+
+  it('連點幾個字（沒有等前一筆寫完）：每一筆都在', async () => {
+    const { storage, clock } = setup();
+    await Promise.all([recordLookup(storage, clock, 'de', 'n001'), recordLookup(storage, clock, 'de', '~wetter'), recordLookup(storage, clock, 'de', 'wd003')]);
+    expect(await clicked(storage)).toEqual({ n001: '2026-12-30', '~wetter': '2026-12-30', wd003: '2026-12-30' });
+  });
+
+  it('可以指定記在哪一天（今天的路跨過半夜時，和讀聽紀錄記同一天）', async () => {
+    const { storage, clock } = setup();
+    clock.set('2026-12-31T00:02:00');
+    await recordLookup(storage, clock, 'de', 'n001', '2026-12-30');
+    expect(await clicked(storage)).toEqual({ n001: '2026-12-30' });
+  });
+
+  it('不同語言各記各的', async () => {
+    const { storage, clock } = setup();
+    await recordLookup(storage, clock, 'de', 'n001');
+    await recordLookup(storage, clock, 'es', 'n001');
+    expect(await storage.listPackState('es', 'gloss')).toHaveLength(1);
+    expect(await clicked(storage)).toEqual({ n001: '2026-12-30' });
+  });
+
+  it('一筆寫失敗會讓呼叫端知道，後面的照樣寫得進去', async () => {
+    const { storage, clock } = setup();
+    const real = storage.setPackState.bind(storage);
+    let fail = true;
+    storage.setPackState = async (state) => {
+      if (fail) {
+        fail = false;
+        throw new Error('寫不進去');
+      }
+      return real(state);
+    };
+    const bad = recordLookup(storage, clock, 'de', 'n001');
+    const good = recordLookup(storage, clock, 'de', 'wd003');
+    await expect(bad).rejects.toThrow('寫不進去');
+    await good;
+    expect(await clicked(storage)).toEqual({ wd003: '2026-12-30' });
   });
 });
