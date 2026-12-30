@@ -7,11 +7,13 @@ import {
   PackSchema,
   PlanSchema,
   SentenceSchema,
+  TextItemSchema,
   type ErrorPattern,
   type Grammar,
   type PackMeta,
   type Plan,
   type Sentence,
+  type TextItem,
 } from '../../content/schema/shared';
 import { matchesWhere } from '../../core/drill';
 import { norm } from '../../core/normalize';
@@ -139,6 +141,7 @@ export interface DeContent {
   sentences: Sentence[];
   grammar: Grammar[];
   errors: ErrorPattern[];
+  texts: TextItem[];
 }
 
 /** content/de/ 裡的檔名（不含 .json），照這個順序載入與檢查。 */
@@ -152,6 +155,7 @@ export const DE_ITEM_FILES = [
   'sentences',
   'grammar',
   'errors',
+  'texts',
 ] as const;
 export type DeItemFile = (typeof DE_ITEM_FILES)[number];
 export const DE_OBJECT_FILES = ['pack', 'plan'] as const;
@@ -167,6 +171,7 @@ const ID_PREFIX: Record<DeItemFile, readonly string[]> = {
   sentences: ['s', 'tb'],
   grammar: ['g'],
   errors: ['e'],
+  texts: ['tx'],
 };
 
 /** 德文的 drill、它出哪個檔的題、「去練」連結可以用哪些條件。 */
@@ -177,6 +182,7 @@ export const DE_DRILLS: Record<string, { file: DeItemFile; where: readonly strin
   'de.order': { file: 'orders', where: [] },
   'de.time': { file: 'times', where: [] },
   'de.number': { file: 'numbers', where: [] },
+  'de.sentence': { file: 'sentences', where: ['source', 'lesson'] },
 };
 
 /** 檢視連結指到哪個檔。 */
@@ -184,7 +190,7 @@ const VIEW_FILE: Record<string, DeItemFile | undefined> = {
   grammar: 'grammar',
   sentences: 'sentences',
   errors: 'errors',
-  texts: undefined,
+  texts: 'texts',
 };
 
 /** 字塊排一排能不能拼出這個句子。比對前先正規化（不管大小寫與標點）。 */
@@ -250,6 +256,7 @@ export function validateDe(files: Record<string, unknown>): { issues: Issue[]; c
   const sentences = take('sentences', SentenceSchema);
   const grammar = take('grammar', GrammarSchema);
   const errors = take('errors', ErrorPatternSchema);
+  const texts = take('texts', TextItemSchema);
 
   const byFile: Record<DeItemFile, readonly { id: string; order: number }[]> = {
     nouns,
@@ -261,6 +268,7 @@ export function validateDe(files: Record<string, unknown>): { issues: Issue[]; c
     sentences,
     grammar,
     errors,
+    texts,
   };
 
   // id 不重複、前綴對、同型態的 order 不重複
@@ -396,6 +404,23 @@ export function validateDe(files: Record<string, unknown>): { issues: Issue[]; c
     if (target) refs(file, id, `${path}.ids`, link.ids, target);
   };
 
+  // 錯誤模式的比對規則和去練連結同一個形狀，檢查也一樣。
+  for (const e of errors) checkLink('errors.json', e.id, 'match', e.match);
+
+  // 文章：來源句要存在；有沒有說話者要和 kind 一致。
+  for (const t of texts) {
+    t.lines.forEach((line, i) => {
+      if (line.from !== undefined) refs('texts.json', t.id, `lines.${i}.from`, [line.from], 'sentences');
+    });
+    const speakers = new Set(t.lines.flatMap((line) => (line.speaker !== undefined ? [line.speaker] : [])));
+    if (t.kind === 'dialogue' && speakers.size < 2) {
+      issues.push({ file: 'texts.json', id: t.id, path: 'lines', message: '對話（dialogue）至少要有兩個說話者；沒有說話者的話 kind 寫 prose' });
+    }
+    if (t.kind === 'prose' && speakers.size > 0) {
+      issues.push({ file: 'texts.json', id: t.id, path: 'lines', message: '短文（prose）的行不寫 speaker；有人對話的話 kind 寫 dialogue' });
+    }
+  }
+
   for (const g of grammar) {
     refs('grammar.json', g.id, 'errorIds', g.errorIds, 'errors');
     for (const e of g.errorIds ?? []) {
@@ -434,7 +459,7 @@ export function validateDe(files: Record<string, unknown>): { issues: Issue[]; c
   return {
     issues,
     content: complete
-      ? { pack, plan, nouns, verbs, cases, orders, times, numbers, sentences, grammar, errors }
+      ? { pack, plan, nouns, verbs, cases, orders, times, numbers, sentences, grammar, errors, texts }
       : undefined,
   };
 }

@@ -2,17 +2,16 @@
  * 打字比對前的正規化，沿用舊頁面的規則：
  * 「…」當空白、去頭尾空白、轉小寫、連續空白併成一個、去掉 . , ! ?
  *
- * 另外做兩件不影響對錯的事：統一成 NFC（有些鍵盤打出來的 ä 是 a 加變音符），
- * 去掉標點後再去一次頭尾空白。
+ * 另外做兩件不影響對錯的事：統一成 NFC（有些鍵盤打出來的 ä 是 a 加變音符）；
+ * 去掉標點之後再整理一次空白（「steige ... ein」「Hallo , du」才不會多出一格）。
  */
 export function norm(value: string | null | undefined): string {
   return String(value ?? '')
     .normalize('NFC')
     .replace(/…/g, ' ')
-    .trim()
     .toLowerCase()
-    .replace(/\s+/g, ' ')
     .replace(/[.,!?]/g, '')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 

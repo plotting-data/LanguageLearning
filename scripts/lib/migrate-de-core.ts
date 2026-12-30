@@ -8,6 +8,12 @@ import { formatItems, formatObject } from './json-format';
 // 舊德文頁的 db 匯出 → content/de/*.json。純函式：不讀檔、不寫檔。
 // 轉換規則見 docs/CONTENT.md 的「從舊資料轉換」。
 
+/**
+ * 這支轉換會產生的項目檔。texts.json 不在裡面：舊資料沒有文章，
+ * 它是另外用 scripts/build-de-texts.ts 從句子組出來的，重跑轉換也不會動到它。
+ */
+export const MIGRATED_ITEM_FILES: readonly DeItemFile[] = DE_ITEM_FILES.filter((name) => name !== 'texts');
+
 type Raw = Record<string, unknown>;
 
 /** 轉換時套用的人工改寫：id → 要換掉的欄位。值是 null 就拿掉那個欄位。 */
@@ -498,7 +504,7 @@ export function migrateDe(input: MigrateInput): MigrateOutput {
 
   // 人工改寫：最後才套，所以用的是新欄位名。
   const index = new Map<string, Raw>();
-  for (const name of DE_ITEM_FILES) for (const item of files[name] as Raw[]) index.set(String(item.id), item);
+  for (const name of MIGRATED_ITEM_FILES) for (const item of files[name] as Raw[]) index.set(String(item.id), item);
   for (const [id, fields] of Object.entries(input.overrides ?? {})) {
     const item = index.get(id);
     if (!item) throw new Error(`改寫表裡的 ${id} 在轉換結果裡找不到`);
@@ -510,7 +516,7 @@ export function migrateDe(input: MigrateInput): MigrateOutput {
     report.overridden.push(id);
   }
 
-  for (const name of DE_ITEM_FILES) report.counts[name] = (files[name] as unknown[]).length;
+  for (const name of MIGRATED_ITEM_FILES) report.counts[name] = (files[name] as unknown[]).length;
   return { files, report };
 }
 

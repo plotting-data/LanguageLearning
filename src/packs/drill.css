@@ -1,0 +1,107 @@
+/* 練習畫面共用的樣式。各練習自己的樣式放在它旁邊的 css。 */
+
+.drill {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* 這一題是哪種練習、在問什麼 */
+.drill-kind {
+  text-align: center;
+  color: var(--ink2);
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+.drill-prompt {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  margin-top: 4px;
+}
+
+.drill-prompt.de {
+  font-weight: 500;
+}
+
+.drill-sub {
+  text-align: center;
+  color: var(--ink2);
+  font-size: 14px;
+}
+
+.answer-field {
+  font-family: var(--serif);
+  font-size: 22px;
+  text-align: center;
+}
+
+.answer-field[aria-readonly='true'] {
+  color: var(--ink2);
+  background: var(--bg);
+}
+
+.drill-hint {
+  text-align: center;
+  color: var(--ink2);
+  font-size: 13px;
+}
+
+.drill-result {
+  border-radius: var(--radius-s);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-left: 4px solid var(--known);
+  background: var(--known-soft);
+}
+
+.drill-result.bad {
+  border-left-color: var(--weak);
+  background: var(--weak-soft);
+}
+
+/* 還沒判對錯（自評題看答案時） */
+.drill-result.plain {
+  border-left-color: var(--acc);
+  background: var(--acc-soft);
+}
+
+.drill-verdict {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--known);
+}
+
+.drill-result.bad .drill-verdict {
+  color: var(--weak);
+}
+
+.drill-answer {
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.drill-extra,
+.drill-note {
+  font-size: 14px;
+}
+
+.drill-note {
+  color: var(--ink2);
+}
+
+.drill-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--ink2);
+}

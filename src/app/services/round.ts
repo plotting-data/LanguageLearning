@@ -25,6 +25,8 @@ import type { LoadedPack } from './content';
 // - 每答一題就寫一筆 attempt 並更新該題狀態，對錯都寫。
 // - 回合紀錄只在答完最後一題時寫一次；中途離開不留回合紀錄。
 // - 不記錄任何作答時間長度。
+//
+// 整個 src/app/ 只有這個檔寫作答紀錄與回合紀錄；檢視不寫。
 
 export interface RoundDeps {
   storage: StorageAdapter;
@@ -127,6 +129,8 @@ export class RoundSession {
   /**
    * 判這一題。判題、算新狀態、推進流程都是同步的，
    * 呼叫端才能在同一個點擊（或按鍵）的呼叫裡接著發聲。寫入在背景做，完成與否看 saved。
+   *
+   * 自評的練習（drill.selfRated）在作答前就看過答案了，所以判完直接推到下一題，不停在回饋。
    */
   answer(response: unknown): { verdict: Verdict; saved: Promise<void> } {
     const item = this.current;
@@ -163,6 +167,7 @@ export class RoundSession {
     this.answers.push({ typed: attempt.typed, verdict, attempt });
     this.state = reduceRound(this.state, { type: 'answered', itemId: question.itemId, ok: verdict.ok });
     if (isRoundComplete(this.state)) this.finishedAt = at;
+    if (drill.selfRated) this.state = reduceRound(this.state, { type: 'next' });
 
     const saved = this.deps.storage.recordAnswer({ attempt, state }).then(() => this.saveRecordIfComplete());
     return { verdict, saved };

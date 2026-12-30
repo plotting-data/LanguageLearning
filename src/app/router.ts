@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'preact/hooks';
 
 // hash 路由。GitHub Pages 沒有 SPA fallback，用 hash 的話 deep link 不會 404。
-//   #/                     首頁
-//   #/de                   德文首頁
-//   #/de/round?src=due     今天的複習
-//   #/settings             設定
+//   #/                        首頁
+//   #/de                      德文首頁
+//   #/de/round?src=due        今天的複習
+//   #/de/texts                文章清單
+//   #/de/text/tx001?mode=listen   一篇文章（read、listen、retell、speak）
+//   #/de/sentences?source=own 句子庫
+//   #/de/grammar?family=語序  文法卡
+//   #/de/errors               錯誤模式
+//   #/de/plan                 週計畫
+//   #/settings                設定
 
 export interface Route {
   /** 路徑的各段，已解碼。首頁是空陣列。 */

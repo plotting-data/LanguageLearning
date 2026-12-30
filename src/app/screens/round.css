@@ -66,3 +66,18 @@
 .summary-row .seg button {
   min-width: 44px;
 }
+
+/* 換練習時暫時接住焦點用的輸入框：看不見，但一定要能拿到焦點（不能用 display: none）。
+   字級 16px 以上，iOS 才不會因為它拿到焦點就放大畫面。 */
+.round-keeper {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px;
+  pointer-events: none;
+}

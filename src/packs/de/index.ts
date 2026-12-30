@@ -1,5 +1,11 @@
 import type { LangPack } from '../types';
+import { caseDrill } from './drills/case.view';
 import { nounDrill } from './drills/noun.view';
+import { orderDrill } from './drills/order.view';
+import { numberDrill, timeDrill } from './drills/readout.view';
+import { sentenceDrill } from './drills/sentence.view';
+import { verbDrill } from './drills/verb.view';
+import { deLexicon } from './lexicon.logic';
 
 // 德文語言包：有哪些內容檔、哪些練習、主要練哪種模式、怎麼猜預設的語音。
 
@@ -16,10 +22,11 @@ export const dePack: LangPack = {
     sentence: 'sentences',
     grammar: 'grammar',
     error: 'errors',
+    text: 'texts',
   },
   planFile: 'plan',
-  // 1B 會加：動詞反射、格填空、語序、時間、數字。
-  drills: [nounDrill],
+  // 照這個順序列在德文首頁。
+  drills: [nounDrill, verbDrill, caseDrill, orderDrill, timeDrill, numberDrill, sentenceDrill],
   // LEARNING.md「轉移」：德文＝打字與說（課堂）。
   mainMode: 'type',
   speech: {
@@ -29,6 +36,7 @@ export const dePack: LangPack = {
     avoid: ['Markus', 'Hans', 'Stefan', 'Yannick', 'Viktor', 'Martin', 'Conrad', 'Reed', 'Grandpa', 'Eddy', 'Rocko', 'male', 'Mann'],
     sample: 'Guten Tag! Ich lerne Deutsch.',
   },
+  lexicon: deLexicon,
 };
 
 export default dePack;

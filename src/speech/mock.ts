@@ -24,8 +24,12 @@ export interface MockSpeech {
   cancels: number;
   /** 換掉 voice 清單。fire 為 true 時發出 voiceschanged。 */
   setVoices(voices: MockVoice[], fire?: boolean): void;
+  /** 目前這一句開始念（觸發 onstart）。 */
+  begin(): void;
   /** 把目前這一句念完（觸發 onend）。 */
   finish(): void;
+  /** 還在排隊（含正在念）的句子。 */
+  queued(): string[];
   /** 跑一次輪詢。 */
   tick(): void;
   /** 輪詢還開著嗎。 */
@@ -55,9 +59,16 @@ export function createMockSpeech(initial: MockVoice[] = [], options: { events?: 
       voices = next.map(toVoice);
       if (fire) for (const h of [...handlers]) h();
     },
+    begin() {
+      const u = queue[0];
+      u?.onstart?.call(u, {} as SpeechSynthesisEvent);
+    },
     finish() {
       const u = queue.shift();
       u?.onend?.call(u, {} as SpeechSynthesisEvent);
+    },
+    queued() {
+      return queue.map((u) => u.text);
     },
     tick() {
       intervalFn?.();
@@ -83,7 +94,9 @@ export function createMockSpeech(initial: MockVoice[] = [], options: { events?: 
     },
     cancel() {
       mock.cancels++;
-      queue.length = 0;
+      // 真的瀏覽器在取消時會對被打斷的句子發 error 事件。
+      const dropped = queue.splice(0, queue.length);
+      for (const u of dropped) u.onerror?.call(u, { error: 'canceled' } as SpeechSynthesisErrorEvent);
     },
     pause() {},
     resume() {},
@@ -98,7 +111,7 @@ export function createMockSpeech(initial: MockVoice[] = [], options: { events?: 
   mock.env = {
     synth,
     createUtterance: (text) =>
-      ({ text, lang: '', rate: 1, pitch: 1, volume: 1, voice: null, onend: null, onerror: null }) as unknown as SpeechSynthesisUtterance,
+      ({ text, lang: '', rate: 1, pitch: 1, volume: 1, voice: null, onstart: null, onend: null, onerror: null }) as unknown as SpeechSynthesisUtterance,
     setInterval: (fn) => {
       intervalFn = fn;
       return 1;

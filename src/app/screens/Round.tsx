@@ -5,7 +5,7 @@ import { useApp } from '../context';
 import { useSettings } from '../hooks';
 import { hashFor } from '../router';
 import type { LoadedPack } from '../services/content';
-import { prepareRound, requestFromQuery, type RoundRequest, type RoundSession } from '../services/round';
+import { prepareRound, requestFromQuery, type RoundItem, type RoundRequest, type RoundSession } from '../services/round';
 import { ensureDefaultVoice, speakOptions } from '../services/speech';
 import './round.css';
 
@@ -35,6 +35,9 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
   const [, rerender] = useReducer((n: number, _action: number) => n + 1, 0);
   const [noVoice, setNoVoice] = useState(false);
   const [saveError, setSaveError] = useState<string>();
+  // 自評的練習：答案開在哪一題（qid）。開著的時候這裡放「再念一次」。
+  const [revealed, setRevealed] = useState<string>();
+  const keeperRef = useRef<HTMLInputElement>(null);
   const startToken = useRef(0);
   const queryKey = JSON.stringify(query);
 
@@ -43,6 +46,8 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
       const token = ++startToken.current;
       setStage({ kind: 'loading' });
       setSaveError(undefined);
+      // 新的一輪從「答案都還蓋著」開始（重測時會再出同一題）。
+      setRevealed(undefined);
       try {
         if (!request) throw new Error('看不懂網址裡指定的範圍。');
         const pack = await content.load(lang);
@@ -89,26 +94,57 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
   );
 
   /**
+   * 換到另一種要打字的練習時，舊的輸入框會被拿掉，手機的鍵盤就跟著收起來。
+   * 所以在同一個點擊（或按鍵）的呼叫裡，先把焦點放到一個看不見的輸入框；
+   * 新的輸入框出現後會自己把焦點接過去。下一題是排字塊就不用，讓鍵盤收起來。
+   */
+  const holdKeyboard = useCallback(
+    (before: RoundItem) => {
+      const next = session?.current;
+      if (!next || next.drill.id === before.drill.id || next.drill.input === 'arrange') return;
+      keeperRef.current?.focus({ preventScroll: true });
+    },
+    [session],
+  );
+
+  /**
    * 使用者送出答案。這個函式是在點擊（或按鍵）的同步呼叫裡跑的：
    * 先判題、馬上發聲，寫入 IndexedDB 放在背景。順序不能換，iOS 才肯發聲。
+   *
+   * 自評的練習在「看答案」時已經念過，判完也已經推到下一題，所以這裡不再念。
    */
   const onAnswer = useCallback(
     (response: unknown) => {
       const item = session?.current;
       if (!session || !item || session.state.phase !== 'ask') return;
       const { saved } = session.answer(response);
-      if (settingsRef.current?.speakAnswer) speak(item.drill.say(item.question, 'answer'));
+      setRevealed(undefined);
+      if (item.drill.selfRated) holdKeyboard(item);
+      else if (settingsRef.current?.speakAnswer) speak(item.drill.say(item.question, 'answer'));
       saved.catch((error: unknown) => setSaveError(messageOf(error)));
       rerender(0);
     },
-    [session, speak],
+    [session, speak, holdKeyboard],
   );
 
+  /**
+   * 自評的練習按了「看答案」。同樣是在點擊的同步呼叫裡：在這裡念出正解。
+   * 練習自己不碰語音，只通知一聲。
+   */
+  const onReveal = useCallback(() => {
+    const item = session?.current;
+    if (!session || !item || session.state.phase !== 'ask') return;
+    setRevealed(item.question.qid);
+    if (settingsRef.current?.speakAnswer) speak(item.drill.say(item.question, 'answer'));
+  }, [session, speak]);
+
   const onNext = useCallback(() => {
-    if (!session || session.state.phase !== 'feedback') return;
+    const item = session?.current;
+    if (!session || !item || session.state.phase !== 'feedback') return;
     session.next();
+    holdKeyboard(item);
     rerender(0);
-  }, [session]);
+  }, [session, holdKeyboard]);
 
   const onMark = useCallback(
     (index: number, mark: Status) => {
@@ -200,6 +236,7 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
   const View = item.drill.render;
   const verdict = state.phase === 'feedback' ? active.answers[state.index]?.verdict : undefined;
   const last = isRoundComplete(state);
+  const answerShown = state.phase === 'ask' && revealed === item.question.qid;
 
   return (
     <div class="page round">
@@ -214,7 +251,14 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
       </header>
       <main class="stack">
         {/* key 用 drill：同一種練習連著出時沿用同一個畫面（輸入框不重建），換練習才重建。 */}
-        <View key={item.drill.id} q={item.question} phase={state.phase} verdict={verdict} onAnswer={onAnswer} />
+        <View key={item.drill.id} q={item.question} phase={state.phase} verdict={verdict} onAnswer={onAnswer} onReveal={onReveal} />
+        {answerShown && (
+          <div class="row">
+            <button type="button" class="btn icon" aria-label="再念一次" onClick={() => speak(item.drill.say(item.question, 'answer'))}>
+              🔊
+            </button>
+          </div>
+        )}
         {state.phase === 'feedback' && (
           <div class="row">
             <button
@@ -238,6 +282,8 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
         )}
         {saveError && <p class="notice bad">這一題沒有存成功：{saveError}</p>}
       </main>
+      {/* 換練習時暫時接住焦點，手機的鍵盤才不會收起來。看不見，也不在 Tab 順序裡。 */}
+      <input ref={keeperRef} class="round-keeper" type="text" tabIndex={-1} aria-hidden="true" autocomplete="off" autocorrect="off" autocapitalize="off" />
     </div>
   );
 }
@@ -295,7 +341,10 @@ function Summary({ lang, pack, session, saveError, onMark, onRetest, onAgain }: 
                   <p class="summary-answer de" lang={textLang}>
                     {answer}
                   </p>
-                  {!result.ok && <p class="muted small">你打的：{record.typed.trim() === '' ? '（沒有作答）' : record.typed}</p>}
+                  {/* 自評的練習可以用說的，沒打字不算沒作答。 */}
+                  {!result.ok && (record.typed.trim() !== '' || !item.drill.selfRated) && (
+                    <p class="muted small">你打的：{record.typed.trim() === '' ? '（沒有作答）' : record.typed}</p>
+                  )}
                 </div>
                 <div class="seg status" role="group" aria-label={`${prompt} 的標記`}>
                   <button type="button" class="is-weak" aria-pressed={!ok} onClick={() => onMark(result.index, 'weak')}>

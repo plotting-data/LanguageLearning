@@ -50,7 +50,21 @@ export interface ScopeRow {
   weak: number;
 }
 
-/** 語言首頁上一個練習底下的各個範圍：先是「全部」，再依 drill.browseBy 分組。 */
+/** 一個條件可以分成哪幾組。顯示名查 pack.json；查不到的條件（句子的 lesson）就列出題目裡實際出現的值。 */
+function groupsFor(pack: LoadedPack, drill: Drill, key: string): { value: string; label: string }[] {
+  // 主題照 pack.json 的順序；其他條件照 labels 裡那一組的順序。
+  if (key === 'theme') return pack.meta.themes.map((t) => ({ value: t.id, label: t.label }));
+  const labels = pack.meta.labels[key];
+  if (labels) return Object.entries(labels).map(([value, label]) => ({ value, label }));
+  const seen = new Set<string>();
+  for (const item of pack.itemsOf(drill.itemType)) {
+    const have = (item as unknown as Record<string, unknown>)[key];
+    for (const value of Array.isArray(have) ? have : [have]) if (typeof value === 'string') seen.add(value);
+  }
+  return [...seen].map((value) => ({ value, label: value }));
+}
+
+/** 語言首頁上一個練習底下的各個範圍：先是「全部」，再依 drill.browseBy 的每個條件分組。 */
 export function scopeRows(pack: LoadedPack, drill: Drill, states: ReadonlyMap<string, ItemState>): ScopeRow[] {
   const items = pack.itemsOf(drill.itemType);
   const row = (scope: Scope, label: string): ScopeRow => {
@@ -67,16 +81,11 @@ export function scopeRows(pack: LoadedPack, drill: Drill, states: ReadonlyMap<st
   };
 
   const rows = [row({ drill: drill.id }, '全部')];
-  const key = drill.browseBy;
-  if (!key) return rows;
-  // 主題照 pack.json 的順序；其他條件照 labels 裡那一組的順序。
-  const groups =
-    key === 'theme'
-      ? pack.meta.themes.map((t) => ({ value: t.id, label: t.label }))
-      : Object.entries(pack.meta.labels[key] ?? {}).map(([value, label]) => ({ value, label }));
-  for (const group of groups) {
-    const r = row({ drill: drill.id, where: { [key]: group.value } }, group.label);
-    if (r.total > 0) rows.push(r);
+  for (const key of drill.browseBy ?? []) {
+    for (const group of groupsFor(pack, drill, key)) {
+      const r = row({ drill: drill.id, where: { [key]: group.value } }, group.label);
+      if (r.total > 0) rows.push(r);
+    }
   }
   return rows;
 }

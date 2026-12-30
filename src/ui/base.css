@@ -250,6 +250,33 @@ a.list-row:active {
   color: var(--ink2);
 }
 
+/* 清單裡可以展開的一段（語言首頁每個練習的範圍） */
+details.scopes > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+details.scopes > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.scopes > summary::after {
+  content: '▸';
+  color: var(--ink2);
+}
+
+details.scopes[open] > summary::after {
+  content: '▾';
+}
+
+details.scopes > * + * {
+  border-top: 1px solid var(--line);
+}
+
+details.scopes > a.list-row {
+  padding-left: 28px;
+}
+
 /* ───────── 輸入 ───────── */
 
 .field {

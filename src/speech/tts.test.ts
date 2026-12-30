@@ -110,6 +110,70 @@ describe('createTts', () => {
     expect(mock.spoken.map((s) => s.text)).toEqual(['eins', 'zwei', 'drei']);
   });
 
+  it('onStart、onEnd：每一句開始和結束各通知一次（連播靠它知道念到哪）', () => {
+    const mock = createMockSpeech(GERMAN_VOICES);
+    const tts = createTts(mock.env);
+    const log: string[] = [];
+    const on = (name: string) => ({ ...DE, onStart: () => log.push(`${name} 開始`), onEnd: () => log.push(`${name} 結束`) });
+    tts.speakNow('eins', on('eins'));
+    tts.enqueue('zwei', on('zwei'));
+    expect(log).toEqual([]);
+    mock.begin();
+    mock.finish();
+    mock.begin();
+    mock.finish();
+    expect(log).toEqual(['eins 開始', 'eins 結束', 'zwei 開始', 'zwei 結束']);
+    expect(mock.queued()).toEqual([]);
+  });
+
+  it('被打斷或取消的句子也算結束，而且只通知一次', () => {
+    const mock = createMockSpeech(GERMAN_VOICES);
+    const tts = createTts(mock.env);
+    let ended = 0;
+    tts.speakNow('eins', { ...DE, onEnd: () => ended++ });
+    tts.enqueue('zwei', { ...DE, onEnd: () => ended++ });
+    tts.cancel();
+    expect(ended).toBe(2);
+    mock.finish();
+    expect(ended).toBe(2);
+
+    tts.speakNow('drei', { ...DE, onEnd: () => ended++ });
+    tts.speakNow('vier', DE); // 打斷 drei
+    expect(ended).toBe(3);
+  });
+
+  it('cancel：有東西在念或排隊才去叫瀏覽器停；沒在念就不叫（有些 Safari 會連下一句一起取消）', () => {
+    const mock = createMockSpeech(GERMAN_VOICES);
+    const tts = createTts(mock.env);
+    tts.cancel();
+    expect(mock.cancels).toBe(0);
+
+    tts.speakNow('eins', DE);
+    tts.enqueue('zwei', DE);
+    tts.cancel();
+    expect(mock.cancels).toBe(1);
+    expect(mock.queued()).toEqual([]);
+
+    // 停了之後再叫一次：已經沒有東西在念。
+    tts.cancel();
+    expect(mock.cancels).toBe(1);
+
+    // 念完之後也一樣。
+    tts.speakNow('drei', DE);
+    mock.finish();
+    tts.cancel();
+    expect(mock.cancels).toBe(1);
+  });
+
+  it('沒有語音、或沒有東西要念：不會有任何通知', () => {
+    const mock = createMockSpeech([{ name: 'Samantha', lang: 'en-US' }]);
+    const tts = createTts(mock.env);
+    const onEnd = vi.fn();
+    expect(tts.speakNow('eins', { ...DE, onEnd })).toBe('no-voice');
+    expect(tts.speakNow('   ', { ...DE, onEnd })).toBe('empty');
+    expect(onEnd).not.toHaveBeenCalled();
+  });
+
   it('iOS：speakNow 之後才算解鎖；enqueue 不算', () => {
     const mock = createMockSpeech(GERMAN_VOICES);
     const tts = createTts(mock.env);

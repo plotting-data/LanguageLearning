@@ -16,7 +16,7 @@ npm run validate:content
 
 ## 檔案格式
 
-- 一個型態一個檔，最外層是陣列，**一筆一行**。
+- 一個型態一個檔，最外層是陣列，**一筆一行**。例外是 `texts.json`：文章一筆很長，所以每篇展開，裡面的 `lines` 一行一句。
 - 沒有值的欄位整個不要寫，不要寫空字串。
 - 多寫了 schema 沒有的欄位會被擋下來（通常是打錯欄位名）。
 
@@ -44,7 +44,8 @@ npm run validate:content
 | `numbers.json` | `nm` | `display`、`answer`、`alt`、`say` |
 | `sentences.json` | `s`（我寫的）、`tb`（課本） | `text`、`zh`、`source`、`tags`、`lesson`、`written`、`original`、`why`、`errorIds`、`cue` |
 | `grammar.json` | `g` | `title`、`rule`、`body`、`examples`、`family`、`lesson`、`level`、`link`、`errorIds` |
-| `errors.json` | `e` | `label`、`family`、`rule`、`tip`、`examples`、`grammarIds` |
+| `errors.json` | `e` | `label`、`family`、`rule`、`tip`、`examples`、`grammarIds`、`match` |
+| `texts.json` | `tx` | `title`、`kind`（`dialogue` `prose`）、`level`（`1` `2`）、`lines`、`keywords` |
 | `plan.json` | — | 週計畫，見下面 |
 | `pack.json` | — | 主題、標籤顯示名、格填空的預設選項 |
 
@@ -74,7 +75,17 @@ npm run validate:content
   - `tags` 優先用 `pack.json` 裡 `tags` 的鍵；沒有的直接寫中文或原字，會原樣顯示。
   - 新句子進來時，順手把用到的名詞、動詞的 `sentenceIds` 補上。
 - **錯誤模式**
-  - 多錯一次就在 `examples` 加一筆 `{wrong, right, date}`。次數就是這個陣列的長度，不另外存。
+  - 多錯一次就在 `examples` 加一筆 `{wrong, right, date}`。次數就是這個陣列的長度，不另外存。這是「對話批改」那一欄的數字。
+  - `match` 是比對規則，形狀和去練連結一樣（見下面的連結）：這個範圍裡的練習錯題會歸到這個模式，算進「練習」那一欄；同一條規則也是這個模式的「去練」。
+  - 只有「練習裡答錯，多半就是這個模式」的才寫 `match`。打錯字、大小寫、用字這類對不到練習的模式不要寫，它在「練習」那一欄會顯示「—」。
+  - 語序的規則是用 `ids` 一題一題指定的。加了新的語序題，看一下要不要加進某個模式的 `match`。
+- **文章（`texts.json`）**
+  - 一行是 `{text, zh}`，可以加 `speaker`（誰講的，寫短短的代號：`A`、`B`）、`from`（來源句的 id）、`note`（點開這一行時顯示的備註）。
+  - `kind: "dialogue"` 至少要有兩個說話者，才有「你來說」。對話裡沒寫 `speaker` 的行是旁白或獨白，「你來說」時會自動播。
+  - `kind: "prose"` 是短文或句組，每一行都不寫 `speaker`。
+  - `level` 分兩級：1 是課本 L1–L12 的程度，2 是新一期講義的程度。
+  - `keywords` 是重述時給的關鍵字，寫德文，五到八個。沒寫的話重述時只有標題可以看。
+  - 文章裡的字不用另外標：點字註解是拿名詞、動詞題庫自動對的。
 - **文法卡和錯誤模式互相指**
   - 文法卡的 `errorIds` 和錯誤模式的 `grammarIds` 兩邊要一致，只寫一邊會被擋。
 
@@ -92,10 +103,13 @@ npm run validate:content
 | `de.noun` | `theme`、`gender` |
 | `de.verb` | `kind`、`sets` |
 | `de.case` | `caseType`、`artType`、`gender` |
+| `de.sentence` | `source`（`own` `textbook`）、`lesson` |
 | `de.order`、`de.time`、`de.number` | 沒有 |
 
 - 條件的值可以是一個字串，或一個陣列（符合其中一個就算）。
+- 每個練習都可以用 `ids` 指定幾題：`{"drill": "de.order", "ids": ["o022", "o023"]}`。
 - 檢視連結可以用 `family`（文法卡的家族）或 `ids`（指定幾張卡）。
+- 錯誤模式的 `match` 只能是練習連結。
 
 ### 週計畫（`plan.json`）
 
@@ -113,11 +127,23 @@ npm run validate:content
 - 進度制，不寫日期。
 - `kind: "check"` 是驗收。**驗收勾完才進下一段。**
 - 任務的 `id` 要以所屬的段開頭（`w1.`）。勾選紀錄靠它，定了就不要改。
-- `daily` 是每日加練，`link` 只能是 drill 連結。
+- `daily` 是每日加練，`link` 只能是 drill 連結。`match` 是用來標「今天做過」的字：今天有一輪的範圍名稱裡含有它就算（例如「介詞+冠詞」）。
+- 驗收文字裡寫的條件（例如「2 秒內答」）會原樣顯示，由自己判斷後打勾；站不計時。
+- `notes` 是顯示在週計畫最下面的說明。
 
 ## 從舊資料轉換
 
-`npm run migrate:de` 把 `import/de` 轉成 `content/de`。這只是起點：轉完之後 `content/` 才是正本，之後直接改 JSON。`content/de` 已經有檔案時要加 `--force` 才會覆寫，而且會蓋掉你手改的內容。
+三支腳本，都只是起點：產生之後 `content/` 才是正本，之後直接改 JSON。
+
+| 指令 | 做什麼 |
+| --- | --- |
+| `npm run migrate:de` | `import/de` 的題庫 → `content/de`（不含 `texts.json`） |
+| `npm run texts:de` | 照 `scripts/seeds/de-texts.ts` 的組稿表，從 `content/de/sentences.json` 組出 `content/de/texts.json`。加 `--list` 只印出每篇的標題與句子 |
+| `npm run migrate:de:progress` | `import/de/progress.json` → `out/de-progress.import.json`，在站裡用「設定 → 匯入… → 合併」接回來。`out/` 不進 git |
+
+`migrate:de` 和 `texts:de` 在目標檔已經存在時要加 `--force` 才會覆寫，而且會蓋掉你手改的內容。
+
+### 題庫（`migrate:de`）
 
 轉換做的事：
 
