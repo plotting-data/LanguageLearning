@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { TextItem, TextLine } from '../content/schema/shared';
-import { tokenizeLine, type GlossHit } from '../core/gloss';
+import { tokenizeLine, type GlossHit, type TextToken } from '../core/gloss';
 import { advanceRole, defaultRole, speakersOf, startRole } from './roleplay.logic';
 import './views.css';
 
@@ -36,8 +36,10 @@ export interface ReaderCore {
   /** 文章是哪個語言（de、es…）。 */
   lang: string;
   text: TextItem;
-  /** 查一個字：題庫裡對得到的名詞、動詞。line 是它所在的那一行。 */
-  gloss(word: string, line: string): GlossHit[];
+  /** 查一個字：這一行切出來的 tokens，和點的是第幾個。對得到的是基礎字表和題庫的名詞、動詞。 */
+  gloss(tokens: readonly TextToken[], at: number): GlossHit[];
+  /** 使用者點開了一個字的註解。外面要記點字紀錄就接這個；檢視自己不存。 */
+  onLookup?(tokens: readonly TextToken[], at: number): void;
   /** 念一句。要在點擊的同步呼叫裡叫。 */
   onSpeak(text: string): void;
   /** 連播：照順序念這幾句。要在點擊的同步呼叫裡叫。 */
@@ -95,12 +97,14 @@ interface LineRowProps {
   onReveal(): void;
   onPlay(): void;
   gloss: ReaderCore['gloss'];
+  /** 沒給就不通知（只聽的那一步，點字沒有作用）。 */
+  onLookup?: ReaderCore['onLookup'];
 }
 
-export function LineRow({ lang, line, index, shown, withZh, playing, selected, onSelect, onReveal, onPlay, gloss }: LineRowProps) {
+export function LineRow({ lang, line, index, shown, withZh, playing, selected, onSelect, onReveal, onPlay, gloss, onLookup }: LineRowProps) {
   const tokens = tokenizeLine(line.text);
   const word = selected !== null ? tokens[selected]?.text : undefined;
-  const hits = word !== undefined ? gloss(word, line.text) : [];
+  const hits = selected !== null && word !== undefined ? gloss(tokens, selected) : [];
   const ref = useRef<HTMLLIElement>(null);
 
   // 連播念到這一行時，把它捲進畫面。
@@ -123,7 +127,16 @@ export function LineRow({ lang, line, index, shown, withZh, playing, selected, o
               if (token.word) {
                 return (
                   <span key={i} class="tgroup">
-                    <button type="button" class={`tword${selected === i ? ' sel' : ''}`} aria-pressed={selected === i} onClick={() => onSelect(selected === i ? null : i)}>
+                    <button
+                      type="button"
+                      class={`tword${selected === i ? ' sel' : ''}`}
+                      aria-pressed={selected === i}
+                      onClick={() => {
+                        // 點開才算查了這個字；再點一次是收起來。
+                        if (selected !== i) onLookup?.(tokens, i);
+                        onSelect(selected === i ? null : i);
+                      }}
+                    >
                       {token.text}
                     </button>
                     {trailingMarks(tokens[i + 1])}
@@ -151,7 +164,7 @@ export function LineRow({ lang, line, index, shown, withZh, playing, selected, o
                 </p>
               ))
             ) : (
-              <p class="view-note">題庫裡沒有「{word}」，看整句的意思：</p>
+              <p class="view-note">「{word}」沒有個別的註解，看整句的意思：</p>
             )}
             <p class="tzh">{line.zh}</p>
             {line.note !== undefined && <p class="tzh">備註：{line.note}</p>}
@@ -221,6 +234,7 @@ function Lines({ props, masked }: { props: ReaderCore; masked: boolean }) {
             onReveal={() => setRevealed(new Set([...revealed, index]))}
             onPlay={() => playOne(index)}
             gloss={props.gloss}
+            onLookup={props.onLookup}
           />
         ))}
       </ol>

@@ -23,6 +23,8 @@ export const dePack: LangPack = {
     grammar: 'grammar',
     error: 'errors',
     text: 'texts',
+    // 基礎字表：不出題，給文章的點字註解和可理解度用。
+    word: 'words',
   },
   planFile: 'plan',
   // 照這個順序列在德文首頁。
@@ -37,6 +39,7 @@ export const dePack: LangPack = {
     sample: 'Guten Tag! Ich lerne Deutsch.',
   },
   lexicon: deLexicon,
+  lexiconTypes: ['noun', 'verb', 'word'],
 };
 
 export default dePack;

@@ -104,6 +104,38 @@ export const TextItemSchema = itemSchema('text', {
 export type TextItem = z.infer<typeof TextItemSchema>;
 export type TextLine = z.infer<typeof TextLineSchema>;
 
+/** 一篇文章最多幾個字（每出現一次算一次，數字不算）。超過就拆成兩篇。 */
+export const TEXT_MAX_WORDS = 120;
+/** 一篇文章最多帶進幾個新字：基礎字表和題庫都對不到的字。對回 LEARNING.md 的「可理解輸入」。 */
+export const TEXT_MAX_NEW_WORDS = 5;
+
+// ───────── 基礎字表（word）─────────
+//
+// 題庫的名詞、動詞以外的常用字：冠詞、代名詞、介詞、連接詞、副詞、形容詞、數字的說法，
+// 以及文章裡用到的人名地名。不出題；用途是文章的點字註解和可理解度。
+
+export const WORD_POS = ['art', 'pron', 'prep', 'conj', 'adv', 'adj', 'num', 'part', 'q', 'verb', 'noun', 'name'] as const;
+
+// 和文章切字的規則一樣（src/core/gloss.ts 的 tokenizeLine）：字母或數字，中間可以有連字號或撇號。
+// 寫成別的樣子（z.B.、zu Hause）的話，文章裡永遠不會切出這個字，等於白寫。
+const OneWord = z.string().regex(/^[\p{L}\p{N}]+(?:[-'’][\p{L}\p{N}]+)*$/u, '只能是一個字：字母或數字，中間可以有連字號或撇號，不能有空白或句點');
+
+export const WordSchema = itemSchema('word', {
+  /** 詞條：一個字。schön、nicht、im */
+  text: OneWord,
+  zh: TextSchema,
+  /** 詞類。name 是人名、地名，不算進可理解度。 */
+  pos: z.enum(WORD_POS),
+  /**
+   * 文章裡會出現的其他字形（meine、meinen…）。每個都是一個字。
+   * 有寫就只用寫的這些；沒寫的話，語言包可以照詞類自己展開（德文的形容詞字尾）。
+   */
+  forms: z.array(OneWord).min(1).optional(),
+  /** 例句。精簡版先不寫。 */
+  example: z.strictObject({ text: TextSchema, zh: TextSchema }).optional(),
+});
+export type Word = z.infer<typeof WordSchema>;
+
 // ───────── 週計畫 ─────────
 
 export const PLAN_TASK_KINDS = ['verbs', 'nouns', 'grammar', 'output', 'check'] as const;
@@ -164,5 +196,10 @@ export const PackSchema = z.strictObject({
    * 每個 id 都要是出得了題的項目（validate:content 會查）。
    */
   core: z.strictObject({ limit: z.number().int().min(1), ids: z.array(IdSchema) }).optional(),
+  /**
+   * 可理解度的級距（百分比）：到 easy 以上是「好讀」，到 some 以上是「有一點新」，再低是「偏難」。
+   * 沒寫就用程式裡的預設（95、85）。只用來標示，不當門檻。
+   */
+  coverage: z.strictObject({ easy: z.number().min(1).max(100), some: z.number().min(0).max(100) }).optional(),
 });
 export type PackMeta = z.infer<typeof PackSchema>;

@@ -266,3 +266,46 @@ describe('今天這一篇：跨過半夜', () => {
   });
 });
 
+
+describe('今天這一篇：點字紀錄', () => {
+  const clicked = async (s: TestServices) => ((await s.storage.getPackState('de', 'gloss', 'main'))?.value as { clicked?: Record<string, string> } | undefined)?.clicked;
+
+  it('讀的那一步點開一個字會記一筆，記在進來這個畫面的那一天', async () => {
+    const s = services();
+    renderWith(s, <TodayScreen lang="de" />);
+    expect(await screen.findByRole('heading', { name: 'L1 · 從哪裡來' })).toBeTruthy();
+    click('▶ 聽一遍');
+    click('下一步');
+    click('說了，看原文');
+    expect(stepTitle()).toBe('3／4 讀一遍');
+    // 做到一半過了半夜：還是記在開始的那一天，和讀聽紀錄同一天。
+    s.clock.set('2026-12-31T00:05:00');
+    fireEvent.click(screen.getByRole('button', { name: 'Tisch' }));
+    await waitFor(async () => expect(await clicked(s)).toEqual({ n001: TODAY }));
+  });
+
+  it('先重述上一篇的時候，打開原文點字也會記', async () => {
+    const s = services();
+    // tx001 第一次、第二次都做過，離第二次滿六天：今天先重述它，再開下一篇。
+    await seen(s, 'tx001', [
+      { day: '2026-12-20', stage: 'first' },
+      { day: '2026-12-22', stage: 'again' },
+    ]);
+    renderWith(s, <TodayScreen lang="de" />);
+    expect(await screen.findByText('先把上次那一篇重述一次，再開今天這一篇。')).toBeTruthy();
+    click('顯示原文');
+    fireEvent.click(screen.getByRole('button', { name: 'Tisch' }));
+    await waitFor(async () => expect(await clicked(s)).toEqual({ n001: TODAY }));
+  });
+
+  it('只聽的那一步打開一行、點字不會記（那裡點字沒有作用）', async () => {
+    const s = services();
+    renderWith(s, <TodayScreen lang="de" />);
+    expect(await screen.findByRole('heading', { name: 'L1 · 從哪裡來' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '顯示第 3 句' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tisch' }));
+    await act(async () => {});
+    expect(await clicked(s)).toBeUndefined();
+    expect(document.querySelector('.tgloss')).toBeNull();
+  });
+});

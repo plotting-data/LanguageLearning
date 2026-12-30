@@ -150,5 +150,40 @@
   "v101": {
     "note": "+ für + 受格：Ich interessiere mich für Musik.",
     "rev": 2
+  },
+  "e01": {
+    "match": {"drill": "de.case", "where": {"caseType": "akk", "gender": "m", "artType": ["def", "indef", "neg"]}},
+    "rev": 2
+  },
+  "e03": {
+    "match": {"drill": "de.case", "where": {"caseType": "dat"}},
+    "rev": 2
+  },
+  "e04": {
+    "match": {"drill": "de.noun"},
+    "rev": 2
+  },
+  "e05": {
+    "match": {"drill": "de.verb", "where": {"kind": "regular"}},
+    "rev": 2
+  },
+  "e06": {
+    "match": {"drill": "de.order", "ids": ["o022", "o023", "o024", "o025"]},
+    "rev": 2
+  },
+  "e07": {
+    "match": {"drill": "de.order", "ids": ["o012", "o013"]},
+    "rev": 2
+  },
+  "e08": {
+    "match": {"drill": "de.order", "ids": ["o015", "o021", "o026", "o027", "o028"]},
+    "rev": 2
+  },
+  "e09": {
+    "match": {"drill": "de.order", "ids": ["o005"]},
+    "rev": 2
+  },
+  "plan": {
+    "notes": "週計畫是打勾清單，照進度走，不看日期。每一段的「驗收」勾了才進下一段；其他項目什麼時候勾都可以，有空多練也沒問題。驗收寫的條件（例如「2 秒內答」）自己判斷，站不計時。「今天的複習」不滿 10 題時，會從目前這一段挑還沒練過的題加進去。"
   }
 }

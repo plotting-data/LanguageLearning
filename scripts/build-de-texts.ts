@@ -4,17 +4,18 @@ import { parseArgs } from 'node:util';
 import { validateDe } from '../src/packs/de/schema';
 import { readPackDir } from './lib/content-fs';
 import { PRIVATE_LIST, findPrivate, readPrivateList } from './lib/private';
-import { buildTexts, listTexts, serializeTexts, type SourceSentence } from './lib/texts-de-core';
+import { buildTexts, keepOtherTexts, listTexts, serializeTexts, type SourceSentence } from './lib/texts-de-core';
 import { DE_TEXT_SEEDS } from './seeds/de-texts';
 
 // 德文文章（text）第一批：照組稿表（scripts/seeds/de-texts.ts）從句子庫帶入句子，
 // 寫出 content/de/texts.json。只寫這一個檔，不動其他內容。
 //
 //   npm run texts:de                 第一次產生
-//   npm run texts:de -- --list       只印出每篇的標題與句子，不寫檔
-//   npm run texts:de -- --force      texts.json 已經存在時覆寫（會蓋掉手改的內容）
+//   npm run texts:de -- --list       只印出組稿表上每篇的標題與句子，不寫檔
+//   npm run texts:de -- --force      texts.json 已經存在時，重組組稿表上的那幾篇（會蓋掉這幾篇手改的內容）
 //
 // 產生之後 content/de/texts.json 才是正本；之後加文章直接改 JSON。
+// 不在組稿表上的篇（直接寫在 JSON 的原創短文）重跑時原樣留著。
 
 const { values } = parseArgs({
   options: {
@@ -49,7 +50,10 @@ try {
 } catch (error) {
   fail((error as Error).message);
 }
-const { texts, report } = built;
+const { report } = built;
+// 組稿表以外的篇留著。--list 只看組稿表上的。
+const texts = values.list || !existsSync(target) ? built.texts : keepOtherTexts(built.texts, JSON.parse(readFileSync(target, 'utf8')) as unknown);
+const kept = texts.length - built.texts.length;
 
 if (values.list) {
   console.log(listTexts(texts));
@@ -57,7 +61,8 @@ if (values.list) {
 }
 
 const total = Object.values(report.lines).reduce((a, b) => a + b, 0);
-console.log(`組出 ${texts.length} 篇、${total} 行，用到 ${report.used} 個句子`);
+console.log(`組出 ${built.texts.length} 篇、${total} 行，用到 ${report.used} 個句子`);
+if (kept > 0) console.log(`texts.json 裡另外 ${kept} 篇不在組稿表上，原樣留著`);
 if (report.repeated.length > 0) console.log(`用了不只一次的句子：${report.repeated.join(' ')}`);
 
 // 連同其他內容一起驗證：來源句要存在、對話要有兩個說話者。
@@ -84,7 +89,7 @@ if (privateList === undefined) {
 }
 
 if (existsSync(target) && !values.force) {
-  fail(`${join(values.dir, 'texts.json')} 已經存在。它才是正本，確定要用組稿表重新產生的話加 --force。`);
+  fail(`${join(values.dir, 'texts.json')} 已經存在。它才是正本，確定要重組組稿表上的那幾篇的話加 --force。`);
 }
 
 writeFileSync(target, body);

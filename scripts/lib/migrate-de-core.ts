@@ -9,15 +9,50 @@ import { formatItems, formatObject } from './json-format';
 // 轉換規則見 docs/CONTENT.md 的「從舊資料轉換」。
 
 /**
- * 這支轉換會產生的項目檔。texts.json 不在裡面：舊資料沒有文章，
- * 它是另外用 scripts/build-de-texts.ts 從句子組出來的，重跑轉換也不會動到它。
+ * 這支轉換會產生的項目檔。有兩個不在裡面，重跑轉換也不會動到它們：
+ * - texts.json：舊資料沒有文章。前兩篇是 scripts/build-de-texts.ts 從句子組的，之後的直接寫在 JSON。
+ * - words.json：基礎字表是 1C 才有的，直接寫在 JSON。
  */
-export const MIGRATED_ITEM_FILES: readonly DeItemFile[] = DE_ITEM_FILES.filter((name) => name !== 'texts');
+const NOT_MIGRATED: readonly DeItemFile[] = ['texts', 'words'];
+export const MIGRATED_ITEM_FILES: readonly DeItemFile[] = DE_ITEM_FILES.filter((name) => !NOT_MIGRATED.includes(name));
+
+/**
+ * pack.json 裡不是從舊資料來的設定：核心集、可理解度的級距。它們只存在 pack.json，
+ * 所以重跑轉換時要從現有的檔帶過來，不然會無聲無息地不見。
+ */
+export const KEPT_PACK_KEYS = ['core', 'coverage'] as const;
+
+/** 把現有 pack.json 裡手寫的設定接回剛轉出來的那一份。轉換自己有產生的鍵不蓋。 */
+export function keepPackSettings(migrated: Record<string, unknown>, existing: unknown): Record<string, unknown> {
+  if (existing === null || typeof existing !== 'object' || Array.isArray(existing)) return migrated;
+  const out = { ...migrated };
+  for (const key of KEPT_PACK_KEYS) {
+    const value = (existing as Record<string, unknown>)[key];
+    if (value !== undefined && out[key] === undefined) out[key] = value;
+  }
+  return out;
+}
 
 type Raw = Record<string, unknown>;
 
-/** 轉換時套用的人工改寫：id → 要換掉的欄位。值是 null 就拿掉那個欄位。 */
+/**
+ * 轉換時套用的人工改寫：id → 要換掉或加上的欄位。值是 null 就拿掉那個欄位。
+ * 另外有一個不是 id 的鍵 `plan`：改週計畫最外層的說明（只能改 notes）。
+ */
 export type Overrides = Record<string, Record<string, unknown>>;
+
+/** 改寫表裡指週計畫的那個鍵。項目的 id 一定有數字，所以不會撞。 */
+export const PLAN_OVERRIDE_KEY = 'plan';
+
+/** 每筆尾端的共通欄位，照這個順序排在最後。 */
+const TAIL_KEYS = ['note', 'reply', 'sets', 'order', 'addedOn', 'rev', 'checkedOn'] as const;
+
+/** 改寫表新加的欄位會落在物件的最後面；把共通欄位排回尾端，檔案裡的順序才會和手寫的一樣。 */
+function settleTail(item: Raw): void {
+  const saved = TAIL_KEYS.filter((key) => key in item).map((key) => [key, item[key]] as const);
+  for (const [key] of saved) delete item[key];
+  for (const [key, value] of saved) item[key] = value;
+}
 
 /**
  * 轉換時不帶過去的項目：檔名（不含 .json）→ 條件。條件和「去練」連結的 where 同一種寫法，
@@ -101,6 +136,8 @@ const LABELS: Record<string, Record<string, string>> = {
   person: { ich: 'ich', du: 'du', er: 'er / sie / es', wir: 'wir', ihr: 'ihr', sie: 'sie / Sie' },
   caseType: { nom: '主格', akk: '受格', dat: '第三格' },
   artType: { def: 'der/die/das', indef: 'ein', neg: 'kein', contr: '介詞+冠詞' },
+  // 句子的來源。舊頁面沒有這一組，是站自己要用的（句子庫的分組、句子練習的範圍）。
+  source: { own: '我寫的', textbook: '課本', claude: '對話裡的' },
   planKind: { verbs: '動詞', nouns: '名詞', grammar: '文法', output: '輸出', check: '驗收' },
 };
 
@@ -563,6 +600,16 @@ export function migrateDe(input: MigrateInput): MigrateOutput {
   const index = new Map<string, Raw>();
   for (const name of MIGRATED_ITEM_FILES) for (const item of files[name] as Raw[]) index.set(String(item.id), item);
   for (const [id, fields] of Object.entries(input.overrides ?? {})) {
+    if (id === PLAN_OVERRIDE_KEY) {
+      // 週計畫的說明是站自己的文字，和舊頁面的不一樣，所以也記在改寫表裡。
+      for (const [key, value] of Object.entries(fields)) {
+        if (key !== 'notes') throw new Error(`改寫表的 ${PLAN_OVERRIDE_KEY} 只能改 notes，不能改 ${key}`);
+        if (value === null) delete (plan as Raw).notes;
+        else (plan as Raw).notes = value;
+      }
+      report.overridden.push(id);
+      continue;
+    }
     const item = index.get(id);
     if (!item) throw new Error(`改寫表裡的 ${id} 在轉換結果裡找不到`);
     for (const [key, value] of Object.entries(fields)) {
@@ -570,11 +617,64 @@ export function migrateDe(input: MigrateInput): MigrateOutput {
       if (value === null) delete item[key];
       else item[key] = value;
     }
+    settleTail(item);
     report.overridden.push(id);
   }
 
   for (const name of MIGRATED_ITEM_FILES) report.counts[name] = (files[name] as unknown[]).length;
   return { files, report };
+}
+
+// ───────── 重轉之前：會改到現有的哪些內容 ─────────
+
+/** 比內容，不比排版和鍵的順序。 */
+function stable(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'undefined';
+  if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
+  const entries = Object.entries(value as Raw).filter(([, v]) => v !== undefined);
+  return `{${entries
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([k, v]) => `${JSON.stringify(k)}:${stable(v)}`)
+    .join(',')}}`;
+}
+
+/**
+ * 重轉會讓現有的 content/ 變成什麼樣：每個不一樣的檔一行，說哪幾筆、哪些欄位會變。
+ * content/ 才是正本，直接改在 JSON 裡的東西重轉就沒了；先列出來，才不會無聲無息地不見。
+ * 排版或鍵的順序不同不算。回傳空陣列就是重轉的結果和現有的內容一樣。
+ */
+export function describeOverwrite(existing: Record<string, unknown>, next: Record<string, unknown>): string[] {
+  const lines: string[] = [];
+  for (const [name, after] of Object.entries(next)) {
+    if (!(name in existing)) continue;
+    const before = existing[name];
+    if (stable(before) === stable(after)) continue;
+    if (Array.isArray(before) && Array.isArray(after)) {
+      const byId = (list: unknown[]) => new Map(list.map((item) => [String((item as Raw | null)?.id), item as Raw]));
+      const a = byId(before);
+      const b = byId(after);
+      const gone = [...a.keys()].filter((id) => !b.has(id));
+      const added = [...b.keys()].filter((id) => !a.has(id));
+      const changed = [...a.keys()].filter((id) => b.has(id) && stable(a.get(id)) !== stable(b.get(id)));
+      const fields = new Set<string>();
+      for (const id of changed) {
+        const x = a.get(id) as Raw;
+        const y = b.get(id) as Raw;
+        for (const key of new Set([...Object.keys(x), ...Object.keys(y)])) if (stable(x[key]) !== stable(y[key])) fields.add(key);
+      }
+      const parts: string[] = [];
+      if (changed.length > 0) parts.push(`${changed.length} 筆會變（${changed.slice(0, 12).join(' ')}${changed.length > 12 ? ' …' : ''}；欄位：${[...fields].join('、')}）`);
+      if (gone.length > 0) parts.push(`${gone.length} 筆會不見（${gone.slice(0, 12).join(' ')}${gone.length > 12 ? ' …' : ''}）`);
+      if (added.length > 0) parts.push(`${added.length} 筆是新的（${added.slice(0, 12).join(' ')}${added.length > 12 ? ' …' : ''}）`);
+      lines.push(`${name}.json：${parts.join('；')}`);
+      continue;
+    }
+    const x = (before ?? {}) as Raw;
+    const y = (after ?? {}) as Raw;
+    const keys = [...new Set([...Object.keys(x), ...Object.keys(y)])].filter((key) => stable(x[key]) !== stable(y[key]));
+    lines.push(`${name}.json：${keys.join('、')} 會變`);
+  }
+  return lines;
 }
 
 // ───────── 輸出 ─────────

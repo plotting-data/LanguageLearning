@@ -108,6 +108,20 @@ describe('mergeData', () => {
     expect(again?.value).toEqual(expected);
   });
 
+  it('點字紀錄：每個字取較晚點的那一天，兩邊的字都留著', () => {
+    const phone: PackState = { lang: 'de', kind: 'gloss', id: 'main', value: { clicked: { n001: '2026-12-30', '~wetter': '2026-12-28' } }, updatedAt: '2026-12-30T08:00:00Z' };
+    const laptop: PackState = { ...phone, value: { clicked: { n001: '2026-12-29', wd003: '2026-12-31' } }, updatedAt: '2026-12-31T08:00:00Z' };
+    const expected = { clicked: { n001: '2026-12-30', '~wetter': '2026-12-28', wd003: '2026-12-31' } };
+    const ab = mergeData(data({ packStates: [phone] }), data({ packStates: [laptop] })).packStates[0];
+    const ba = mergeData(data({ packStates: [laptop] }), data({ packStates: [phone] })).packStates[0];
+    expect(ab?.value).toEqual(expected);
+    expect(ba?.value).toEqual(expected);
+    expect(ab?.updatedAt).toBe('2026-12-31T08:00:00Z');
+    // 形狀壞掉的那一邊當成空的，不會把另一邊弄丟。
+    const broken: PackState = { ...phone, value: 'x', updatedAt: '2027-01-01T00:00:00Z' };
+    expect(mergeData(data({ packStates: [phone] }), data({ packStates: [broken] })).packStates[0]?.value).toEqual(phone.value);
+  });
+
   it('有疑問：at 較新的贏；今天碰過：聯集', () => {
     const merged = mergeData(
       data({

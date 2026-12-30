@@ -54,5 +54,303 @@
     "order": 17,
     "addedOn": "2026-12-30",
     "rev": 1
+  },
+  {
+    "id": "tx018",
+    "type": "text",
+    "title": "上班的一天",
+    "kind": "prose",
+    "level": 2,
+    "lines": [
+      {"text": "Ich stehe um sieben Uhr auf.", "zh": "我七點起床。"},
+      {"text": "Zuerst frühstücke ich: Ich esse ein Brötchen und trinke einen Kaffee.", "zh": "我先吃早餐：吃一個小圓麵包，喝一杯咖啡。"},
+      {"text": "Um acht Uhr fahre ich mit der U-Bahn ins Büro.", "zh": "八點我搭地鐵去辦公室。"},
+      {"text": "Im Büro lese ich zuerst meine E-Mails.", "zh": "到了辦公室，我先讀電子郵件。"},
+      {"text": "Um zehn Uhr habe ich ein Meeting mit den Kollegen.", "zh": "十點我和同事們開會。"},
+      {"text": "Mittags esse ich mit den Kollegen in der Kantine.", "zh": "中午我和同事們在員工餐廳吃飯。"},
+      {"text": "Am Nachmittag telefoniere ich mit Kunden und schreibe viele E-Mails.", "zh": "下午我和客戶講電話，也寫很多電子郵件。"},
+      {"text": "Um sechs Uhr habe ich Feierabend.", "zh": "六點我下班。", "note": "Feierabend haben＝下班。"},
+      {"text": "Manchmal mache ich Überstunden, weil ich viel Arbeit habe.", "zh": "有時候我加班，因為工作很多。", "note": "weil 的子句裡，動詞 habe 放在最後。"},
+      {"text": "Dann fahre ich nach Hause und koche das Abendessen.", "zh": "然後我回家煮晚餐。"},
+      {"text": "Am Abend bin ich müde, aber zufrieden.", "zh": "晚上我很累，但是很滿足。"}
+    ],
+    "keywords": ["aufstehen", "ins Büro fahren", "das Meeting", "die Kantine", "Feierabend haben", "Überstunden machen"],
+    "say": {
+      "line": 8,
+      "hint": "換成你下班的時間：Um … Uhr habe ich Feierabend."
+    },
+    "order": 18,
+    "addedOn": "2026-12-31",
+    "rev": 1,
+    "checkedOn": "2026-12-31"
+  },
+  {
+    "id": "tx019",
+    "type": "text",
+    "title": "午休前",
+    "kind": "dialogue",
+    "level": 2,
+    "lines": [
+      {"speaker": "A", "text": "Hallo Lena, hast du jetzt Zeit? Ich gehe in die Kantine.", "zh": "哈囉 Lena，你現在有空嗎？我要去員工餐廳。"},
+      {"speaker": "B", "text": "Noch nicht. Ich muss zuerst eine E-Mail schreiben.", "zh": "還沒。我得先寫一封電子郵件。"},
+      {"speaker": "A", "text": "Wie lange dauert das?", "zh": "那要多久？"},
+      {"speaker": "B", "text": "Nur fünf Minuten. Wartest du?", "zh": "只要五分鐘。你要等我嗎？"},
+      {"speaker": "A", "text": "Klar, ich warte. Wie geht es dir heute?", "zh": "當然，我等你。你今天好嗎？"},
+      {"speaker": "B", "text": "Viel Stress! Ich habe drei Meetings und mein Drucker ist kaputt.", "zh": "壓力很大！我有三個會議，印表機又壞了。"},
+      {"speaker": "A", "text": "Oh nein! Kann der Chef helfen?", "zh": "喔不！老闆能幫忙嗎？"},
+      {"speaker": "B", "text": "Er ist heute nicht im Büro. Er ist auf einer Dienstreise.", "zh": "他今天不在辦公室。他出差了。"},
+      {"speaker": "A", "text": "Dann essen wir jetzt zuerst. Nach der Pause helfe ich dir.", "zh": "那我們現在先吃飯。休息之後我幫你。", "note": "helfen 幫的人用第三格：ich helfe dir。"},
+      {"speaker": "B", "text": "Danke! So, die E-Mail ist fertig. Gehen wir!", "zh": "謝謝！好了，郵件寫完了。走吧！"}
+    ],
+    "keywords": ["Hast du Zeit?", "Ich muss …", "Wie lange dauert das?", "kaputt", "die Dienstreise", "Ich helfe dir."],
+    "say": {
+      "line": 2,
+      "hint": "換成你現在得先做的一件事：Ich muss zuerst …"
+    },
+    "order": 19,
+    "addedOn": "2026-12-31",
+    "rev": 1,
+    "checkedOn": "2026-12-31"
+  },
+  {
+    "id": "tx020",
+    "type": "text",
+    "title": "我的週末",
+    "kind": "prose",
+    "level": 1,
+    "lines": [
+      {"text": "Am Samstag schlafe ich lange.", "zh": "星期六我睡到很晚。"},
+      {"text": "Um zehn Uhr frühstücke ich mit meiner Familie.", "zh": "十點我和家人一起吃早餐。"},
+      {"text": "Dann räume ich mein Zimmer auf und kaufe im Supermarkt ein.", "zh": "然後我整理房間，去超市買東西。"},
+      {"text": "Am Nachmittag treffe ich eine Freundin im Café.", "zh": "下午我在咖啡廳和一個女生朋友見面。"},
+      {"text": "Wir trinken Kaffee, essen Kuchen und reden viel.", "zh": "我們喝咖啡、吃蛋糕，聊很多。"},
+      {"text": "Am Abend koche ich oder ich sehe einen Film.", "zh": "晚上我煮飯，或是看一部電影。"},
+      {"text": "Am Sonntag mache ich gern Sport: Ich gehe schwimmen oder wandere am See.", "zh": "星期天我喜歡運動：去游泳，或是在湖邊健行。"},
+      {"text": "Am Abend lese ich ein Buch und gehe früh ins Bett.", "zh": "晚上我看書，早早上床睡覺。"},
+      {"text": "Letzten Sonntag bin ich mit dem Fahrrad in den Park gefahren.", "zh": "上個星期天我騎腳踏車去了公園。"},
+      {"text": "Das Wetter war schön und ich habe viele Fotos gemacht.", "zh": "天氣很好，我拍了很多照片。", "note": "das Wetter＝天氣。war 是 sein 的過去式。"},
+      {"text": "Das Wochenende ist immer zu kurz!", "zh": "週末總是太短！"}
+    ],
+    "keywords": ["lange schlafen", "aufräumen", "einkaufen", "eine Freundin treffen", "Sport machen", "bin … gefahren", "habe … gemacht"],
+    "say": {
+      "line": 7,
+      "hint": "換成你星期天喜歡做的事：Am Sonntag … ich gern …"
+    },
+    "order": 20,
+    "addedOn": "2026-12-31",
+    "rev": 1,
+    "checkedOn": "2026-12-31"
+  },
+  {
+    "id": "tx021",
+    "type": "text",
+    "title": "週末要做什麼",
+    "kind": "dialogue",
+    "level": 1,
+    "lines": [
+      {"speaker": "A", "text": "Was machst du am Wochenende?", "zh": "你週末要做什麼？"},
+      {"speaker": "B", "text": "Am Samstag muss ich arbeiten, aber am Sonntag habe ich frei.", "zh": "星期六我得工作，但星期天我放假。"},
+      {"speaker": "A", "text": "Möchtest du am Sonntag mit mir wandern gehen? Am Wochenende ist das Wetter schön.", "zh": "星期天你想跟我去健行嗎？週末天氣很好。", "note": "das Wetter＝天氣。"},
+      {"speaker": "B", "text": "Gute Idee! Wohin fahren wir?", "zh": "好主意！我們去哪裡？"},
+      {"speaker": "A", "text": "Wir fahren an den See. Dort kann man auch schwimmen.", "zh": "我們去湖邊。那裡也可以游泳。"},
+      {"speaker": "B", "text": "Super. Wann treffen wir uns?", "zh": "太好了。我們幾點見？"},
+      {"speaker": "A", "text": "Um neun Uhr am Bahnhof. Der Zug fährt um Viertel nach neun ab.", "zh": "九點在火車站。火車九點十五分開。"},
+      {"speaker": "B", "text": "Gut. Ich bringe Brötchen und Obst mit.", "zh": "好。我帶小圓麵包和水果。"},
+      {"speaker": "A", "text": "Und ich bringe Wasser und Schokolade mit.", "zh": "那我帶水和巧克力。"},
+      {"speaker": "B", "text": "Prima! Dann bis Sonntag!", "zh": "太棒了！那星期天見！"},
+      {"speaker": "A", "text": "Bis Sonntag! Tschüss!", "zh": "星期天見！掰掰！"}
+    ],
+    "keywords": ["Was machst du …?", "Ich muss arbeiten.", "Möchtest du …?", "an den See", "Wann treffen wir uns?", "mitbringen"],
+    "say": {
+      "line": 3,
+      "hint": "換成你想約人做的事：Möchtest du am … mit mir …?"
+    },
+    "order": 21,
+    "addedOn": "2026-12-31",
+    "rev": 1,
+    "checkedOn": "2026-12-31"
+  },
+  {
+    "id": "tx022",
+    "type": "text",
+    "title": "在咖啡廳點餐",
+    "kind": "dialogue",
+    "level": 1,
+    "lines": [
+      {"speaker": "A", "text": "Guten Tag! Was möchten Sie trinken?", "zh": "您好！您想喝什麼？"},
+      {"speaker": "B", "text": "Guten Tag. Ich möchte einen Kaffee mit Milch, bitte.", "zh": "您好。我想要一杯咖啡加牛奶，麻煩了。"},
+      {"speaker": "A", "text": "Gern. Möchten Sie auch etwas essen?", "zh": "好的。您也想吃點什麼嗎？"},
+      {"speaker": "B", "text": "Ja. Haben Sie Kuchen?", "zh": "要。你們有蛋糕嗎？"},
+      {"speaker": "A", "text": "Ja, wir haben Apfelkuchen und Schokoladenkuchen.", "zh": "有，我們有蘋果蛋糕和巧克力蛋糕。", "note": "Apfelkuchen＝Apfel＋Kuchen，Schokoladenkuchen＝Schokolade＋n＋Kuchen（中間多一個 n）。複合字的性別跟最後一個字：der Kuchen。"},
+      {"speaker": "B", "text": "Dann nehme ich ein Stück Apfelkuchen mit Sahne.", "zh": "那我要一塊蘋果蛋糕加鮮奶油。", "note": "das Stück＝塊；ein Stück＝一塊。Apfelkuchen＝蘋果蛋糕。"},
+      {"speaker": "A", "text": "Sehr gern. Kommt sofort!", "zh": "好的。馬上來！", "note": "Kommt sofort!＝馬上來（固定說法，省略了主詞）。"},
+      {"speaker": "A", "text": "So, bitte: Ihr Kaffee und Ihr Kuchen.", "zh": "來，這是您的咖啡和蛋糕。"},
+      {"speaker": "B", "text": "Danke schön. Der Kuchen schmeckt sehr gut!", "zh": "謝謝。蛋糕很好吃！"},
+      {"speaker": "A", "text": "Das freut mich.", "zh": "我很高興。", "note": "Das freut mich.＝聽到這個我很高興。"},
+      {"speaker": "B", "text": "Entschuldigung! Die Rechnung, bitte.", "zh": "不好意思！麻煩結帳。"},
+      {"speaker": "A", "text": "Das macht sieben Euro fünfzig.", "zh": "一共七歐元五十分。", "note": "Das macht …＝一共…（結帳時的固定說法）。"},
+      {"speaker": "B", "text": "Hier sind acht Euro. Stimmt so.", "zh": "這裡是八歐元。不用找了。", "note": "Stimmt so.＝不用找了（付帳時說）。"},
+      {"speaker": "A", "text": "Vielen Dank! Schönen Tag noch!", "zh": "非常感謝！祝您有美好的一天！"},
+      {"speaker": "B", "text": "Danke, gleichfalls. Auf Wiedersehen!", "zh": "謝謝，您也是。再見！"}
+    ],
+    "keywords": ["Was möchten Sie …?", "Ich möchte …, bitte.", "Haben Sie …?", "Ich nehme …", "Die Rechnung, bitte.", "Stimmt so."],
+    "say": {
+      "line": 2,
+      "hint": "換成你想點的東西：Ich möchte einen／eine／ein …, bitte."
+    },
+    "order": 22,
+    "addedOn": "2026-12-31",
+    "rev": 1,
+    "checkedOn": "2026-12-31"
+  },
+  {
+    "id": "tx023",
+    "type": "text",
+    "title": "在餐廳",
+    "kind": "prose",
+    "level": 1,
+    "lines": [
+      {"text": "Heute Abend gehe ich mit zwei Kollegen ins Restaurant.", "zh": "今天晚上我和兩個同事去餐廳。"},
+      {"text": "Wir haben Hunger und Durst.", "zh": "我們又餓又渴。"},
+      {"text": "Der Kellner bringt die Speisekarte.", "zh": "服務生拿來菜單。"},
+      {"text": "Als Vorspeise nehme ich eine Suppe.", "zh": "前菜我點湯。"},
+      {"text": "Als Hauptgericht möchte ich Fisch mit Kartoffeln und Salat.", "zh": "主菜我想要魚配馬鈴薯和沙拉。"},
+      {"text": "Mein Kollege nimmt Fleisch mit Reis, meine Kollegin isst Nudeln mit Gemüse.", "zh": "我的男同事點肉配飯，女同事吃蔬菜麵。"},
+      {"text": "Ich trinke ein Glas Wein, meine Kollegen trinken Wasser.", "zh": "我喝一杯葡萄酒，同事們喝水。"},
+      {"text": "Das Essen schmeckt sehr gut.", "zh": "菜很好吃。"},
+      {"text": "Zum Dessert gibt es Eis mit Sahne.", "zh": "甜點有冰淇淋加鮮奶油。", "note": "es gibt＝有。zum Dessert＝當甜點。"},
+      {"text": "Dann bringt der Kellner die Rechnung.", "zh": "然後服務生拿來帳單。"},
+      {"text": "Wir bezahlen zusammen sechzig Euro.", "zh": "我們一共付六十歐元。", "note": "bezahlen＝付錢。"},
+      {"text": "Es ist ein schöner Abend.", "zh": "這是個愉快的晚上。"}
+    ],
+    "keywords": ["Hunger und Durst", "die Speisekarte", "Als Vorspeise …", "Als Hauptgericht …", "schmecken", "die Rechnung", "bezahlen"],
+    "say": {
+      "line": 5,
+      "hint": "換成你想吃的主菜：Als Hauptgericht möchte ich …"
+    },
+    "order": 23,
+    "addedOn": "2026-12-31",
+    "rev": 1,
+    "checkedOn": "2026-12-31"
+  },
+  {
+    "id": "tx024",
+    "type": "text",
+    "title": "買菜",
+    "kind": "dialogue",
+    "level": 1,
+    "lines": [
+      {"speaker": "A", "text": "Guten Morgen! Was darf es sein?", "zh": "早安！您需要什麼？", "note": "Was darf es sein?＝您需要什麼？（店員的固定說法）"},
+      {"speaker": "B", "text": "Guten Morgen. Ich brauche Tomaten und Äpfel.", "zh": "早安。我需要番茄和蘋果。"},
+      {"speaker": "A", "text": "Wie viele Tomaten möchten Sie?", "zh": "您要多少番茄？"},
+      {"speaker": "B", "text": "Ein Kilo, bitte. Was kosten die Äpfel?", "zh": "一公斤，麻煩了。蘋果多少錢？", "note": "das Kilo＝公斤。"},
+      {"speaker": "A", "text": "Ein Kilo kostet zwei Euro neunzig. Heute sind sie im Sonderangebot.", "zh": "一公斤兩歐元九十分。今天特價。", "note": "das Kilo＝公斤。"},
+      {"speaker": "B", "text": "Gut, dann nehme ich zwei Kilo Äpfel.", "zh": "好，那我要兩公斤蘋果。", "note": "das Kilo＝公斤。"},
+      {"speaker": "A", "text": "Gern. Brauchen Sie sonst noch etwas?", "zh": "好的。您還需要別的嗎？"},
+      {"speaker": "B", "text": "Haben Sie auch Käse und Brot?", "zh": "你們也有起司和麵包嗎？"},
+      {"speaker": "A", "text": "Käse haben wir hier, aber Brot bekommen Sie beim Bäcker dort.", "zh": "起司我們這裡有，但麵包您要去那邊的麵包店買。", "note": "der Bäcker＝麵包師；beim Bäcker＝在麵包店。"},
+      {"speaker": "B", "text": "Dann nehme ich noch ein Stück Käse.", "zh": "那我再要一塊起司。", "note": "das Stück＝塊；ein Stück＝一塊。"},
+      {"speaker": "A", "text": "Das macht zusammen neun Euro achtzig.", "zh": "一共九歐元八十分。", "note": "Das macht …＝一共…（結帳時的固定說法）。"},
+      {"speaker": "B", "text": "Hier sind zehn Euro.", "zh": "這裡是十歐元。"},
+      {"speaker": "A", "text": "Und zwanzig Cent zurück. Vielen Dank und einen schönen Tag!", "zh": "找您二十歐分。非常感謝，祝您有美好的一天！"}
+    ],
+    "keywords": ["Was darf es sein?", "Ich brauche …", "Wie viele …?", "Was kosten …?", "ein Kilo", "Sonst noch etwas?", "Das macht …"],
+    "say": {
+      "line": 2,
+      "hint": "換成你今天要買的兩樣東西：Ich brauche … und …"
+    },
+    "order": 24,
+    "addedOn": "2026-12-31",
+    "rev": 1,
+    "checkedOn": "2026-12-31"
+  },
+  {
+    "id": "tx025",
+    "type": "text",
+    "title": "去超市買東西",
+    "kind": "prose",
+    "level": 1,
+    "lines": [
+      {"text": "Am Samstag kaufe ich immer im Supermarkt ein.", "zh": "星期六我都去超市買東西。"},
+      {"text": "Zuerst schreibe ich einen Einkaufszettel.", "zh": "我先寫購物清單。", "note": "der Einkaufszettel＝購物清單（der Einkauf 購物＋s＋der Zettel 紙條）。"},
+      {"text": "Ich brauche Milch, Eier, Butter, Käse und Gemüse.", "zh": "我需要牛奶、蛋、奶油、起司和蔬菜。"},
+      {"text": "Im Supermarkt suche ich zuerst das Gemüse.", "zh": "在超市我先找蔬菜。"},
+      {"text": "Die Tomaten sind heute im Sonderangebot: Ein Kilo kostet nur zwei Euro.", "zh": "番茄今天特價：一公斤只要兩歐元。", "note": "das Kilo＝公斤。"},
+      {"text": "Der Käse ist teuer, aber er schmeckt sehr gut.", "zh": "起司很貴，但很好吃。"},
+      {"text": "Für meine Kollegin kaufe ich noch ein Geschenk: eine Flasche Wein.", "zh": "我還要幫女同事買一份禮物：一瓶葡萄酒。"},
+      {"text": "Sie hat morgen Geburtstag.", "zh": "她明天生日。"},
+      {"text": "Dann bezahle ich: Das macht zusammen dreißig Euro.", "zh": "然後我付錢：一共三十歐元。", "note": "bezahlen＝付錢。Das macht …＝一共…。"},
+      {"text": "Zu Hause kommen Milch, Butter und Käse in den Kühlschrank.", "zh": "回到家，牛奶、奶油和起司放進冰箱。", "note": "in den Kühlschrank kommen＝（東西）要放進冰箱，主詞是東西；這裡的 kommen 不是「來」。"},
+      {"text": "Jetzt habe ich Hunger und koche das Mittagessen.", "zh": "現在我餓了，來煮午餐。"}
+    ],
+    "keywords": ["einkaufen", "der Einkaufszettel", "Ich brauche …", "im Sonderangebot", "teuer", "ein Geschenk", "bezahlen"],
+    "say": {
+      "line": 3,
+      "hint": "換成你這週要買的東西：Ich brauche …"
+    },
+    "order": 25,
+    "addedOn": "2026-12-31",
+    "rev": 1,
+    "checkedOn": "2026-12-31"
+  },
+  {
+    "id": "tx026",
+    "type": "text",
+    "title": "約看電影",
+    "kind": "dialogue",
+    "level": 1,
+    "lines": [
+      {"speaker": "A", "text": "Hallo Tom! Hast du am Freitag Zeit? Ich möchte ins Kino gehen.", "zh": "哈囉 Tom！你星期五有空嗎？我想去看電影。"},
+      {"speaker": "B", "text": "Am Freitag kann ich leider nicht. Ich habe einen Termin beim Arzt.", "zh": "星期五我恐怕不行。我有預約看醫生。"},
+      {"speaker": "A", "text": "Schade. Und am Samstag?", "zh": "可惜。那星期六呢？"},
+      {"speaker": "B", "text": "Samstag ist gut. Wann beginnt der Film?", "zh": "星期六可以。電影幾點開始？"},
+      {"speaker": "A", "text": "Um halb acht. Treffen wir uns um sieben vor dem Kino?", "zh": "七點半。我們七點在電影院前面見好嗎？"},
+      {"speaker": "B", "text": "Ja, gern. Wie komme ich zum Kino?", "zh": "好啊。我要怎麼去電影院？"},
+      {"speaker": "A", "text": "Du nimmst die U-Bahn und steigst am Bahnhof aus.", "zh": "你搭地鐵，在火車站下車。"},
+      {"speaker": "B", "text": "Muss ich umsteigen?", "zh": "我需要轉車嗎？"},
+      {"speaker": "A", "text": "Nein. Vom Bahnhof sind es nur fünf Minuten zu Fuß.", "zh": "不用。從火車站走路只要五分鐘。", "note": "zu Fuß＝走路。"},
+      {"speaker": "B", "text": "Gut. Kaufst du die Karten?", "zh": "好。票你來買嗎？", "note": "die Karte（複數 Karten）＝票（這裡是電影票）。"},
+      {"speaker": "A", "text": "Ja, ich kaufe sie im Internet.", "zh": "好，我在網路上買。"},
+      {"speaker": "B", "text": "Super, dann bis Samstag!", "zh": "太好了，那星期六見！"}
+    ],
+    "keywords": ["Hast du am … Zeit?", "leider nicht", "einen Termin haben", "Wann beginnt …?", "Treffen wir uns …?", "Wie komme ich zum …?", "aussteigen"],
+    "say": {
+      "line": 1,
+      "hint": "換成你想約的那一天和想去的地方：Hast du am … Zeit? Ich möchte … gehen."
+    },
+    "order": 26,
+    "addedOn": "2026-12-31",
+    "rev": 1,
+    "checkedOn": "2026-12-31"
+  },
+  {
+    "id": "tx027",
+    "type": "text",
+    "title": "搭車上班",
+    "kind": "prose",
+    "level": 1,
+    "lines": [
+      {"text": "Ich fahre jeden Tag mit der U-Bahn zur Arbeit.", "zh": "我每天搭地鐵去上班。"},
+      {"text": "Die Haltestelle ist nicht weit von meinem Haus.", "zh": "車站離我家不遠。"},
+      {"text": "Um Viertel vor acht kommt die U-Bahn und ich steige ein.", "zh": "七點四十五分地鐵來了，我上車。"},
+      {"text": "Am Morgen sind viele Leute in der U-Bahn.", "zh": "早上地鐵裡人很多。"},
+      {"text": "Ich lese ein Buch oder höre Musik.", "zh": "我看書或聽音樂。"},
+      {"text": "Am Bahnhof steige ich in den Bus um.", "zh": "在火車站我轉搭公車。"},
+      {"text": "Der Bus fährt zehn Minuten.", "zh": "公車要坐十分鐘。"},
+      {"text": "Dann steige ich aus und gehe noch fünf Minuten zu Fuß.", "zh": "然後我下車，再走五分鐘。", "note": "zu Fuß＝走路。"},
+      {"text": "Um halb neun komme ich im Büro an.", "zh": "八點半我到辦公室。"},
+      {"text": "Manchmal hat die U-Bahn Verspätung.", "zh": "有時候地鐵會誤點。", "note": "die Verspätung＝誤點；Verspätung haben＝（車）誤點。"},
+      {"text": "Dann nehme ich ein Taxi oder ich rufe im Büro an.", "zh": "那我就搭計程車，或是打電話到辦公室。"},
+      {"text": "Am Abend fahre ich mit dem Bus und der U-Bahn zurück nach Hause.", "zh": "晚上我搭公車和地鐵回家。"}
+    ],
+    "keywords": ["jeden Tag", "mit der U-Bahn", "einsteigen", "umsteigen", "aussteigen", "zu Fuß", "ankommen", "Verspätung haben"],
+    "say": {
+      "line": 1,
+      "hint": "換成你每天怎麼去上班：Ich fahre jeden Tag mit dem／der … zur Arbeit.（搭捷運是 mit der MRT，也可以說 mit der U-Bahn）"
+    },
+    "order": 27,
+    "addedOn": "2026-12-31",
+    "rev": 1,
+    "checkedOn": "2026-12-31"
   }
 ]

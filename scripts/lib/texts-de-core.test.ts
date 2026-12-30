@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { TextItem } from '../../src/content/schema/shared';
 import { DE_TEXT_SEEDS } from '../seeds/de-texts';
-import { buildTexts, listTexts, serializeTexts, splitPair, type SourceSentence, type TextSeed } from './texts-de-core';
+import { buildTexts, keepOtherTexts, listTexts, serializeTexts, splitPair, type SourceSentence, type TextSeed } from './texts-de-core';
 
 // 組稿的測試。句子是照句子庫的形狀編的假資料。
 
@@ -143,6 +147,54 @@ describe('buildTexts', () => {
     expect(list).toContain('  A：Wie alt bist du?　｜你幾歲?　[tb003]');
     expect(list).toContain('  關鍵字：Wer?、Wie alt?');
     expect(list).toContain('tx002　我的房間（短文，第 2 級，1 行）');
+  });
+});
+
+describe('keepOtherTexts：重跑組稿時留下不在組稿表上的篇', () => {
+  const item = (id: string, order: number, title = id): TextItem => ({ id, type: 'text', title, kind: 'prose', level: 1, lines: [{ text: 'Hallo.', zh: '哈囉。' }], order, addedOn: '2026-12-31', rev: 1 });
+
+  it('組稿表上的篇用新組的，其他的原樣留著，全部照 order 排', () => {
+    const built = [item('tx016', 16, '新組的'), item('tx017', 17)];
+    const existing = [item('tx016', 16, '手改過的'), item('tx017', 17), item('tx018', 18, '原創短文'), item('tx020', 20)];
+    const merged = keepOtherTexts(built, existing);
+    expect(merged.map((t) => t.id)).toEqual(['tx016', 'tx017', 'tx018', 'tx020']);
+    expect(merged[0]?.title).toBe('新組的');
+    expect(merged[2]).toEqual(existing[2]);
+  });
+
+  it('現有的檔不是陣列、或裡面有奇怪的東西：只用新組的', () => {
+    const built = [item('tx016', 16)];
+    expect(keepOtherTexts(built, undefined)).toEqual(built);
+    expect(keepOtherTexts(built, { texts: [] })).toEqual(built);
+    expect(keepOtherTexts(built, [null, 'x', item('tx018', 18)]).map((t) => t.id)).toEqual(['tx016', 'tx018']);
+  });
+});
+
+// 整支腳本跑一次（另開一個行程）：看 keepOtherTexts 有沒有真的被接上。
+describe('build-de-texts.ts：重跑組稿', () => {
+  const temps: string[] = [];
+  afterEach(() => {
+    for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+  const cli = (args: string[]) =>
+    execFileSync(process.execPath, ['--import', 'tsx', 'scripts/build-de-texts.ts', ...args], { cwd: resolve('.'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+
+  it('--force 只重組組稿表上的那兩篇；直接寫在 JSON 的原創短文原樣留著，整個檔一個字都沒變', { timeout: 60_000 }, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'langapp-texts-'));
+    temps.push(dir);
+    cpSync(resolve('content/de'), dir, { recursive: true });
+    const target = join(dir, 'texts.json');
+    const before = readFileSync(target, 'utf8');
+    expect((JSON.parse(before) as unknown[]).length).toBe(12);
+
+    // 沒加 --force：不寫。
+    expect(() => cli(['--dir', dir])).toThrow();
+    expect(readFileSync(target, 'utf8')).toBe(before);
+
+    const out = cli(['--dir', dir, '--force']);
+    expect(out).toContain('組出 2 篇');
+    expect(out).toContain('另外 10 篇不在組稿表上，原樣留著');
+    expect(readFileSync(target, 'utf8')).toBe(before);
   });
 });
 

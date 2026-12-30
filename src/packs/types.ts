@@ -60,8 +60,10 @@ export interface LangPack {
   drills: readonly Drill[];
   mainMode: MainMode;
   speech: SpeechHints;
-  /** 文章點字註解用的詞條：題庫裡哪些項目、會以哪些字形出現。沒有就不提供點字註解。 */
+  /** 文章點字註解用的詞條：哪些項目、會以哪些字形出現。沒有就不提供點字註解。可理解度用的也是這一份。 */
   lexicon?(itemsOf: (type: string) => readonly ItemBase[]): LexEntry[];
+  /** lexicon 會讀哪幾種內容。沒有練習在用的型態（基礎字表）要列在這裡，app 才會先把它載進來。 */
+  lexiconTypes?: readonly string[];
   /** Phase 3：這個項目今天能不能出（英文「只練教過的」）。沒有就是全部能出。 */
   gate?(item: ItemBase, today: Day): boolean;
 }

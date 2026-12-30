@@ -207,7 +207,9 @@ describe('硬規則', () => {
         f === 'src/app/screens/Home.tsx' ||
         f === 'src/app/screens/Today.tsx' ||
         f === 'src/app/services/today.ts' ||
-        f === 'src/app/services/reading.ts',
+        f === 'src/app/services/reading.ts' ||
+        // 可理解度：已會字集從紀錄推導，不看花了多久。
+        f === 'src/app/services/coverage.ts',
     );
     expect(scoped.length).toBeGreaterThan(30);
     for (const file of scoped) {
@@ -234,7 +236,8 @@ describe('硬規則', () => {
     }
     // 今天的路和讀聽紀錄只吃呼叫端查好的事實，不自己去看這三種時間。
     // 把它們合起來的地方是 src/app/services/today.ts。
-    for (const file of ['src/core/daily.ts', 'src/core/reading.ts']) {
+    // 可理解度也一樣：每題是不是弱的由呼叫端查好傳進來，它自己不看到期。
+    for (const file of ['src/core/daily.ts', 'src/core/reading.ts', 'src/core/coverage.ts', 'src/core/gloss.ts']) {
       expect(FILES, file).toContain(file);
       for (const imp of importsOf(file)) expect(times, `${file} → ${String(imp.target)}`).not.toContain(imp.target);
     }
@@ -247,6 +250,16 @@ describe('硬規則', () => {
     const home = strip2(read('src/app/screens/Home.tsx'));
     expect(home).not.toMatch(/setPackState\(|recordSeen\(|recordSaid\(/);
     expect(strip2(read('src/app/services/today.ts'))).not.toMatch(/\b(set\w+|patch\w+|touch|record\w+|save\w+)\(/);
+    // 可理解度只讀不寫：點字紀錄和讀聽紀錄一樣，由 services/reading.ts 寫。
+    expect(strip2(read('src/app/services/coverage.ts'))).not.toMatch(/\b(set\w+|patch\w+|touch|record\w+|save\w+)\(/);
+  });
+
+  it('檢視不記點字：只通知外面（onLookup），紀錄由 app 那一層寫', () => {
+    for (const file of FILES.filter((f) => layerOf(f) === 'views')) {
+      expect(strip(read(file)), file).not.toMatch(/recordLookup\(|addGlossClick\(|setPackState\(/);
+    }
+    const callers = FILES.filter((f) => /\brecordLookup\(/.test(strip(read(f))) && f !== 'src/app/services/reading.ts');
+    expect(callers).toEqual(['src/app/screens/Texts.tsx']);
   });
 
   it('使用者資料的型別裡沒有作答時間長度', () => {

@@ -1,10 +1,12 @@
+import { GLOSS_LOG_ID, GLOSS_LOG_KIND, addGlossClick, readGlossLog } from '../../core/coverage';
 import { toDay, type Clock } from '../../core/day';
 import { TEXT_LOG_KIND, addSeen, markSaid, readTextLog, type PathStage, type TextLog, type TextSeen } from '../../core/reading';
 import type { Day, LangId } from '../../core/types';
 import type { StorageAdapter } from '../../storage/adapter';
 
-// 文章的讀聽紀錄：讀出來、寫進去。檢視（src/views/）不碰儲存，由畫面呼叫這裡。
-// 紀錄存在 packState：kind 是 'text'，id 是文章的 id。規則在 src/core/reading.ts。
+// 文章的讀聽紀錄與點字紀錄：讀出來、寫進去。檢視（src/views/）不碰儲存，由畫面呼叫這裡。
+// - 讀聽紀錄存在 packState：kind 是 'text'，id 是文章的 id。規則在 src/core/reading.ts。
+// - 點字紀錄也在 packState：kind 是 'gloss'，一個語言一筆。規則在 src/core/coverage.ts。
 //
 // 這裡不寫作答紀錄與回合紀錄（那只有 services/round.ts 可以寫）。
 
@@ -77,4 +79,29 @@ export async function recordSaid(
     onDay,
   );
   if (!found) throw new Error('找不到今天這一篇的紀錄，請回首頁再進來一次。');
+}
+
+/** 點字紀錄一筆一筆排著寫：連點幾個字時，後一筆讀到的才會是前一筆寫完的樣子。 */
+const lookupQueue = new WeakMap<StorageAdapter, Promise<void>>();
+
+/**
+ * 點了一個字看註解：記下這個字是哪一天點的。key 是 core/coverage.ts 的 wordRefAt() 給的。
+ * 同一個字同一天只寫一次。可理解度靠這個知道哪些字還不會；這不是作答紀錄，也不算「今天碰過」。
+ */
+export function recordLookup(storage: StorageAdapter, clock: Clock, lang: LangId, key: string, onDay?: Day): Promise<void> {
+  const run = async (): Promise<void> => {
+    const now = clock.now();
+    const saved = await storage.getPackState(lang, GLOSS_LOG_KIND, GLOSS_LOG_ID);
+    const before = readGlossLog(saved?.value);
+    const after = addGlossClick(before, key, onDay ?? toDay(now));
+    if (after === before) return;
+    await storage.setPackState({ lang, kind: GLOSS_LOG_KIND, id: GLOSS_LOG_ID, value: after, updatedAt: now.toISOString() });
+  };
+  const next = (lookupQueue.get(storage) ?? Promise.resolve()).then(run, run);
+  // 這一筆失敗不擋後面的：排隊用的那一份把錯誤吃掉，回傳給呼叫端的那一份照樣會丟。
+  lookupQueue.set(
+    storage,
+    next.catch(() => undefined),
+  );
+  return next;
 }
