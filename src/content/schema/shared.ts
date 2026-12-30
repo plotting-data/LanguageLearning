@@ -1,0 +1,124 @@
+import { z } from 'zod';
+import { LANG_IDS } from '../../core/types';
+import { CONTENT_SCHEMA_VERSION } from '../version';
+import { DaySchema, IdSchema, TextSchema, itemSchema } from './base';
+import { DrillLinkSchema, LinkSchema } from './link';
+
+// 跨語言共用的型態：句子、文法卡、錯誤模式、週計畫、語言包設定。
+// 欄位名用語言中立的（text），不用 de／es。
+//
+// 這個檔和其他 schema 檔在執行期不載入（app 只 import type）。
+// 執行期要用的常數放在沒有 zod 的檔裡。
+
+// ───────── 句子 ─────────
+
+export const SentenceSchema = itemSchema('sentence', {
+  /** 這個語言的句子。 */
+  text: TextSchema,
+  zh: TextSchema,
+  /** own 我寫的；textbook 課本或講義；claude 對話裡給的。 */
+  source: z.enum(['own', 'textbook', 'claude']),
+  /** 文法標籤。pack.json 的 tags 有顯示名的就用顯示名，沒有的原樣顯示。 */
+  tags: z.array(TextSchema),
+  /** 課本第幾課，例如 L4。 */
+  lesson: TextSchema.optional(),
+  /** 寫的日期。 */
+  written: DaySchema.optional(),
+  /** 我原本寫錯的句子。 */
+  original: TextSchema.optional(),
+  /** 為什麼這樣改。 */
+  why: TextSchema.optional(),
+  errorIds: z.array(IdSchema).min(1).optional(),
+  /** 情境提示：用中文描述場合，不是翻譯。 */
+  cue: TextSchema.optional(),
+});
+export type Sentence = z.infer<typeof SentenceSchema>;
+
+// ───────── 文法卡 ─────────
+
+export const GrammarSchema = itemSchema('grammar', {
+  title: TextSchema,
+  /** 一句規則，收起時也看得到。 */
+  rule: TextSchema,
+  /** 說明，可多行。 */
+  body: TextSchema.optional(),
+  examples: z.array(z.strictObject({ text: TextSchema, zh: TextSchema })),
+  family: TextSchema,
+  lesson: TextSchema.optional(),
+  level: TextSchema.optional(),
+  /** 去練或去看的連結。 */
+  link: LinkSchema.optional(),
+  errorIds: z.array(IdSchema).min(1).optional(),
+});
+export type Grammar = z.infer<typeof GrammarSchema>;
+
+// ───────── 錯誤模式 ─────────
+
+export const ErrorPatternSchema = itemSchema('error', {
+  label: TextSchema,
+  family: TextSchema,
+  rule: TextSchema,
+  tip: TextSchema.optional(),
+  /** 次數就是這個陣列的長度，不另外存。 */
+  examples: z.array(z.strictObject({ wrong: TextSchema, right: TextSchema, date: DaySchema })).min(1),
+  grammarIds: z.array(IdSchema).min(1).optional(),
+});
+export type ErrorPattern = z.infer<typeof ErrorPatternSchema>;
+
+// ───────── 週計畫 ─────────
+
+export const PLAN_TASK_KINDS = ['verbs', 'nouns', 'grammar', 'output', 'check'] as const;
+
+export const PlanTaskSchema = z.strictObject({
+  /** 段的 id 加一點再加代號，例如 w1.v1。勾選紀錄靠它對回來，定了就不要改。 */
+  id: z.string().regex(/^[a-z0-9]+\.[a-z0-9]+$/, '任務 id 要寫成「段.代號」，例如 w1.v1'),
+  /** check 是驗收：驗收勾完才進下一段。 */
+  kind: z.enum(PLAN_TASK_KINDS),
+  label: TextSchema,
+  link: LinkSchema.optional(),
+  note: TextSchema.optional(),
+});
+
+export const PlanSegmentSchema = z.strictObject({
+  id: z.string().regex(/^[a-z0-9]+$/, '段的 id 只能用小寫字母和數字，例如 w1'),
+  title: TextSchema,
+  /** 這一段涵蓋的主題。 */
+  themes: z.array(TextSchema).min(1).optional(),
+  note: TextSchema.optional(),
+  tasks: z.array(PlanTaskSchema).min(1),
+});
+
+export const PlanSchema = z.strictObject({
+  notes: TextSchema.optional(),
+  /** 每日加練。match 是回合範圍裡要出現的字，用來標「今天做過」。 */
+  daily: z.array(
+    z.strictObject({
+      label: TextSchema,
+      match: TextSchema.optional(),
+      note: TextSchema.optional(),
+      link: DrillLinkSchema,
+    }),
+  ),
+  segments: z.array(PlanSegmentSchema).min(1),
+});
+export type Plan = z.infer<typeof PlanSchema>;
+export type PlanSegment = z.infer<typeof PlanSegmentSchema>;
+export type PlanTask = z.infer<typeof PlanTaskSchema>;
+
+// ───────── 語言包設定 ─────────
+
+export const PackSchema = z.strictObject({
+  schemaVersion: z.literal(CONTENT_SCHEMA_VERSION),
+  lang: z.enum(LANG_IDS),
+  name: TextSchema,
+  level: TextSchema.optional(),
+  /** 主題，照這個順序顯示。 */
+  themes: z.array(z.strictObject({ id: z.string().regex(/^[a-z0-9]+$/), label: TextSchema })),
+  /** 句子標籤的顯示名。 */
+  tags: z.record(z.string(), TextSchema),
+  /** 其他代碼的顯示名，分組存放，例如 labels.verbKind.modal。 */
+  labels: z.record(z.string(), z.record(z.string(), TextSchema)),
+  /** 題型的預設選項，例如德文格填空各種冠詞的五個選項。 */
+  options: z.record(z.string(), z.array(TextSchema).min(2)).optional(),
+});
+export type PackMeta = z.infer<typeof PackSchema>;

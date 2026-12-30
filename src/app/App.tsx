@@ -1,0 +1,59 @@
+import { useEffect } from 'preact/hooks';
+import type { ThemeChoice } from '../core/types';
+import { hasLangPack } from '../packs/registry';
+import { useSettings } from './hooks';
+import { hashFor, useRoute } from './router';
+import { Home } from './screens/Home';
+import { LangHome } from './screens/LangHome';
+import { RoundScreen } from './screens/Round';
+import { Settings } from './screens/Settings';
+
+const THEME_COLORS = { light: '#F3F4F6', dark: '#141821' } as const;
+
+/** 套用深色或淺色。auto 是跟系統走。 */
+export function applyTheme(theme: ThemeChoice): void {
+  const root = document.documentElement;
+  if (theme === 'auto') delete root.dataset.theme;
+  else root.dataset.theme = theme;
+  // 瀏覽器外框的顏色也要跟著：auto 時兩個 meta 各管一種，強制時兩個都設成同一色。
+  for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    const own = (meta.getAttribute('media') ?? '').includes('dark') ? 'dark' : 'light';
+    meta.content = THEME_COLORS[theme === 'auto' ? own : theme];
+  }
+}
+
+function NotFound() {
+  return (
+    <div class="page">
+      <p class="empty">沒有這一頁。</p>
+      <a class="btn" href={hashFor([])}>
+        回首頁
+      </a>
+    </div>
+  );
+}
+
+export function App() {
+  const route = useRoute();
+  const [settings] = useSettings();
+  const theme = settings?.theme;
+
+  useEffect(() => {
+    if (theme) applyTheme(theme);
+  }, [theme]);
+
+  // 換頁時回到最上面。
+  const pathKey = route.path.join('/');
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathKey]);
+
+  const [first, second, ...rest] = route.path;
+  if (first === undefined) return <Home />;
+  if (first === 'settings' && second === undefined) return <Settings />;
+  if (hasLangPack(first) && rest.length === 0) {
+    if (second === undefined) return <LangHome lang={first} />;
+    if (second === 'round') return <RoundScreen lang={first} query={route.query} />;
+  }
+  return <NotFound />;
+}

@@ -1,0 +1,244 @@
+// 語音：瀏覽器的 speechSynthesis。全站只有這個檔碰它。
+//
+// - 依語言列出裝置上的 voice。清單是非同步載入的（voiceschanged），有些瀏覽器不發事件，所以另外輪詢補抓。
+// - iOS：每次載入後的第一句必須在點擊或按鍵的同步呼叫裡（speakNow）；之後的可以排隊（enqueue）。
+// - 沒有該語言的 voice 時不發聲、回報狀態，由畫面顯示提示。
+// - speechSynthesis 是注入的，測試用 mock。
+
+export interface VoiceInfo {
+  /** 設定裡存的是這個。 */
+  uri: string;
+  name: string;
+  /** 例如 de-DE。 */
+  lang: string;
+  local: boolean;
+}
+
+export interface SpeakOptions {
+  /** 例如 de-DE。 */
+  locale: string;
+  /** 指定 voice（VoiceInfo.uri）。沒給或裝置上沒有，就讓瀏覽器依語言挑。 */
+  voiceUri?: string | undefined;
+  /** 0.75／1／1.25。 */
+  rate: number;
+}
+
+/** spoken：送出去念了。no-voice：這台裝置沒有這個語言的語音。unsupported：瀏覽器不支援。empty：沒有東西要念。 */
+export type SpeakResult = 'spoken' | 'no-voice' | 'unsupported' | 'empty';
+
+/** 猜預設 voice 的線索（和 packs/types.ts 的 SpeechHints 同形）。 */
+export interface VoiceHints {
+  locale: string;
+  prefer: readonly string[];
+  avoid?: readonly string[];
+}
+
+export interface SpeechEnv {
+  synth: SpeechSynthesis | undefined;
+  createUtterance: ((text: string) => SpeechSynthesisUtterance) | undefined;
+  setInterval: (fn: () => void, ms: number) => unknown;
+  clearInterval: (handle: unknown) => void;
+}
+
+export interface Tts {
+  readonly supported: boolean;
+  /** 這次載入後有沒有在使用者手勢裡發過聲（iOS 要先過這一關）。 */
+  readonly unlocked: boolean;
+  /** 這個語言的 voice：完全相符的地區在前，同語言其他地區在後。 */
+  voices(locale: string): VoiceInfo[];
+  /** 裝置上的 voice 清單載入了沒。還沒載入時 voices() 是空的，但不代表沒有語音。 */
+  voicesLoaded(): boolean;
+  /** voice 清單變動時通知。回傳取消的函式。 */
+  onVoices(listener: () => void): () => void;
+  /** 在點擊或按鍵的同步呼叫裡用：打斷正在念的，立刻念這一句。 */
+  speakNow(text: string, options: SpeakOptions): SpeakResult;
+  /** 接在目前這一句後面。給自動念與連播用；每次載入後的第一句不能走這裡。 */
+  enqueue(text: string, options: SpeakOptions): SpeakResult;
+  cancel(): void;
+  dispose(): void;
+}
+
+function normalizeLang(lang: string): string {
+  return lang.replace(/_/g, '-').toLowerCase();
+}
+
+function languageOf(lang: string): string {
+  return normalizeLang(lang).split('-')[0] ?? '';
+}
+
+function toInfo(voice: SpeechSynthesisVoice): VoiceInfo {
+  return {
+    uri: voice.voiceURI || voice.name,
+    name: voice.name,
+    lang: voice.lang.replace(/_/g, '-'),
+    local: voice.localService,
+  };
+}
+
+/** 從清單裡挑出這個語言的 voice，完全相符的地區排前面。 */
+export function voicesFor(all: readonly VoiceInfo[], locale: string): VoiceInfo[] {
+  const want = normalizeLang(locale);
+  const language = languageOf(locale);
+  const exact = all.filter((v) => normalizeLang(v.lang) === want);
+  const sameLanguage = all.filter((v) => normalizeLang(v.lang) !== want && languageOf(v.lang) === language);
+  return [...exact, ...sameLanguage];
+}
+
+/**
+ * 用名字猜預設 voice：先找偏好的名字（照順序），再找不在迴避名單裡的，都沒有就用第一個。
+ * voices 要先用 voicesFor() 排好（完全相符的地區在前）。
+ */
+export function guessVoice(voices: readonly VoiceInfo[], hints: VoiceHints): VoiceInfo | undefined {
+  if (voices.length === 0) return undefined;
+  const want = normalizeLang(hints.locale);
+  const exact = voices.filter((v) => normalizeLang(v.lang) === want);
+  for (const group of [exact, voices]) {
+    if (group.length === 0) continue;
+    for (const name of hints.prefer) {
+      const hit = group.find((v) => v.name.toLowerCase().includes(name.toLowerCase()));
+      if (hit) return hit;
+    }
+    const avoid = (hints.avoid ?? []).map((a) => a.toLowerCase());
+    const neutral = group.find((v) => !avoid.some((a) => v.name.toLowerCase().includes(a)));
+    if (neutral) return neutral;
+    return group[0];
+  }
+  return undefined;
+}
+
+const POLL_MS = 250;
+const POLL_TIMES = 12;
+
+export function createTts(env: SpeechEnv): Tts {
+  const { synth, createUtterance } = env;
+  const supported = synth !== undefined && createUtterance !== undefined;
+  const listeners = new Set<() => void>();
+  // 念到一半的 utterance 要有人拿著，不然有些瀏覽器會把它回收掉，結束事件就不來了。
+  const active = new Set<SpeechSynthesisUtterance>();
+  let unlocked = false;
+  let lastCount = -1;
+  let pollHandle: unknown;
+  let polls = 0;
+
+  const rawVoices = (): SpeechSynthesisVoice[] => {
+    if (!synth) return [];
+    try {
+      return synth.getVoices() ?? [];
+    } catch {
+      return [];
+    }
+  };
+
+  const notifyIfChanged = () => {
+    const count = rawVoices().length;
+    if (count === lastCount) return;
+    lastCount = count;
+    for (const fn of [...listeners]) fn();
+  };
+
+  const stopPolling = () => {
+    if (pollHandle !== undefined) env.clearInterval(pollHandle);
+    pollHandle = undefined;
+  };
+
+  if (synth) {
+    lastCount = rawVoices().length;
+    if (typeof synth.addEventListener === 'function') synth.addEventListener('voiceschanged', notifyIfChanged);
+    else synth.onvoiceschanged = notifyIfChanged;
+    // Safari 有時不發 voiceschanged：開頭幾秒輪詢補抓。
+    pollHandle = env.setInterval(() => {
+      polls++;
+      notifyIfChanged();
+      if (polls >= POLL_TIMES) stopPolling();
+    }, POLL_MS);
+  }
+
+  const speak = (text: string, options: SpeakOptions, interrupt: boolean): SpeakResult => {
+    if (!synth || !createUtterance) return 'unsupported';
+    const content = text.trim();
+    if (content === '') return 'empty';
+
+    const all = rawVoices();
+    const candidates = voicesFor(all.map(toInfo), options.locale);
+    // 清單載入了、但裡面沒有這個語言：不要用別的語言的聲音亂念。
+    // 清單還是空的（還沒載入）就照念，讓瀏覽器依 lang 自己挑。
+    if (all.length > 0 && candidates.length === 0) return 'no-voice';
+
+    const utterance = createUtterance(content);
+    utterance.lang = options.locale;
+    utterance.rate = options.rate;
+    // 指定的 voice 要是這個語言的才用；不然用這個語言的第一個。
+    const chosen = candidates.find((v) => v.uri === options.voiceUri)?.uri ?? candidates[0]?.uri;
+    const voice = chosen === undefined ? undefined : all.find((v) => (v.voiceURI || v.name) === chosen);
+    if (voice) utterance.voice = voice;
+
+    const release = () => active.delete(utterance);
+    utterance.onend = release;
+    utterance.onerror = release;
+    active.add(utterance);
+
+    try {
+      // 沒在念的時候不要叫 cancel()：有些 Safari 會連接下來那一句一起取消。
+      if (interrupt && (synth.speaking || synth.pending)) synth.cancel();
+      synth.speak(utterance);
+    } catch {
+      release();
+      return 'unsupported';
+    }
+    if (interrupt) unlocked = true;
+    return 'spoken';
+  };
+
+  return {
+    supported,
+    get unlocked() {
+      return unlocked;
+    },
+    voices(locale) {
+      return voicesFor(rawVoices().map(toInfo), locale);
+    },
+    voicesLoaded() {
+      return rawVoices().length > 0;
+    },
+    onVoices(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    speakNow(text, options) {
+      return speak(text, options, true);
+    },
+    enqueue(text, options) {
+      return speak(text, options, false);
+    },
+    cancel() {
+      try {
+        synth?.cancel();
+      } catch {
+        // 不支援就算了
+      }
+      active.clear();
+    },
+    dispose() {
+      stopPolling();
+      listeners.clear();
+      if (synth) {
+        if (typeof synth.removeEventListener === 'function') synth.removeEventListener('voiceschanged', notifyIfChanged);
+        else synth.onvoiceschanged = null;
+      }
+    },
+  };
+}
+
+/** 瀏覽器的實際環境。不支援語音的瀏覽器會得到一個 supported 為 false 的 Tts。 */
+export function browserSpeechEnv(): SpeechEnv {
+  const hasSynth = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const hasUtterance = typeof SpeechSynthesisUtterance !== 'undefined';
+  return {
+    synth: hasSynth ? window.speechSynthesis : undefined,
+    createUtterance: hasUtterance ? (text) => new SpeechSynthesisUtterance(text) : undefined,
+    setInterval: (fn, ms) => window.setInterval(fn, ms),
+    clearInterval: (handle) => window.clearInterval(handle as number),
+  };
+}

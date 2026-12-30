@@ -1,0 +1,103 @@
+/* 色票與字型：沿用舊入口頁那一組（IBM Plex Sans／Newsreader、灰白底、藍色重點）。
+   深色模式跟著系統；設定頁可以強制淺色或深色（<html data-theme="light|dark">）。 */
+
+:root {
+  color-scheme: light dark;
+
+  --bg: #f3f4f6;
+  --bg2: #ffffff;
+  --ink: #1b2130;
+  --ink2: #5d6573;
+  --line: #d9dde4;
+  --acc: #2f4c9c;
+  --acc-soft: #e4e9f7;
+  --on-acc: #ffffff;
+  --gold: #a7741c;
+  --gold-soft: #f5ebd5;
+  --weak: #b4433a;
+  --weak-soft: #f6e1de;
+  --known: #2f7a4c;
+  --known-soft: #ddf0e2;
+
+  /* 德文名詞的性別色（語意色）：der 藍、die 粉、das 綠、複數灰。 */
+  --g-m: #378add;
+  --g-m-bg: #e6f1fb;
+  --g-m-fg: #0c447c;
+  --g-f: #d4537e;
+  --g-f-bg: #fbeaf0;
+  --g-f-fg: #72243e;
+  --g-n: #2a9d74;
+  --g-n-bg: #e1f5ee;
+  --g-n-fg: #085041;
+  --g-pl: #888780;
+  --g-pl-bg: #f1efe8;
+  --g-pl-fg: #444441;
+
+  --sans: 'IBM Plex Sans', 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif;
+  --serif: 'Newsreader', 'Georgia', 'Times New Roman', serif;
+
+  --radius: 14px;
+  --radius-s: 9px;
+  --gap: 16px;
+  --tap: 44px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #141821;
+    --bg2: #1c2230;
+    --ink: #e9ecf2;
+    --ink2: #a2aab8;
+    --line: #2e3646;
+    --acc: #8fa8ec;
+    --acc-soft: #252e48;
+    --on-acc: #141821;
+    --gold: #d8b25c;
+    --gold-soft: #3a3118;
+    --weak: #e0796f;
+    --weak-soft: #3f2320;
+    --known: #7cc48f;
+    --known-soft: #1f3a27;
+
+    --g-m-bg: #1b2b3d;
+    --g-m-fg: #8fc0ee;
+    --g-f-bg: #3a1f2b;
+    --g-f-fg: #f0a4c0;
+    --g-n-bg: #1a3229;
+    --g-n-fg: #8fd9be;
+    --g-pl-bg: #2b2b28;
+    --g-pl-fg: #c4c3bb;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #141821;
+  --bg2: #1c2230;
+  --ink: #e9ecf2;
+  --ink2: #a2aab8;
+  --line: #2e3646;
+  --acc: #8fa8ec;
+  --acc-soft: #252e48;
+  --on-acc: #141821;
+  --gold: #d8b25c;
+  --gold-soft: #3a3118;
+  --weak: #e0796f;
+  --weak-soft: #3f2320;
+  --known: #7cc48f;
+  --known-soft: #1f3a27;
+
+  --g-m-bg: #1b2b3d;
+  --g-m-fg: #8fc0ee;
+  --g-f-bg: #3a1f2b;
+  --g-f-fg: #f0a4c0;
+  --g-n-bg: #1a3229;
+  --g-n-fg: #8fd9be;
+  --g-pl-bg: #2b2b28;
+  --g-pl-fg: #c4c3bb;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}

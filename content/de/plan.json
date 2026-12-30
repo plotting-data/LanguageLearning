@@ -1,0 +1,108 @@
+{
+  "notes": "有空多練沒問題;唯一底線是不要連兩天完全沒碰。週計畫是打勾清單:做完才往下,想往下也可以先走,之前沒勾的會一直標出來。",
+  "daily": [
+    {
+      "label": "介詞+冠詞 10 題",
+      "match": "介詞+冠詞",
+      "note": "in 在/去、am・zum・zur・beim…、該縮和不該縮",
+      "link": {
+        "drill": "de.case",
+        "where": {"artType": "contr"}
+      }
+    }
+  ],
+  "segments": [
+    {
+      "id": "w1",
+      "title": "動詞衝刺",
+      "themes": ["furniture", "objects", "office"],
+      "tasks": [
+        {"id": "w1.v1", "kind": "verbs", "label": "情態動詞:können・möchten・mögen(+ sein・haben)", "link": {"drill": "de.verb", "where": {"sets": "core"}}},
+        {"id": "w1.v2", "kind": "verbs", "label": "規則字尾 -e／-st／-t／-en／-t／-en", "link": {"drill": "de.verb", "where": {"kind": "regular"}}},
+        {"id": "w1.n1", "kind": "nouns", "label": "名詞:家具 12 + 日常物品 15 + 辦公室 15", "link": {"drill": "de.noun", "where": {"theme": ["furniture", "objects", "office"]}}},
+        {"id": "w1.out1", "kind": "output", "label": "每天 3 句(在 chat 交)"},
+        {"id": "w1.check", "kind": "check", "label": "驗收:五個核心動詞隨機人稱 2 秒內答;規則字尾 10 題", "link": {"drill": "de.verb", "where": {"sets": "core"}}}
+      ]
+    },
+    {
+      "id": "w2",
+      "title": "名詞加速 + 句子括弧",
+      "themes": ["food1", "food2", "family"],
+      "tasks": [
+        {"id": "w2.n1", "kind": "nouns", "label": "名詞:食物 30 + 家庭 18", "link": {"drill": "de.noun", "where": {"theme": ["food1", "food2", "family"]}}},
+        {"id": "w2.g1", "kind": "grammar", "label": "文法:情態動詞括弧 · 可分動詞複習", "link": {"view": "grammar", "ids": ["g02", "g05", "g21", "g31", "g37", "g40"]}},
+        {"id": "w2.v1", "kind": "verbs", "label": "可分動詞反射", "link": {"drill": "de.verb", "where": {"kind": "separable"}}},
+        {"id": "w2.out1", "kind": "output", "label": "每天 3 句 + 週末 5 句獨白「我的週末」(在 chat 交)"},
+        {"id": "w2.check", "kind": "check", "label": "驗收:30 個已學名詞答性別,25 個以上過", "link": {"drill": "de.noun", "where": {"theme": ["furniture", "objects", "office", "food1", "food2", "family"]}}}
+      ]
+    },
+    {
+      "id": "w3",
+      "title": "語序 + 名詞續",
+      "themes": ["jobs", "transport"],
+      "tasks": [
+        {"id": "w3.n1", "kind": "nouns", "label": "名詞:職業 16 + 交通 15", "link": {"drill": "de.noun", "where": {"theme": ["jobs", "transport"]}}},
+        {"id": "w3.g1", "kind": "grammar", "label": "文法:動詞第 2 位 · 倒裝 · 時間→方式→地點", "link": {"view": "grammar", "family": "語序"}},
+        {"id": "w3.out1", "kind": "output", "label": "每天 3 句(至少 1 句倒裝)+ 週末獨白(在 chat 交)"},
+        {"id": "w3.check", "kind": "check", "label": "驗收:排序測驗 10 題,目標 10/10", "link": {"drill": "de.order"}}
+      ]
+    },
+    {
+      "id": "w4",
+      "title": "過去式 I + 名詞完成",
+      "themes": ["time", "places"],
+      "tasks": [
+        {"id": "w4.n1", "kind": "nouns", "label": "名詞:時間 20 + 地點 15", "link": {"drill": "de.noun", "where": {"theme": ["time", "places"]}}},
+        {"id": "w4.g1", "kind": "grammar", "label": "文法:Perfekt(haben)· 規則／不規則分詞", "link": {"view": "grammar", "family": "過去式"}},
+        {"id": "w4.out1", "kind": "output", "label": "每天 3 句過去式「我今天做了什麼」(在 chat 交)"},
+        {"id": "w4.check", "kind": "check", "label": "驗收:前 155 個名詞抽 40 個,性別對 32 以上", "link": {"drill": "de.noun", "where": {"theme": ["furniture", "objects", "office", "food1", "food2", "family", "jobs", "transport", "time", "places"]}}}
+      ]
+    },
+    {
+      "id": "w5",
+      "title": "過去式 II + 對話開始",
+      "tasks": [
+        {"id": "w5.g1", "kind": "grammar", "label": "文法:Perfekt(sein)· war／hatte · haben vs sein", "link": {"view": "grammar", "family": "過去式"}},
+        {"id": "w5.n1", "kind": "nouns", "label": "不加新的,每天複習 30 個舊的", "link": {"drill": "de.noun", "where": {"theme": ["furniture", "objects", "office", "food1", "food2", "family", "jobs", "transport", "time", "places"]}}},
+        {"id": "w5.out1", "kind": "output", "label": "每天 10 分鐘德文對話 + 5 句過去式敘述(在 chat)"},
+        {"id": "w5.check", "kind": "check", "label": "驗收:不看筆記講「上週末做了什麼」5 句以上(在 chat)"}
+      ]
+    },
+    {
+      "id": "w6",
+      "title": "整合 · 只練不學",
+      "note": "名詞：在對話中複習；文法：不教新的",
+      "tasks": [
+        {"id": "w6.out1", "kind": "output", "label": "每天 15 分鐘對話,七個情境輪一遍(在 chat)"},
+        {"id": "w6.check", "kind": "check", "label": "驗收:隨機抽一個情境,撐 2 分鐘(在 chat)"}
+      ]
+    },
+    {
+      "id": "w7",
+      "title": "商務暖身 + 總驗收",
+      "tasks": [
+        {"id": "w7.g1", "kind": "grammar", "label": "文法:Könnten Sie · 電話／Email · dürfen nicht vs brauchen nicht", "link": {"view": "grammar", "family": "商務補充"}},
+        {"id": "w7.out1", "kind": "output", "label": "用德文介紹自己的工作 + 公司(在 chat 交)"},
+        {"id": "w7.check", "kind": "check", "label": "驗收:3 分鐘不看筆記:自介 + 工作介紹 + 一段過去式(在 chat)"}
+      ]
+    },
+    {
+      "id": "w8",
+      "title": "新一期 · 講義①–⑦ 必會",
+      "themes": ["work"],
+      "tasks": [
+        {"id": "w8.v1", "kind": "verbs", "label": "情態動詞:müssen／dürfen／wollen／sollen", "link": {"drill": "de.verb", "where": {"kind": "modal"}}},
+        {"id": "w8.v2", "kind": "verbs", "label": "可分 machen:auf／zu／aus／sauber／weiter", "link": {"drill": "de.verb", "where": {"kind": "separable"}}},
+        {"id": "w8.g1", "kind": "grammar", "label": "反身:sich entspannen／interessieren／freuen", "link": {"view": "grammar", "ids": ["g51"]}},
+        {"id": "w8.n1", "kind": "nouns", "label": "名詞:工作與學業(Arbeitstag、Mittagspause、Kantine、Feierabend、Überstunden、Informatik、Meeting…)", "link": {"drill": "de.noun", "where": {"theme": "work"}}},
+        {"id": "w8.g2", "kind": "grammar", "label": "weil 動詞句尾 · denn vs weil", "link": {"view": "grammar", "ids": ["g48", "g49"]}},
+        {"id": "w8.g3", "kind": "grammar", "label": "動詞＋介詞固定搭配", "link": {"view": "grammar", "ids": ["g52"]}},
+        {"id": "w8.g4", "kind": "grammar", "label": "時間介詞 nach／vor／seit", "link": {"view": "grammar", "ids": ["g53"]}},
+        {"id": "w8.g5", "kind": "grammar", "label": "人用第三格:helfen · Spaß machen · wichtig sein", "link": {"view": "grammar", "ids": ["g54"]}},
+        {"id": "w8.g6", "kind": "grammar", "label": "介詞 + 冠詞縮寫(11/25 妳的筆記)", "link": {"drill": "de.case", "where": {"artType": "contr"}}},
+        {"id": "w8.out1", "kind": "output", "label": "妳的自我介紹 + 我的工作,講義④⑥⑦當模板(在 chat 交)"},
+        {"id": "w8.check", "kind": "check", "label": "驗收:不看講義寫出 5 句 weil;情態動詞 7 個隨機人稱 2 秒內", "link": {"drill": "de.verb", "where": {"kind": "modal"}}}
+      ]
+    }
+  ]
+}

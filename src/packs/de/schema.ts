@@ -1,0 +1,440 @@
+import { z } from 'zod';
+import { IdSchema, TextSchema, itemSchema, parseItems, parseObject, type Issue } from '../../content/schema/base';
+import { isDrillLink, type Link } from '../../content/schema/link';
+import {
+  ErrorPatternSchema,
+  GrammarSchema,
+  PackSchema,
+  PlanSchema,
+  SentenceSchema,
+  type ErrorPattern,
+  type Grammar,
+  type PackMeta,
+  type Plan,
+  type Sentence,
+} from '../../content/schema/shared';
+import { matchesWhere } from '../../core/drill';
+import { norm } from '../../core/normalize';
+import { ART_TYPES, CASE_TYPES, GENDERS, VERB_KINDS } from './consts';
+
+// 德文專屬的內容型態，以及整個德文語言包的跨檔檢查。
+
+// 這個檔在執行期不載入（drill 只 import type）。執行期要用的常數在 consts.ts。
+
+// ───────── 名詞 ─────────
+
+export const NounSchema = itemSchema('noun', {
+  /** 單字，不含冠詞。 */
+  de: TextSchema,
+  /** pl 是只有複數的名詞（Eltern、Leute）。 */
+  gender: z.enum(GENDERS),
+  /** 複數寫完整形（Tische），不含 die。不可數或只有複數就不寫。 */
+  plural: TextSchema.optional(),
+  /** 女性形（職業）：Lehrerin。 */
+  fem: TextSchema.optional(),
+  /** IPA，不含斜線。 */
+  ipa: TextSchema.optional(),
+  zh: TextSchema,
+  /** pack.json 裡 themes 的 id。 */
+  theme: TextSchema,
+  /** 出現這個字的句子，最多 8 個，我寫的優先。 */
+  sentenceIds: z.array(IdSchema).min(1).optional(),
+});
+export type Noun = z.infer<typeof NounSchema>;
+
+// ───────── 動詞 ─────────
+
+export const VerbSchema = itemSchema('verb', {
+  /** 原形。反身動詞寫 sich …。 */
+  inf: TextSchema,
+  /** 六個人稱。可分動詞寫「steige … ein」；反身動詞連代名詞一起寫。 */
+  forms: z.strictObject({
+    ich: TextSchema,
+    du: TextSchema,
+    er: TextSchema,
+    wir: TextSchema,
+    ihr: TextSchema,
+    sie: TextSchema,
+  }),
+  kind: z.enum(VERB_KINDS),
+  aux: z.enum(['hat', 'ist']).optional(),
+  /** 過去分詞。 */
+  pp: TextSchema.optional(),
+  ipa: TextSchema.optional(),
+  zh: TextSchema,
+  sentenceIds: z.array(IdSchema).min(1).optional(),
+});
+export type Verb = z.infer<typeof VerbSchema>;
+
+// ───────── 格填空 ─────────
+
+export const CaseSchema = itemSchema('case', {
+  /** 含一個 ___ 的句子。 */
+  template: TextSchema,
+  /** 正確的冠詞；contr 題是「介詞＋冠詞」整段（ins、in der、mit dem）。 */
+  answer: TextSchema,
+  artType: z.enum(ART_TYPES),
+  caseType: z.enum(CASE_TYPES),
+  gender: z.enum(GENDERS),
+  /** 顯示用，例如 der Tisch。 */
+  noun: TextSchema,
+  /** 為什麼是這個格。 */
+  trigger: TextSchema,
+  zh: TextSchema,
+  /** 這題的選項。沒寫就用 pack.json 裡 options 的預設；contr 題一定要寫。 */
+  options: z.array(TextSchema).min(2).optional(),
+});
+export type CaseItem = z.infer<typeof CaseSchema>;
+
+// ───────── 語序 ─────────
+
+export const OrderSchema = itemSchema('order', {
+  /** 字塊，可以是多字（am Samstag）。要能拼回 answer。 */
+  tokens: z.array(TextSchema).min(2),
+  answer: TextSchema,
+  /** 其他也算對的排法。 */
+  alt: z.array(TextSchema).min(1).optional(),
+  /** 顯示在題目下面。 */
+  hint: TextSchema.optional(),
+  zh: TextSchema,
+  grammarIds: z.array(IdSchema).min(1).optional(),
+});
+export type OrderItem = z.infer<typeof OrderSchema>;
+
+// ───────── 時間、數字 ─────────
+
+export const TimeSchema = itemSchema('time', {
+  /** 顯示的時間，例如 5:30。 */
+  display: TextSchema,
+  answer: TextSchema,
+  /** 其他也對的說法。 */
+  alt: z.array(TextSchema).min(1).optional(),
+  /** 口語或正式。 */
+  hint: TextSchema.optional(),
+  /** 念的字和 answer 不同時才寫。 */
+  say: TextSchema.optional(),
+});
+export type TimeItem = z.infer<typeof TimeSchema>;
+
+export const NumberSchema = itemSchema('number', {
+  /** 顯示的數字，例如 52。 */
+  display: TextSchema,
+  answer: TextSchema,
+  alt: z.array(TextSchema).min(1).optional(),
+  say: TextSchema.optional(),
+});
+export type NumberItem = z.infer<typeof NumberSchema>;
+
+// ───────── 語言包 ─────────
+
+export interface DeContent {
+  pack: PackMeta;
+  plan: Plan;
+  nouns: Noun[];
+  verbs: Verb[];
+  cases: CaseItem[];
+  orders: OrderItem[];
+  times: TimeItem[];
+  numbers: NumberItem[];
+  sentences: Sentence[];
+  grammar: Grammar[];
+  errors: ErrorPattern[];
+}
+
+/** content/de/ 裡的檔名（不含 .json），照這個順序載入與檢查。 */
+export const DE_ITEM_FILES = [
+  'nouns',
+  'verbs',
+  'cases',
+  'orders',
+  'times',
+  'numbers',
+  'sentences',
+  'grammar',
+  'errors',
+] as const;
+export type DeItemFile = (typeof DE_ITEM_FILES)[number];
+export const DE_OBJECT_FILES = ['pack', 'plan'] as const;
+
+/** 每種型態的 id 前綴。 */
+const ID_PREFIX: Record<DeItemFile, readonly string[]> = {
+  nouns: ['n'],
+  verbs: ['v'],
+  cases: ['c'],
+  orders: ['o'],
+  times: ['tm'],
+  numbers: ['nm'],
+  sentences: ['s', 'tb'],
+  grammar: ['g'],
+  errors: ['e'],
+};
+
+/** 德文的 drill、它出哪個檔的題、「去練」連結可以用哪些條件。 */
+export const DE_DRILLS: Record<string, { file: DeItemFile; where: readonly string[] }> = {
+  'de.noun': { file: 'nouns', where: ['theme', 'gender'] },
+  'de.verb': { file: 'verbs', where: ['kind', 'sets'] },
+  'de.case': { file: 'cases', where: ['caseType', 'artType', 'gender'] },
+  'de.order': { file: 'orders', where: [] },
+  'de.time': { file: 'times', where: [] },
+  'de.number': { file: 'numbers', where: [] },
+};
+
+/** 檢視連結指到哪個檔。 */
+const VIEW_FILE: Record<string, DeItemFile | undefined> = {
+  grammar: 'grammar',
+  sentences: 'sentences',
+  errors: 'errors',
+  texts: undefined,
+};
+
+/** 字塊排一排能不能拼出這個句子。比對前先正規化（不管大小寫與標點）。 */
+export function tokensCanSpell(tokens: readonly string[], sentence: string): boolean {
+  const target = norm(sentence);
+  const parts = tokens.map((t) => norm(t));
+  const used = parts.map(() => false);
+  const go = (pos: number, count: number): boolean => {
+    if (count === parts.length) return pos >= target.length;
+    const tried = new Set<string>();
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i] as string;
+      if (used[i] || tried.has(part)) continue;
+      tried.add(part);
+      if (!target.startsWith(part, pos)) continue;
+      const end = pos + part.length;
+      if (end !== target.length && target[end] !== ' ') continue;
+      used[i] = true;
+      if (go(end === target.length ? end : end + 1, count + 1)) return true;
+      used[i] = false;
+    }
+    return false;
+  };
+  return go(0, 0);
+}
+
+function sameArticle(a: string, b: string): boolean {
+  return norm(a) === norm(b);
+}
+
+/**
+ * 驗證整個德文語言包。files 的鍵是檔名（不含 .json），值是 JSON.parse 的結果。
+ * 每個檔先過 zod，再做跨檔檢查。
+ */
+export function validateDe(files: Record<string, unknown>): { issues: Issue[]; content: DeContent | undefined } {
+  const issues: Issue[] = [];
+  const known = new Set<string>([...DE_ITEM_FILES, ...DE_OBJECT_FILES]);
+  for (const name of Object.keys(files)) {
+    if (!known.has(name)) issues.push({ file: `${name}.json`, message: '德文語言包沒有這個檔；檔名打錯了？' });
+  }
+  for (const name of known) {
+    if (!(name in files)) issues.push({ file: `${name}.json`, message: '少了這個檔' });
+  }
+
+  const take = <T>(name: DeItemFile, schema: z.ZodType<T>): T[] => {
+    if (!(name in files)) return [];
+    const parsed = parseItems(`${name}.json`, files[name], schema);
+    issues.push(...parsed.issues);
+    return parsed.items;
+  };
+
+  const packParsed = 'pack' in files ? parseObject('pack.json', files.pack, PackSchema) : undefined;
+  const planParsed = 'plan' in files ? parseObject('plan.json', files.plan, PlanSchema) : undefined;
+  if (packParsed) issues.push(...packParsed.issues);
+  if (planParsed) issues.push(...planParsed.issues);
+
+  const nouns = take('nouns', NounSchema);
+  const verbs = take('verbs', VerbSchema);
+  const cases = take('cases', CaseSchema);
+  const orders = take('orders', OrderSchema);
+  const times = take('times', TimeSchema);
+  const numbers = take('numbers', NumberSchema);
+  const sentences = take('sentences', SentenceSchema);
+  const grammar = take('grammar', GrammarSchema);
+  const errors = take('errors', ErrorPatternSchema);
+
+  const byFile: Record<DeItemFile, readonly { id: string; order: number }[]> = {
+    nouns,
+    verbs,
+    cases,
+    orders,
+    times,
+    numbers,
+    sentences,
+    grammar,
+    errors,
+  };
+
+  // id 不重複、前綴對、同型態的 order 不重複
+  const idFile = new Map<string, DeItemFile>();
+  for (const name of DE_ITEM_FILES) {
+    const file = `${name}.json`;
+    const orders_ = new Map<number, string>();
+    for (const item of byFile[name]) {
+      const prev = idFile.get(item.id);
+      if (prev) issues.push({ file, id: item.id, message: `id 重複（${prev}.json 也有）` });
+      else idFile.set(item.id, name);
+
+      const prefix = item.id.replace(/\d+$/, '');
+      if (!ID_PREFIX[name].includes(prefix)) {
+        issues.push({ file, id: item.id, message: `這個檔的 id 前綴要是 ${ID_PREFIX[name].join(' 或 ')}` });
+      }
+      const sameOrder = orders_.get(item.order);
+      if (sameOrder) issues.push({ file, id: item.id, path: 'order', message: `order 和 ${sameOrder} 重複` });
+      else orders_.set(item.order, item.id);
+    }
+  }
+
+  const refs = (file: string, id: string, path: string, ids: readonly string[] | undefined, target: DeItemFile) => {
+    for (const ref of ids ?? []) {
+      if (idFile.get(ref) !== target) {
+        issues.push({ file, id, path, message: `${ref} 不在 ${target}.json 裡` });
+      }
+    }
+  };
+
+  const pack = packParsed?.value;
+  const themeIds = new Set(pack?.themes.map((t) => t.id) ?? []);
+  if (pack) {
+    if (pack.lang !== 'de') issues.push({ file: 'pack.json', path: 'lang', message: '這是德文語言包，lang 要是 de' });
+    if (themeIds.size !== pack.themes.length) issues.push({ file: 'pack.json', path: 'themes', message: '主題 id 重複' });
+    for (const art of ['def', 'indef', 'neg']) {
+      if (!pack.options?.[art]) {
+        issues.push({ file: 'pack.json', path: `options.${art}`, message: '格填空需要這一組預設選項' });
+      }
+    }
+  }
+
+  for (const n of nouns) {
+    if (pack && !themeIds.has(n.theme)) {
+      issues.push({ file: 'nouns.json', id: n.id, path: 'theme', message: `pack.json 的 themes 沒有 ${n.theme}` });
+    }
+    if (n.gender === 'pl' && n.plural !== undefined) {
+      issues.push({ file: 'nouns.json', id: n.id, path: 'plural', message: '只有複數的名詞（gender pl）不寫 plural' });
+    }
+    refs('nouns.json', n.id, 'sentenceIds', n.sentenceIds, 'sentences');
+  }
+
+  for (const v of verbs) refs('verbs.json', v.id, 'sentenceIds', v.sentenceIds, 'sentences');
+
+  for (const c of cases) {
+    const blanks = c.template.match(/_{3,}/g)?.length ?? 0;
+    if (blanks !== 1) {
+      issues.push({ file: 'cases.json', id: c.id, path: 'template', message: `要恰好一個 ___，現在有 ${blanks} 個` });
+    }
+    const options = c.options ?? pack?.options?.[c.artType];
+    if (c.artType === 'contr' && !c.options) {
+      issues.push({ file: 'cases.json', id: c.id, path: 'options', message: '介詞＋冠詞題一定要寫 options' });
+    } else if (options && !options.some((o) => sameArticle(o, c.answer))) {
+      issues.push({ file: 'cases.json', id: c.id, path: 'answer', message: `答案 ${c.answer} 不在選項裡` });
+    }
+    if (c.options && new Set(c.options.map((o) => norm(o))).size !== c.options.length) {
+      issues.push({ file: 'cases.json', id: c.id, path: 'options', message: '選項重複' });
+    }
+  }
+
+  for (const o of orders) {
+    if (!tokensCanSpell(o.tokens, o.answer)) {
+      issues.push({ file: 'orders.json', id: o.id, path: 'tokens', message: '字塊拼不回 answer' });
+    }
+    (o.alt ?? []).forEach((alt, i) => {
+      if (!tokensCanSpell(o.tokens, alt)) {
+        issues.push({ file: 'orders.json', id: o.id, path: `alt.${i}`, message: '字塊拼不回這個 alt' });
+      }
+    });
+    refs('orders.json', o.id, 'grammarIds', o.grammarIds, 'grammar');
+  }
+
+  for (const s of sentences) refs('sentences.json', s.id, 'errorIds', s.errorIds, 'errors');
+
+  // 文法卡和錯誤模式互相指，兩邊要一致。
+  const grammarToErrors = new Map(grammar.map((g) => [g.id, new Set(g.errorIds ?? [])]));
+  const errorToGrammar = new Map(errors.map((e) => [e.id, new Set(e.grammarIds ?? [])]));
+  for (const e of errors) {
+    refs('errors.json', e.id, 'grammarIds', e.grammarIds, 'grammar');
+    for (const g of e.grammarIds ?? []) {
+      if (grammarToErrors.has(g) && !grammarToErrors.get(g)?.has(e.id)) {
+        issues.push({ file: 'errors.json', id: e.id, path: 'grammarIds', message: `${g} 的 errorIds 沒有指回 ${e.id}` });
+      }
+    }
+  }
+  const families = new Set(grammar.map((g) => g.family));
+  const items: Record<DeItemFile, readonly object[]> = byFile;
+
+  const checkLink = (file: string, id: string, path: string, link: Link | undefined) => {
+    if (!link) return;
+    if (isDrillLink(link)) {
+      const drill = DE_DRILLS[link.drill];
+      if (!drill) {
+        issues.push({ file, id, path: `${path}.drill`, message: `沒有 ${link.drill} 這個練習` });
+        return;
+      }
+      for (const key of Object.keys(link.where ?? {})) {
+        if (!drill.where.includes(key)) {
+          issues.push({
+            file,
+            id,
+            path: `${path}.where.${key}`,
+            message: `${link.drill} 不能用 ${key} 當條件${drill.where.length ? `；可以用 ${drill.where.join('、')}` : ''}`,
+          });
+        }
+      }
+      refs(file, id, `${path}.ids`, link.ids, drill.file);
+      // 條件的每個值都要對得到題目，打錯字的主題或種類才抓得到。
+      for (const [key, want] of Object.entries(link.where ?? {})) {
+        if (typeof want === 'boolean' || !drill.where.includes(key)) continue;
+        for (const value of Array.isArray(want) ? want : [want]) {
+          if (!items[drill.file].some((it) => matchesWhere(it, { [key]: value }))) {
+            issues.push({ file, id, path: `${path}.where.${key}`, message: `沒有任何題目符合 ${key}＝${value}` });
+          }
+        }
+      }
+      return;
+    }
+    const target = VIEW_FILE[link.view];
+    if (link.view === 'grammar' && link.family !== undefined && !families.has(link.family)) {
+      issues.push({ file, id, path: `${path}.family`, message: `文法卡沒有 ${link.family} 這個家族` });
+    }
+    if (target) refs(file, id, `${path}.ids`, link.ids, target);
+  };
+
+  for (const g of grammar) {
+    refs('grammar.json', g.id, 'errorIds', g.errorIds, 'errors');
+    for (const e of g.errorIds ?? []) {
+      if (errorToGrammar.has(e) && !errorToGrammar.get(e)?.has(g.id)) {
+        issues.push({ file: 'grammar.json', id: g.id, path: 'errorIds', message: `${e} 的 grammarIds 沒有指回 ${g.id}` });
+      }
+    }
+    checkLink('grammar.json', g.id, 'link', g.link);
+  }
+
+  const plan = planParsed?.value;
+  if (plan) {
+    const segmentIds = new Set<string>();
+    const taskIds = new Set<string>();
+    plan.daily.forEach((d, i) => checkLink('plan.json', `daily[${i}]`, 'link', d.link));
+    for (const segment of plan.segments) {
+      if (segmentIds.has(segment.id)) issues.push({ file: 'plan.json', id: segment.id, message: '段的 id 重複' });
+      segmentIds.add(segment.id);
+      for (const theme of segment.themes ?? []) {
+        if (pack && !themeIds.has(theme)) {
+          issues.push({ file: 'plan.json', id: segment.id, path: 'themes', message: `pack.json 的 themes 沒有 ${theme}` });
+        }
+      }
+      for (const task of segment.tasks) {
+        if (taskIds.has(task.id)) issues.push({ file: 'plan.json', id: task.id, message: '任務 id 重複' });
+        taskIds.add(task.id);
+        if (!task.id.startsWith(`${segment.id}.`)) {
+          issues.push({ file: 'plan.json', id: task.id, message: `任務 id 要以所屬的段開頭：${segment.id}.` });
+        }
+        checkLink('plan.json', task.id, 'link', task.link);
+      }
+    }
+  }
+
+  const complete = issues.length === 0 && pack !== undefined && plan !== undefined;
+  return {
+    issues,
+    content: complete
+      ? { pack, plan, nouns, verbs, cases, orders, times, numbers, sentences, grammar, errors }
+      : undefined,
+  };
+}

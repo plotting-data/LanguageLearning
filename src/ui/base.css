@@ -1,0 +1,372 @@
+/* 共用樣式。手機優先；不用 UI 框架。 */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--acc);
+  text-decoration: none;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ───────── 版面 ───────── */
+
+.page {
+  max-width: 560px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) calc(env(safe-area-inset-right, 0px) + 16px)
+    calc(env(safe-area-inset-bottom, 0px) + 32px) calc(env(safe-area-inset-left, 0px) + 16px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+}
+
+.topbar .title {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar .back,
+.topbar .side {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 4px;
+  color: var(--ink2);
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.section-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink2);
+  letter-spacing: 0.02em;
+  margin-bottom: 8px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.muted {
+  color: var(--ink2);
+}
+
+.small {
+  font-size: 13px;
+}
+
+/* ───────── 卡片 ───────── */
+
+.card {
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+
+.card-title {
+  font-family: var(--serif);
+  font-size: 21px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+/* ───────── 按鈕 ───────── */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 8px 16px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--line);
+  background: var(--bg2);
+  color: var(--ink);
+  font-size: 15px;
+  text-decoration: none;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
+.btn.pri {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--on-acc);
+  font-weight: 600;
+}
+
+.btn.wide {
+  flex: 1;
+}
+
+.btn.icon {
+  min-width: var(--tap);
+  padding: 8px;
+}
+
+.btn:disabled,
+.btn[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ───────── 小標籤 ───────── */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--ink2);
+  background: var(--bg);
+  white-space: nowrap;
+}
+
+.pill.due {
+  background: var(--gold-soft);
+  border-color: transparent;
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.pill.weak {
+  background: var(--weak-soft);
+  border-color: transparent;
+  color: var(--weak);
+}
+
+.pill.known {
+  background: var(--known-soft);
+  border-color: transparent;
+  color: var(--known);
+}
+
+/* ───────── 清單 ───────── */
+
+.list {
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.list > * + * {
+  border-top: 1px solid var(--line);
+}
+
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 10px 14px;
+  color: var(--ink);
+}
+
+a.list-row:active {
+  background: var(--acc-soft);
+}
+
+.list-row .chev {
+  color: var(--ink2);
+}
+
+/* ───────── 輸入 ───────── */
+
+.field {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px;
+  border-radius: var(--radius-s);
+  border: 1.5px solid var(--line);
+  background: var(--bg2);
+  color: var(--ink);
+  font-size: 19px; /* 16px 以上，iOS 才不會自動放大畫面 */
+}
+
+.field:focus {
+  outline: none;
+  border-color: var(--acc);
+}
+
+.field::placeholder {
+  color: var(--ink2);
+  opacity: 0.6;
+}
+
+.select {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 8px 12px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--line);
+  background: var(--bg2);
+  font-size: 16px;
+}
+
+/* 幾選一的按鈕組 */
+.seg {
+  display: inline-flex;
+  align-self: flex-start;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+  background: var(--bg2);
+}
+
+.seg button {
+  min-height: 40px;
+  min-width: 52px;
+  padding: 6px 12px;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+  color: var(--ink2);
+  touch-action: manipulation;
+}
+
+.seg button + button {
+  border-left: 1px solid var(--line);
+}
+
+.seg button[aria-pressed='true'] {
+  background: var(--acc-soft);
+  color: var(--acc);
+  font-weight: 600;
+}
+
+.seg.status button[aria-pressed='true'].is-weak {
+  background: var(--weak-soft);
+  color: var(--weak);
+}
+
+.seg.status button[aria-pressed='true'].is-known {
+  background: var(--known-soft);
+  color: var(--known);
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--tap);
+}
+
+.switch input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--acc);
+}
+
+/* ───────── 訊息 ───────── */
+
+.notice {
+  padding: 10px 14px;
+  border-radius: var(--radius-s);
+  background: var(--gold-soft);
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.notice.bad {
+  background: var(--weak-soft);
+}
+
+.notice.good {
+  background: var(--known-soft);
+}
+
+.empty {
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--ink2);
+}
+
+.de {
+  font-family: var(--serif);
+}
+
+.ipa {
+  color: var(--ink2);
+  font-size: 14px;
+  font-family: 'Charis SIL', 'Doulos SIL', 'Lucida Sans Unicode', system-ui, sans-serif;
+}

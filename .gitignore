@@ -1,0 +1,13 @@
+# 這個 repo 是公開的。下面兩個資料夾只留在本機，絕不進 git：
+# import/ 是四個語言的舊資料與個人進度；out/ 是轉換產生的進度匯入檔。
+import/
+out/
+
+node_modules/
+dist/
+dev-dist/
+coverage/
+*.tsbuildinfo
+*.local
+.DS_Store
+.claude/
