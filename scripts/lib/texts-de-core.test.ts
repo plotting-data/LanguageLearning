@@ -81,6 +81,18 @@ describe('buildTexts', () => {
     expect(texts[1]).not.toHaveProperty('keywords');
   });
 
+  it('組稿表可以自己寫 order 和 addedOn（表裡的篇不是從頭連號時）；沒寫的照位置和執行那天', () => {
+    const seeds: TextSeed[] = [
+      { ...(SEEDS[0] as TextSeed), id: 'tx016', order: 16, addedOn: '2026-11-01' },
+      { ...(SEEDS[1] as TextSeed), id: 'tx017' },
+    ];
+    const { texts } = build(seeds);
+    expect(texts.map((t) => [t.id, t.order, t.addedOn])).toEqual([
+      ['tx016', 16, '2026-11-01'],
+      ['tx017', 2, '2026-12-30'],
+    ]);
+  });
+
   it('報告：每篇幾行、用到幾個句子、哪些句子用了不只一次', () => {
     const twice: TextSeed[] = [...SEEDS, { id: 'tx003', title: '再一次', kind: 'prose', level: 1, lines: [{ from: 's001' }] }];
     const { report } = build(twice);
@@ -125,8 +137,8 @@ describe('buildTexts', () => {
   });
 });
 
-describe('德文第一批的組稿表', () => {
-  // 只看組稿表本身的形狀，所以句子用假的：表裡提到的每個 id 給一句，要拆的給一問一答。
+describe('德文的組稿表', () => {
+  // 只看組稿表本身的形狀，所以句子用假的：表裡提到的每個 id 給一句。
   // 真的句子對不對得上，由 content/de/texts.json 的驗證負責（from 要指到存在的句子）。
   const sentences: SourceSentence[] = DE_TEXT_SEEDS.flatMap((seed) =>
     seed.lines.map((line) =>
@@ -135,48 +147,28 @@ describe('德文第一批的組稿表', () => {
         : { id: line.from, text: 'Satz.', zh: '句子。' },
     ),
   );
-  const { texts, report } = buildTexts({ seeds: DE_TEXT_SEEDS, sentences, addedOn: '2026-12-30' });
+  // 執行那天故意給別的日期：表裡寫了 addedOn，重跑不會變。
+  const { texts, report } = buildTexts({ seeds: DE_TEXT_SEEDS, sentences, addedOn: '2027-06-01' });
 
-  it('17 篇：課本 L1–L10、L12 是第一級，新一期四篇是第二級，我寫的兩篇是第一級', () => {
-    expect(texts).toHaveLength(17);
-    expect(texts.map((t) => t.id)).toEqual(Array.from({ length: 17 }, (_, i) => `tx${String(i + 1).padStart(3, '0')}`));
-    expect(texts.filter((t) => t.level === 2).map((t) => t.title)).toEqual([
-      '新一期 ①② · 情態動詞、動詞加介詞',
-      '新一期 ④ · 我的工作',
-      '新一期 ⑤ · machen 和 weil',
-      '新一期 ⑥ · 興趣與期待',
+  it('只有我寫的兩篇，都是第一級的短文；id、order、日期沿用原本的', () => {
+    expect(texts.map((t) => [t.id, t.title, t.kind, t.level, t.order, t.addedOn])).toEqual([
+      ['tx016', '自我介紹', 'prose', 1, 16, '2026-12-30'],
+      ['tx017', '我的房間', 'prose', 1, 17, '2026-12-30'],
     ]);
-    expect(texts.filter((t) => t.level === 1)).toHaveLength(13);
-    expect(texts.slice(-2).map((t) => t.title)).toEqual(['自我介紹', '我的房間']);
   });
 
-  it('課本的 110 句（tb001–tb110）都用到了，而且每一句只用一次', () => {
-    const used = new Set(texts.flatMap((t) => t.lines.map((l) => l.from)));
-    const textbook = Array.from({ length: 110 }, (_, i) => `tb${String(i + 1).padStart(3, '0')}`);
-    expect(textbook.filter((id) => !used.has(id))).toEqual([]);
+  it('不用課本或講義的句子：content/ 是公開的，那些句子不在裡面', () => {
+    const used = texts.flatMap((t) => t.lines.map((l) => l.from as string));
+    expect(used.filter((id) => !/^s\d+$/.test(id))).toEqual([]);
     expect(report.repeated).toEqual([]);
-    expect(report.used).toBe(132);
+    expect(report.used).toBe(22);
   });
 
-  it('我寫的兩篇：自我介紹是 s001–s007，我的房間是 s010–s018 加 s027–s032', () => {
+  it('自我介紹是 s001–s007，我的房間是 s010–s018 加 s027–s032', () => {
     const ids = (title: string) => texts.find((t) => t.title === title)?.lines.map((l) => l.from);
     const s = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `s${String(from + i).padStart(3, '0')}`);
     expect(ids('自我介紹')).toEqual(s(1, 7));
     expect(ids('我的房間')).toEqual([...s(10, 18), ...s(27, 32)]);
-  });
-
-  it('一問一答的 14 句都拆成兩行、兩個不同的說話者，備註只放在其中一行', () => {
-    const pairs = ['tb017', 'tb018', 'tb021', 'tb022', 'tb023', 'tb030', 'tb032', 'tb037', 'tb038', 'tb061', 'tb065', 'tb069', 'tb073', 'tb091'];
-    expect(DE_TEXT_SEEDS.flatMap((seed) => seed.lines.filter((l) => l.split).map((l) => l.from)).sort()).toEqual(pairs);
-    const all = texts.flatMap((t) => t.lines);
-    for (const id of pairs) {
-      const halves = all.filter((l) => l.from === id);
-      expect(halves, id).toHaveLength(2);
-      expect(halves[0]?.speaker, id).toBeTruthy();
-      expect(halves[1]?.speaker, id).toBeTruthy();
-      expect(halves[0]?.speaker, id).not.toBe(halves[1]?.speaker);
-      expect(halves.filter((l) => l.note !== undefined).length, id).toBeLessThanOrEqual(1);
-    }
   });
 
   it('有說話者的篇是 dialogue，沒有的是 prose；每篇都有關鍵字', () => {
@@ -185,6 +177,5 @@ describe('德文第一批的組稿表', () => {
       expect(text.kind, text.id).toBe(speakers.size >= 2 ? 'dialogue' : 'prose');
       expect(text.keywords?.length ?? 0, text.id).toBeGreaterThan(0);
     }
-    expect(texts.filter((t) => t.kind === 'dialogue').map((t) => t.id)).toEqual(['tx001', 'tx002', 'tx003', 'tx004', 'tx005', 'tx006', 'tx007', 'tx008', 'tx009', 'tx011']);
   });
 });

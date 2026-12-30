@@ -378,6 +378,37 @@ describe('文章的畫面', () => {
   });
 });
 
+describe('進度裡有、內容裡已經沒有的題', () => {
+  // 內容拿掉了一題（例如不再公開的課本句），但這台裝置上還留著它的狀態和作答紀錄。
+  async function withGone(): Promise<TestServices> {
+    const s = services();
+    await s.storage.recordAnswer({
+      attempt: attempt('old-1', { itemId: 'tb099', drill: 'de.sentence', ok: false, typed: '', expected: 'Ein alter Satz.' }),
+      state: state('tb099', { due: '2026-12-01', status: 'weak', reps: 0 }),
+    });
+    return s;
+  }
+
+  it('德文首頁照常打開，到期數不算它', async () => {
+    await open(await withGone(), '#/de');
+    expect(screen.getByText('到期 0')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: '句子' })).getByRole('link', { name: /^全部/ })).toBeTruthy();
+  });
+
+  it('錯誤模式照常打開，它的錯題列在「句子」', async () => {
+    await open(await withGone(), '#/de/errors');
+    const rest = screen.getByRole('region', { name: '歸不到模式的練習錯題' });
+    expect(within(rest).getByText(/句子\s+1 次/)).toBeTruthy();
+    expect(within(rest).getByText('Ein alter Satz.')).toBeTruthy();
+  });
+
+  it('舊的連結指名要練它：說這個範圍沒有題目，給一條回去的路', async () => {
+    await open(await withGone(), '#/de/round?drill=de.sentence&ids=tb099');
+    await waitFor(() => expect(screen.getByText('這個範圍裡沒有可以出的題目。')).toBeTruthy());
+    expect(screen.getByRole('link', { name: '回德文' }).getAttribute('href')).toBe('#/de');
+  });
+});
+
 describe('檢視不出題、不寫作答紀錄', () => {
   it('把每個檢視都操作一遍：沒有作答紀錄、沒有回合紀錄、每題狀態沒動', async () => {
     const s = services();

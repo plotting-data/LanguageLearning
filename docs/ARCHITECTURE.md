@@ -85,12 +85,15 @@ core ← storage ← app
 - **text：** `{ id: "tx001", type: "text", title, kind: "dialogue" | "prose", level: 1 | 2, lines: [{ text, zh, speaker?, from?, note? }], keywords? }`。`from` 是來源句的 id。有 `speaker` 的行才算對話：`dialogue` 至少要有兩個說話者，`prose` 不能有 `speaker`。`dialogue` 裡沒寫 `speaker` 的行是旁白或獨白。
 - **`pack.json` 的 `labels` 分組名和連結的條件欄位同名**（`kind`、`sets`、`caseType`、`artType`、`gender`），範圍的顯示名直接查表。
 - **驗證：** `npm run validate:content` 對每個檔跑 zod（多寫的欄位會被擋），再跑跨檔檢查：id 不重複、前綴對、參照對得上、文法卡和錯誤模式互指一致、語序字塊拼得回答案、格題恰好一個 `___`、答案在選項裡、主題存在、連結的每個條件都對得到題目。同一套檢查掛在 `npm test`（`scripts/lib/scripts.test.ts`）和 `npm run build`。
+- **公開的內容不放課本與講義的句子**（第 14 節第 15 點）：`validate:content` 另外擋 `source: "textbook"` 的句子（`scripts/lib/content-fs.ts` 的 `publicContentIssues`）。這條只管 `content/` 這個公開的資料夾；schema 仍然允許這個來源，留給之後不公開的內容用。
 - **型別：** TS 型別全部由 schema 的 `z.infer` 產生。
 - **載入：** `src/content/load.ts` 用 `BASE_URL + 'content/<lang>/<file>.json'` 取檔，只檢查 `pack.json` 的 `schemaVersion`。`ContentService`（`src/app/services/content.ts`）分兩步：
   - `load(lang)`：`pack`、`plan`，加上有 drill 在用的型態。語言首頁和回合只等這些。
   - `loadItems(lang, type)`：其他型態（文法卡、錯誤模式、text），檢視打開時才等。`load()` 完成後會在背景先把它們抓一次，Service Worker 就有離線的版本；背景抓失敗不報錯，用到時再試。
-- **轉換：** `scripts/migrate-de.ts` 讀 `import/de`，套用 `scripts/seeds/de-overrides.json`，驗證、檢查個資，然後寫入 `content/de`。`content/de` 已有檔案時要 `--force`。轉換只是起點，之後 `content/` 才是正本。沒有轉換規則的舊欄位會印出提醒，不會默默不見。它不產生、也不覆寫 `texts.json`（舊資料沒有文章）；驗證時會連已經存在的 `texts.json` 一起驗。
-- **text 第一批：** `scripts/build-de-texts.ts` 照手寫的組稿表（`scripts/seeds/de-texts.ts`：哪幾句、順序、誰講、標題、關鍵字）從 `content/de/sentences.json` 帶入句子，寫出 `content/de/texts.json`，不動其他檔。一問一答的句子（中間有「 — 」）拆成兩行、兩個說話者。同樣只是起點：`texts.json` 已經存在時要 `--force`。
+- **轉換：** `scripts/migrate-de.ts` 讀 `import/de`，套用 `scripts/seeds/` 的兩份表，驗證、檢查個資，然後寫入 `content/de`。`content/de` 已有檔案時要 `--force`。轉換只是起點，之後 `content/` 才是正本。沒有轉換規則的舊欄位會印出提醒，不會默默不見。它不產生、也不覆寫 `texts.json`（舊資料沒有文章）；驗證時會連已經存在的 `texts.json` 一起驗。
+  - `de-exclude.json`：不帶過去的項目，寫法是「檔名 → 條件」，條件和去練連結的 `where` 同一種。現在只有一條：`source` 是 `textbook` 的句子。符合的項目不寫出去，其他項目指到它們的 `sentenceIds`（以及其他 `…Ids` 欄位）一併拿掉。少了這個檔，轉換會停下來。
+  - `de-overrides.json`：要改寫的項目（含個資的，以及原本用講義句當例句的語序題、文法卡、動詞備註）。排除先做，所以改寫表還指到被排除的 id 會直接失敗。
+- **text 的組稿：** `scripts/build-de-texts.ts` 照手寫的組稿表（`scripts/seeds/de-texts.ts`：哪幾句、順序、誰講、標題、關鍵字，也可以寫 `order` 和 `addedOn`）從 `content/de/sentences.json` 帶入句子，寫出 `content/de/texts.json`，不動其他檔。一問一答的句子（中間有「 — 」）拆成兩行、兩個說話者。同樣只是起點：`texts.json` 已經存在時要 `--force`。組稿表現在只有我寫的兩篇（`tx016`、`tx017`），重跑的結果和 `texts.json` 相同。
 - **舊進度：** `scripts/migrate-de-progress.ts` 把 `import/de/progress.json` 轉成站的匯入檔 `out/de-progress.import.json`，見第 6 節。
 
 ## 4. 使用者資料模型
@@ -381,7 +384,7 @@ hash 路由（GitHub Pages 沒有 SPA fallback，這樣 deep link 不會 404）�
 | `#/de/round?src=due` | 今天的複習一輪 |
 | `#/de/round?drill=de.noun&theme=furniture,objects` | 指定範圍的一輪 |
 | `#/de/texts` | 文章清單，分兩級 |
-| `#/de/text/tx001?mode=listen` | 一篇文章。`mode`：`read`（預設）、`listen`、`retell`、`speak` |
+| `#/de/text/tx016?mode=listen` | 一篇文章。`mode`：`read`（預設）、`listen`、`retell`、`speak` |
 | `#/de/sentences?source=own` | 句子庫。`source`：`own`、`textbook`，不寫是全部 |
 | `#/de/grammar?family=語序` | 文法卡。`family` 篩家族，`ids` 指定幾張 |
 | `#/de/errors` | 錯誤模式 |
@@ -401,7 +404,7 @@ hash 路由（GitHub Pages 沒有 SPA fallback，這樣 deep link 不會 404）�
 
 | 檢視 | 內容 | 會寫入的東西 |
 | --- | --- | --- |
-| 句子庫 `SentenceLibrary` | 我寫的／課本（依課分組）。每句可播音；展開看原句、為什麼改、錯誤分類、備註。每組有「去練」 | 無 |
+| 句子庫 `SentenceLibrary` | 我寫的／課本（依課分組）。每句可播音；展開看原句、為什麼改、錯誤分類、備註。每組有「去練」。公開的內容裡現在沒有課本句（第 14 節第 15 點），「課本」那一組是空的 | 無 |
 | 文法卡 `GrammarCards` | 依家族篩選。規則一直看得到；展開看說明、例句（可播音）、相關的錯誤模式。有連結的卡有「去練」 | 無 |
 | 錯誤模式 `ErrorPatterns` | 一張表：每個模式在對話批改錯幾次、在練習錯幾次。歸不到模式的練習錯題依練習另外列 | 無 |
 | 週計畫 `PlanChecklist` | 分段的打勾清單與每日加練 | `packState`（`kind: 'plan'`、`id: 'main'`、`value: { done }`） |
@@ -468,15 +471,26 @@ hash 路由（GitHub Pages 沒有 SPA fallback，這樣 deep link 不會 404）�
 2026-12-30 驗收 1A 之後、開始 1B 之前確認：
 
 8. **句子練習：** 加一個，自己判對錯。看中文句意（之後有 `cue` 就用 `cue`）→ 說或打出德文 → 看答案 → 自己按對或錯。
-9. **text 第一批：** 句組也收，17 篇，分兩級：課本 L1–L12 和我寫的兩篇是第一級，新一期講義是第二級。課本裡 14 句一問一答拆成兩個說話者的對話。
+9. **text 第一批：** 句組也收，17 篇，分兩級：課本 L1–L12 和我寫的兩篇是第一級，新一期講義是第二級。課本裡 14 句一問一答拆成兩個說話者的對話。（課本與講義的 15 篇後來從公開的內容拿掉，見第 15 點。）
 10. **錯誤模式：** 在 `errors.json` 的模式上加比對規則（`match`），把練習錯題歸到模式。同一張表列出對話批改與練習各錯幾次；歸不到的依練習另外列。
 11. **週計畫驗收文字裡的「2 秒內答」：** 原樣顯示，使用者自己判斷後打勾，站不計時。
 
 2026-12-30 1B 實作完成後，使用者過目定稿：
 
-12. **text 第一批的組稿：** 17 篇的分篇、標題、行的順序、說話者、關鍵字，照 `content/de/texts.json` 現在的樣子。說話者用 A、B、C 標，不用人名；除了那 14 句一問一答，其他行是誰講的是組稿時判斷的。「我的房間」照指定的範圍，留著 s012。
+12. **text 第一批的組稿：** 17 篇的分篇、標題、行的順序、說話者、關鍵字，照 `content/de/texts.json` 當時的樣子。說話者用 A、B、C 標，不用人名；除了那 14 句一問一答，其他行是誰講的是組稿時判斷的。「我的房間」照指定的範圍，留著 s012。（現在公開的只剩我寫的兩篇，見第 15 點。）
 13. **錯誤模式第一批的比對規則：** 八條（e01、e03–e09），只寫「練習裡答錯，多半就是這個模式」的；其他 11 個模式不寫。語序的規則用 `ids` 指定題目，加新的語序題時要看要不要加進去。
 14. **`plan.json` 的 `notes`：** 改寫成和「驗收勾完才進下一段」一致的說明，拿掉「不要連兩天完全沒碰」和「之前沒勾的會一直標出來」這兩句。
+
+2026-12-30 學習設計複核時確認：
+
+15. **課本與講義的句子不公開：** 課本的關鍵句和老師自編講義的句子，不放進公開的 `content/`。
+    - 當天從 `content/de` 拿掉：110 句（`tb001`–`tb110`：課本 91 句、講義 19 句）、只由它們組成的 15 篇文章（`tx001`–`tx015`），以及名詞、動詞裡指到它們的 `sentenceIds`。
+    - 語序題（`o038`–`o041`）、文法卡（`g48`–`g54`）、動詞備註（`v088`–`v090`、`v101`）裡沿用講義句的例句，換成自己編的，教同一個文法點。
+    - 哪本書都有的日常短句（例如 `Ich habe keine Zeit.`），即使和課本句相同也留著。
+    - 之後放進要登入的雲端，還沒做。拿掉的內容留在本機的 `out/de-private-pack.json`（`out/` 不進 git）。git 歷史沒有改寫。
+    - 會擋住它們回來的地方：`validate:content`（第 3 節）、轉換的排除規則 `scripts/seeds/de-exclude.json`、只剩兩篇的組稿表。
+    - 程式不動：schema 的 `source: "textbook"`、句子庫的「課本」篩選、句子練習的 `source`／`lesson` 範圍都留著，等內容從雲端回來時用。`tb001`–`tb110` 和 `tx001`–`tx015` 這些 id 不給別的內容用。
+    - 使用者裝置上這些題的狀態與作答紀錄不動。內容裡沒有的題不算到期、不會被抽到，錯誤模式照樣統計得到（`src/app/services/round-mixed.test.ts`）；網址指到拿掉的文章會顯示「沒有這一篇文章」。
 
 沿用的預設：
 
@@ -510,6 +524,7 @@ hash 路由（GitHub Pages 沒有 SPA fallback，這樣 deep link 不會 404）�
 | Phase 3 日文：必背子集 | 項目的 `sets` |
 | Phase 3 日文：數字聽力反應題 | `DrillLogic.input`、`say(q, 'prompt')` |
 | AI 情境對話與批改 | `AiAdapter { available(); converse(); correct() }`，介面未建檔 |
+| 不公開的內容（課本、講義的句子與文章）登入後從雲端載入 | 句子的 `source: "textbook"`、句子庫的來源篩選；`tb001`–`tb110`、`tx001`–`tx015` 的 id 保留 |
 
 ## 16. 對回 LEARNING.md
 

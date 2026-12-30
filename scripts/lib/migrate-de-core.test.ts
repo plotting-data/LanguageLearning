@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { validateDe } from '../../src/packs/de/schema';
-import { formatReport, migrateDe, serializeDe, type MigrateInput } from './migrate-de-core';
+import { formatReport, migrateDe, serializeDe, type ExcludeRules, type MigrateInput } from './migrate-de-core';
 
 // 轉換腳本的測試。用的是照舊資料形狀編的小份假資料，不依賴 import/（它不進 git）。
 
@@ -310,6 +312,99 @@ describe('改寫表（含個資的項目）', () => {
     const input = fixture();
     input.overrides = { s001: { id: 's002' } };
     expect(() => migrateDe(input)).toThrow();
+  });
+});
+
+describe('排除規則（不放進公開 content/ 的項目）', () => {
+  const TEXTBOOK: ExcludeRules = { sentences: { source: 'textbook' } };
+
+  /** 假資料裡讓兩個名詞、一個動詞指到課本句 tb001。 */
+  function linked(): MigrateInput {
+    const input = fixture();
+    const item = (id: string) => input.items.find((i) => i.id === id) as Row;
+    item('n001').sentenceIds = ['s001', 'tb001'];
+    item('n002').sentenceIds = ['tb001'];
+    item('v002').sentenceIds = ['tb001'];
+    return input;
+  }
+
+  it('沒有規則就全部照轉', () => {
+    const { files, report } = run({ ...linked(), exclude: {} });
+    expect((files.sentences as Row[]).map((s) => s.id)).toEqual(['s001', 'tb001']);
+    expect(report.excluded).toEqual({});
+    expect(report.unlinked).toEqual({});
+  });
+
+  it('符合條件的項目不寫出去，連原文都不留', () => {
+    const { files, report } = run({ ...linked(), exclude: TEXTBOOK });
+    expect((files.sentences as Row[]).map((s) => s.id)).toEqual(['s001']);
+    expect(report.excluded).toEqual({ sentences: ['tb001'] });
+    expect(report.counts.sentences).toBe(1);
+    const written = Object.values(serializeDe(files)).join('\n');
+    expect(written).not.toContain('tb001');
+    expect(written).not.toContain('Wie heißen Sie?');
+    expect(written).not.toContain('"textbook"');
+  });
+
+  it('其他項目指到它們的 sentenceIds 一併拿掉；整個陣列空了就不寫這個欄位', () => {
+    const { files, byId, report } = run({ ...linked(), exclude: TEXTBOOK });
+    expect(byId('nouns', 'n001').sentenceIds).toEqual(['s001']);
+    expect(byId('nouns', 'n002')).not.toHaveProperty('sentenceIds');
+    expect(byId('verbs', 'v002')).not.toHaveProperty('sentenceIds');
+    // 沒指到被排除項目的，原樣留著。
+    expect(byId('verbs', 'v001').sentenceIds).toEqual(['s001']);
+    expect(report.unlinked).toEqual({ 'nouns.sentenceIds': 2, 'verbs.sentenceIds': 1 });
+    expect(validate(files).issues).toEqual([]);
+  });
+
+  it('條件和「去練」連結的 where 同一種寫法：可以列好幾個值，寫好幾個條件就是都要符合', () => {
+    const input = linked();
+    input.items.push({ id: 'tb002', type: 'sentence', de: 'Guten Tag!', zh: '你好！', source: 'textbook', points: [], lesson: 'L2', order: 102, ...COMMON });
+    const ids = (exclude: ExcludeRules) => (run({ ...input, exclude }).files.sentences as Row[]).map((s) => s.id);
+    expect(ids({ sentences: { lesson: ['L1', 'L2'] } })).toEqual(['s001']);
+    expect(ids({ sentences: { source: 'textbook', lesson: 'L2' } })).toEqual(['s001', 'tb001']);
+  });
+
+  it('其他參照欄位也一樣處理（grammarIds）；連結裡的 ids 不自動改，交給驗證擋', () => {
+    const { files, byId, report } = run({ ...fixture(), exclude: { grammar: { family: '語序' } } });
+    expect(report.excluded).toEqual({ grammar: ['g01'] });
+    expect(byId('orders', 'o001')).not.toHaveProperty('grammarIds');
+    expect(byId('errors', 'e01')).not.toHaveProperty('grammarIds');
+    expect(report.unlinked).toEqual({ 'orders.grammarIds': 1, 'errors.grammarIds': 1 });
+    // 週計畫的兩個連結還指著 g01 和它的家族：轉換不會默默改掉連結，驗證會指出來。
+    expect(validate(files).issues.map((i) => `${i.file} ${i.id} ${i.path}`)).toEqual([
+      'plan.json w2.g1 link.ids',
+      'plan.json w2.g2 link.family',
+    ]);
+  });
+
+  it('改寫表還指到被排除的 id：直接失敗，不會默默沒作用', () => {
+    const input = linked();
+    input.overrides = { tb001: { zh: '請問貴姓？' } };
+    expect(() => migrateDe({ ...input, exclude: TEXTBOOK })).toThrow(/tb001/);
+  });
+
+  it('規則寫錯會直接失敗：不是這支轉換產生的檔、沒寫條件', () => {
+    expect(() => migrateDe({ ...fixture(), exclude: { texts: { level: '1' } } })).toThrow(/texts/);
+    expect(() => migrateDe({ ...fixture(), exclude: { pack: { lang: 'de' } } as unknown as ExcludeRules })).toThrow(/pack/);
+    expect(() => migrateDe({ ...fixture(), exclude: { sentences: {} } })).toThrow(/sentences.*條件/);
+  });
+
+  it('報告：排除了哪些、哪些欄位拿掉了指到它們的 id', () => {
+    const text = formatReport(run({ ...linked(), exclude: TEXTBOOK }).report);
+    expect(text).toContain('照排除規則沒帶過去');
+    expect(text).toContain('sentences.json  1 筆（tb001）');
+    expect(text).toContain('nouns.sentenceIds  2 筆拿掉了指到它們的 id');
+    expect(text).toContain('轉出 15 筆');
+    expect(formatReport(run().report)).not.toContain('照排除規則沒帶過去');
+  });
+
+  it('repo 裡的規則（scripts/seeds/de-exclude.json）：課本與講義來源的句子不進 content/', () => {
+    const rules = JSON.parse(readFileSync(resolve('scripts/seeds/de-exclude.json'), 'utf8')) as ExcludeRules;
+    expect(rules).toEqual({ sentences: { source: 'textbook' } });
+    const { files } = run({ ...linked(), exclude: rules });
+    expect((files.sentences as Row[]).some((s) => s.source === 'textbook')).toBe(false);
+    expect(validate(files).issues).toEqual([]);
   });
 });
 

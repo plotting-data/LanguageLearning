@@ -5,7 +5,7 @@ import { useEffect, useState } from 'preact/hooks';
 //   #/de                      德文首頁
 //   #/de/round?src=due        今天的複習
 //   #/de/texts                文章清單
-//   #/de/text/tx001?mode=listen   一篇文章（read、listen、retell、speak）
+//   #/de/text/tx016?mode=listen   一篇文章（read、listen、retell、speak）
 //   #/de/sentences?source=own 句子庫
 //   #/de/grammar?family=語序  文法卡
 //   #/de/errors               錯誤模式

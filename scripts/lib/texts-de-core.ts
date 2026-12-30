@@ -26,6 +26,10 @@ export interface TextSeed {
   level: TextItem['level'];
   /** 重述時給的關鍵字。 */
   keywords?: readonly string[];
+  /** 排序。沒寫就照在表裡的位置（從 1 起）。表裡的篇不是從頭連號時要寫。 */
+  order?: number;
+  /** 加入的日期。沒寫就用執行時給的那一天。 */
+  addedOn?: string;
   lines: readonly TextSeedLine[];
 }
 
@@ -40,7 +44,7 @@ export interface SourceSentence {
 export interface BuildTextsInput {
   seeds: readonly TextSeed[];
   sentences: readonly SourceSentence[];
-  /** 寫進每一篇的 addedOn。 */
+  /** 組稿表沒寫 addedOn 的篇用這一天。 */
   addedOn: string;
 }
 
@@ -129,8 +133,8 @@ export function buildTexts(input: BuildTextsInput): BuildTextsOutput {
       level: seed.level,
       lines,
       ...(seed.keywords && seed.keywords.length > 0 ? { keywords: [...seed.keywords] } : {}),
-      order: index + 1,
-      addedOn: input.addedOn,
+      order: seed.order ?? index + 1,
+      addedOn: seed.addedOn ?? input.addedOn,
       rev: 1,
     };
   });

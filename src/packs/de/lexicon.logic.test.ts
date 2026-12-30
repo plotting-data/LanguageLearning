@@ -66,9 +66,9 @@ describe('拿真的句子來查', () => {
   });
 
   it('反身動詞：只比對動詞本身，原形顯示 sich …', () => {
-    expect(look('entspanne', 'Nach der Arbeit entspanne ich mich.')).toEqual(['sich entspannen｜放鬆｜ich']);
+    expect(look('entspanne', 'Am Wochenende entspanne ich mich.')).toEqual(['sich entspannen｜放鬆｜ich']);
     expect(look('entspannen', 'Ich möchte mich entspannen.')).toEqual(['sich entspannen｜放鬆｜原形、wir、sie']);
-    expect(look('mich', 'Nach der Arbeit entspanne ich mich.')).toEqual([]);
+    expect(look('mich', 'Am Wochenende entspanne ich mich.')).toEqual([]);
   });
 
   it('反身又可分（sich vorstellen）：代名詞不算，前綴要在', () => {

@@ -14,6 +14,15 @@ npm run validate:content
 
 本機的 `import/private-strings.txt` 列了不能出現的字串（一行一個），`validate:content` 會擋。想多擋什麼就加一行。
 
+### 課本與講義的原句不放
+
+課本的句子和老師自編講義的句子，不放進 `content/`（2026-12-30 的決定，見 ARCHITECTURE.md 第 14 節第 15 點）。它們之後會放在要登入的雲端，不在這個資料夾。
+
+- 不加 `source: "textbook"` 的句子。`validate:content` 會擋。
+- 文法卡的例句、語序題、格填空、備註、文章的行，都自己造句。不要照抄課本或講義，也不要只改一兩個字；要教同一個文法點，就換一個情境重寫。這一條程式檢查不出來，要靠寫的人注意。
+- 哪本書都有的日常短句（`Ich habe keine Zeit.`、`Wie alt bist du?`）不在此限。
+- `tb001`–`tb110` 和 `tx001`–`tx015` 是拿掉的那些句子與文章的 id，不要拿來編新的項目。
+
 ## 檔案格式
 
 - 一個型態一個檔，最外層是陣列，**一筆一行**。例外是 `texts.json`：文章一筆很長，所以每篇展開，裡面的 `lines` 一行一句。
@@ -42,7 +51,7 @@ npm run validate:content
 | `orders.json` | `o` | `tokens`、`answer`、`alt`、`hint`、`zh`、`grammarIds` |
 | `times.json` | `tm` | `display`、`answer`、`alt`、`hint`、`say` |
 | `numbers.json` | `nm` | `display`、`answer`、`alt`、`say` |
-| `sentences.json` | `s`（我寫的）、`tb`（課本） | `text`、`zh`、`source`、`tags`、`lesson`、`written`、`original`、`why`、`errorIds`、`cue` |
+| `sentences.json` | `s`（我寫的）。`tb` 是課本與講義的句子，不放在這裡 | `text`、`zh`、`source`、`tags`、`lesson`、`written`、`original`、`why`、`errorIds`、`cue` |
 | `grammar.json` | `g` | `title`、`rule`、`body`、`examples`、`family`、`lesson`、`level`、`link`、`errorIds` |
 | `errors.json` | `e` | `label`、`family`、`rule`、`tip`、`examples`、`grammarIds`、`match` |
 | `texts.json` | `tx` | `title`、`kind`（`dialogue` `prose`）、`level`（`1` `2`）、`lines`、`keywords` |
@@ -72,6 +81,7 @@ npm run validate:content
   - 念的字和 `answer` 一樣就不寫 `say`。
 - **句子**
   - 對話批改後的句子：`source: "own"`，`text` 是改好的，`original` 是我原本寫的，`why` 是為什麼改，`errorIds` 指到錯誤模式。
+  - `source: "textbook"`（課本、講義）的句子不放進來，見上面的「課本與講義的原句不放」。
   - `tags` 優先用 `pack.json` 裡 `tags` 的鍵；沒有的直接寫中文或原字，會原樣顯示。
   - 新句子進來時，順手把用到的名詞、動詞的 `sentenceIds` 補上。
 - **錯誤模式**
@@ -103,7 +113,7 @@ npm run validate:content
 | `de.noun` | `theme`、`gender` |
 | `de.verb` | `kind`、`sets` |
 | `de.case` | `caseType`、`artType`、`gender` |
-| `de.sentence` | `source`（`own` `textbook`）、`lesson` |
+| `de.sentence` | `source`、`lesson`。公開的內容裡現在只有 `own` 的句子，能用的只有 `{"source": "own"}` |
 | `de.order`、`de.time`、`de.number` | 沒有 |
 
 - 條件的值可以是一個字串，或一個陣列（符合其中一個就算）。
@@ -137,8 +147,8 @@ npm run validate:content
 
 | 指令 | 做什麼 |
 | --- | --- |
-| `npm run migrate:de` | `import/de` 的題庫 → `content/de`（不含 `texts.json`） |
-| `npm run texts:de` | 照 `scripts/seeds/de-texts.ts` 的組稿表，從 `content/de/sentences.json` 組出 `content/de/texts.json`。加 `--list` 只印出每篇的標題與句子 |
+| `npm run migrate:de` | `import/de` 的題庫 → `content/de`（不含 `texts.json`；課本與講義來源的句子不帶） |
+| `npm run texts:de` | 照 `scripts/seeds/de-texts.ts` 的組稿表（現在只有我寫的兩篇），從 `content/de/sentences.json` 組出 `content/de/texts.json`。加 `--list` 只印出每篇的標題與句子 |
 | `npm run migrate:de:progress` | `import/de/progress.json` → `out/de-progress.import.json`，在站裡用「設定 → 匯入… → 合併」接回來。`out/` 不進 git |
 
 `migrate:de` 和 `texts:de` 在目標檔已經存在時要加 `--force` 才會覆寫，而且會蓋掉你手改的內容。
@@ -161,11 +171,20 @@ npm run validate:content
 | 週計畫的日期、目前第幾週、每週摘要字串 | 不帶 |
 | `_version`、`_updatedAt` | 不帶 |
 | 頁面裡寫死的標籤顯示名、格填空預設選項、五個核心動詞 | `pack.json`，以及動詞的 `sets` |
+| 課本與講義來源的句子（`source` 是 `textbook`） | 不帶，見下面的排除規則 |
 
-含個資的項目在轉換時改寫，規則記在 `scripts/seeds/de-overrides.json`：
+不公開的項目在轉換時排除，規則記在 `scripts/seeds/de-exclude.json`：
+
+```json
+{ "sentences": { "source": "textbook" } }
+```
+
+鍵是檔名，值是條件，寫法和連結的 `where` 一樣。符合的項目不會寫進 `content/`；名詞、動詞裡指到它們的 `sentenceIds` 一併拿掉，整個陣列空了就不寫這個欄位。少了這個檔，轉換會停下來。
+
+要改寫的項目記在 `scripts/seeds/de-overrides.json`：含個資的，以及原本拿講義句當例句的語序題、文法卡、動詞備註。
 
 ```json
 { "s005": { "text": "…", "zh": "…" } }
 ```
 
-鍵是 id，值是要換掉的欄位（用新的欄位名）。值寫 `null` 是拿掉那個欄位。
+鍵是 id，值是要換掉的欄位（用新的欄位名）。值寫 `null` 是拿掉那個欄位。排除先做，所以這張表不能指到被排除的 id。
