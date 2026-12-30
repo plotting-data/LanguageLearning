@@ -1,0 +1,69 @@
+import '@fontsource/ibm-plex-sans/latin-400.css';
+import '@fontsource/ibm-plex-sans/latin-600.css';
+import '@fontsource/newsreader/latin-400.css';
+import '@fontsource/newsreader/latin-500.css';
+import '@fontsource/newsreader/latin-600.css';
+import '../ui/tokens.css';
+import '../ui/base.css';
+
+import { render } from 'preact';
+import { systemClock } from '../core/day';
+import { systemRng } from '../core/rng';
+import { browserSpeechEnv, createTts } from '../speech/tts';
+import { openIdbStorage } from '../storage/idb';
+import { App } from './App';
+import { AppContext, type AppServices } from './context';
+import { setupPwa } from './pwa';
+import { createContentService } from './services/content';
+
+function newId(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  // 舊一點的瀏覽器沒有 randomUUID。
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function boot(root: HTMLElement): Promise<void> {
+  const update = setupPwa();
+
+  let services: AppServices;
+  try {
+    const storage = await openIdbStorage();
+    services = {
+      storage,
+      tts: createTts(browserSpeechEnv()),
+      content: createContentService(import.meta.env.BASE_URL, (url, init) => fetch(url, init)),
+      clock: systemClock,
+      rng: systemRng,
+      newId,
+      version: __APP_VERSION__,
+      builtAt: __BUILD_TIME__,
+      update,
+    };
+  } catch (error) {
+    render(
+      <div class="page">
+        <p class="notice bad">
+          這個瀏覽器現在不能存資料，所以沒辦法使用。如果開著無痕模式，請關掉再試。
+          <br />
+          <span class="small">{error instanceof Error ? error.message : String(error)}</span>
+        </p>
+      </div>,
+      root,
+    );
+    return;
+  }
+
+  // 請瀏覽器不要在空間不夠時清掉這裡的資料。不保證會答應。
+  void navigator.storage?.persist?.().catch(() => undefined);
+
+  render(
+    <AppContext.Provider value={services}>
+      <App />
+    </AppContext.Provider>,
+    root,
+  );
+}
+
+const root = document.getElementById('app');
+if (root) void boot(root);

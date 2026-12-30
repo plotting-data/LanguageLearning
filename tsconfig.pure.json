@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": []
+  },
+  "include": [
+    "src/core",
+    "src/content/schema",
+    "src/content/version.ts",
+    "src/packs/**/schema.ts",
+    "src/packs/**/consts.ts",
+    "src/packs/**/*.logic.ts",
+    "src/storage/adapter.ts",
+    "src/storage/memory.ts",
+    "src/storage/export-schema.ts"
+  ],
+  "exclude": ["**/*.test.ts", "**/*.test.tsx"]
+}

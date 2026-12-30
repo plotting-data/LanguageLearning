@@ -1,0 +1,175 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { countIssues, formatIssue, readPackDir, validateContentDir } from './content-fs';
+import { formatInline, formatItems, formatObject } from './json-format';
+import { findPrivate, readPrivateList, scanPrivate } from './private';
+
+const temps: string[] = [];
+function tempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'langapp-test-'));
+  temps.push(dir);
+  return dir;
+}
+afterAll(() => {
+  for (const dir of temps) rmSync(dir, { recursive: true, force: true });
+});
+
+describe('content/ 的 JSON 排版', () => {
+  it('一筆寫成一行，冒號和逗號後面有空格', () => {
+    expect(formatInline({ id: 'n001', tags: ['a', 'b'], forms: { ich: 'bin' }, n: 1, ok: true })).toBe(
+      '{"id": "n001", "tags": ["a", "b"], "forms": {"ich": "bin"}, "n": 1, "ok": true}',
+    );
+  });
+
+  it('undefined 的欄位不寫出來', () => {
+    expect(formatInline({ a: 1, b: undefined })).toBe('{"a": 1}');
+  });
+
+  it('項目陣列一筆一行', () => {
+    expect(formatItems([{ id: 'a' }, { id: 'b' }])).toBe('[\n{"id": "a"},\n{"id": "b"}\n]\n');
+    expect(formatItems([])).toBe('[]\n');
+  });
+
+  it('物件檔展開到指定的層數；只有基本值的陣列寫成一行', () => {
+    const text = formatObject({ name: '德文', themes: [{ id: 'a', label: '甲' }], list: ['x', 'y'], empty: {} }, 2);
+    expect(text).toBe('{\n  "name": "德文",\n  "themes": [\n    {"id": "a", "label": "甲"}\n  ],\n  "list": ["x", "y"],\n  "empty": {}\n}\n');
+    expect(JSON.parse(text)).toEqual({ name: '德文', themes: [{ id: 'a', label: '甲' }], list: ['x', 'y'], empty: {} });
+  });
+
+  it('德文和中文原樣寫出，不轉成 \\u 碼', () => {
+    expect(formatInline({ de: 'Stühle', zh: '椅子' })).toBe('{"de": "Stühle", "zh": "椅子"}');
+  });
+});
+
+describe('個資檢查', () => {
+  it('不分大小寫', () => {
+    expect(findPrivate('ich arbeite bei EXAMPLECORP.', ['ExampleCorp'])).toEqual(['ExampleCorp']);
+  });
+
+  it('四個字以下的要整個字才算，不然雜湊檔名很容易誤中', () => {
+    expect(findPrivate('index-a3xyzc91.js', ['XYZ'])).toEqual([]);
+    expect(findPrivate('bei XYZ.', ['XYZ'])).toEqual(['XYZ']);
+    expect(findPrivate('我在XYZ工作', ['XYZ'])).toEqual(['XYZ']);
+    expect(findPrivate('"bei XYZ"', ['xyz'])).toEqual(['xyz']);
+  });
+
+  it('五個字以上的出現在任何地方都算', () => {
+    expect(findPrivate('Beispielnames Buch', ['Beispielname'])).toEqual(['Beispielname']);
+  });
+
+  it('清單：一行一個，# 是註解，空行不算', () => {
+    const dir = tempDir();
+    const path = join(dir, 'private.txt');
+    writeFileSync(path, '# 說明\n\nBeispielname\n  XYZ  \n');
+    expect(readPrivateList(path)).toEqual(['Beispielname', 'XYZ']);
+    expect(readPrivateList(join(dir, 'nope.txt'))).toBeUndefined();
+  });
+
+  it('掃資料夾：回報哪個檔中了清單的第幾項，不印出字串本身', () => {
+    const dir = tempDir();
+    mkdirSync(join(dir, 'de'));
+    writeFileSync(join(dir, 'de', 'sentences.json'), '[{"text": "Ich bin Beispielname."}]');
+    writeFileSync(join(dir, 'de', 'nouns.json'), '[{"de": "Tisch"}]');
+    writeFileSync(join(dir, 'image.png'), 'Beispielname');
+    const hits = scanPrivate(dir, ['XYZ', 'Beispielname']);
+    expect(hits).toEqual([{ file: join(dir, 'de', 'sentences.json'), entries: [2] }]);
+    expect(JSON.stringify(hits.map((h) => h.entries))).not.toContain('Beispielname');
+  });
+});
+
+describe('content/ 的驗證', () => {
+  it('repo 裡的 content/ 全部通過（npm test 也會擋住有問題的內容）', () => {
+    const results = validateContentDir(resolve('content'));
+    const lines = results.flatMap((r) => r.issues.map((issue) => formatIssue(r.lang, issue)));
+    expect(lines).toEqual([]);
+    expect(results.map((r) => r.lang)).toContain('de');
+  });
+
+  it('德文的內容量和舊資料一樣：802 筆，id 都在', () => {
+    const { files } = readPackDir(resolve('content/de'));
+    const count = (name: string) => (files[name] as unknown[]).length;
+    expect({
+      nouns: count('nouns'),
+      verbs: count('verbs'),
+      cases: count('cases'),
+      orders: count('orders'),
+      times: count('times'),
+      numbers: count('numbers'),
+      sentences: count('sentences'),
+      grammar: count('grammar'),
+      errors: count('errors'),
+    }).toEqual({ nouns: 308, verbs: 103, cases: 78, orders: 41, times: 24, numbers: 30, sentences: 144, grammar: 55, errors: 19 });
+    const ids = (name: string) => (files[name] as { id: string }[]).map((x) => x.id);
+    expect(ids('nouns')[0]).toBe('n001');
+    expect(ids('nouns').at(-1)).toBe('n308');
+    expect(ids('sentences').filter((id) => id.startsWith('tb'))).toHaveLength(110);
+    expect(ids('sentences').filter((id) => /^s\d/.test(id))).toHaveLength(34);
+    expect(ids('times')[0]).toBe('tm001');
+    expect(ids('numbers')[0]).toBe('nm001');
+    expect(ids('errors')[0]).toBe('e01');
+    expect(ids('grammar')[0]).toBe('g01');
+  });
+
+  it('壞掉的內容會指出是哪個檔、哪一筆、哪個欄位', () => {
+    const root = tempDir();
+    const de = join(root, 'de');
+    mkdirSync(de);
+    for (const name of ['pack', 'plan', 'nouns', 'verbs', 'cases', 'orders', 'times', 'numbers', 'sentences', 'grammar', 'errors']) {
+      writeFileSync(join(de, `${name}.json`), readFileSync(resolve('content/de', `${name}.json`)));
+    }
+    const nouns = JSON.parse(readFileSync(join(de, 'nouns.json'), 'utf8')) as Record<string, unknown>[];
+    (nouns[0] as Record<string, unknown>).gender = 'x'; // 不存在的性別
+    (nouns[1] as Record<string, unknown>).theme = 'nowhere'; // 不存在的主題
+    (nouns[2] as Record<string, unknown>).tipps = '打錯的欄位名';
+    writeFileSync(join(de, 'nouns.json'), JSON.stringify(nouns));
+    writeFileSync(join(de, 'extra.json'), '[]');
+    writeFileSync(join(de, 'verbs.json'), '{not json');
+
+    const results = validateContentDir(root);
+    const lines = results.flatMap((r) => r.issues.map((issue) => formatIssue(r.lang, issue)));
+    expect(countIssues(results)).toBeGreaterThanOrEqual(5);
+    expect(lines.some((l) => l.includes('nouns.json › n001 › gender'))).toBe(true);
+    expect(lines.some((l) => l.includes('nouns.json › n002 › theme') && l.includes('nowhere'))).toBe(true);
+    expect(lines.some((l) => l.includes('nouns.json › n003'))).toBe(true);
+    expect(lines.some((l) => l.includes('extra.json'))).toBe(true);
+    expect(lines.some((l) => l.includes('verbs.json') && l.includes('JSON'))).toBe(true);
+  });
+
+  it('跨檔檢查：指到不存在的句子、語序字塊拼不回答案、格題的答案不在選項裡', () => {
+    const root = tempDir();
+    const de = join(root, 'de');
+    mkdirSync(de);
+    const load = (name: string) => JSON.parse(readFileSync(resolve('content/de', `${name}.json`), 'utf8')) as Record<string, unknown>[];
+    const data: Record<string, unknown> = {};
+    for (const name of ['pack', 'plan', 'nouns', 'verbs', 'cases', 'orders', 'times', 'numbers', 'sentences', 'grammar', 'errors']) data[name] = load(name);
+
+    (data.nouns as Record<string, unknown>[])[0]!.sentenceIds = ['s999'];
+    (data.orders as Record<string, unknown>[])[0]!.answer = 'Das passt nicht.';
+    (data.cases as Record<string, unknown>[])[0]!.answer = 'dessen';
+    (data.cases as Record<string, unknown>[])[1]!.template = 'Ohne Lücke.';
+    for (const [name, value] of Object.entries(data)) writeFileSync(join(de, `${name}.json`), JSON.stringify(value));
+
+    const lines = validateContentDir(root).flatMap((r) => r.issues.map((issue) => formatIssue(r.lang, issue)));
+    expect(lines.some((l) => l.includes('nouns.json › n001 › sentenceIds') && l.includes('s999'))).toBe(true);
+    expect(lines.some((l) => l.includes('orders.json › o001 › tokens'))).toBe(true);
+    expect(lines.some((l) => l.includes('cases.json › c001 › answer'))).toBe(true);
+    expect(lines.some((l) => l.includes('cases.json › c002 › template'))).toBe(true);
+    expect(lines).toHaveLength(4);
+  });
+
+  it('還沒登記驗證器的語言資料夾會被擋', () => {
+    const root = tempDir();
+    mkdirSync(join(root, 'fr'));
+    mkdirSync(join(root, 'es'));
+    const results = validateContentDir(root);
+    expect(results.map((r) => r.lang).sort()).toEqual(['es', 'fr']);
+    expect(countIssues(results)).toBe(2);
+  });
+
+  it('沒有 content 資料夾、或是空的，都算失敗', () => {
+    expect(countIssues(validateContentDir(join(tempDir(), 'nope')))).toBe(1);
+    expect(countIssues(validateContentDir(tempDir()))).toBe(1);
+  });
+});

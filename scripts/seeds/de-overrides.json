@@ -1,0 +1,57 @@
+{
+  "s001": {
+    "text": "Ich bin Mia.",
+    "zh": "我是 Mia。"
+  },
+  "s005": {
+    "text": "Ich arbeite in Taiwan bei einer Firma.",
+    "zh": "我在台灣的一家公司工作。",
+    "original": "Ich arbeit im Taiwan bei einer Firma."
+  },
+  "o003": {
+    "tokens": ["Ich", "arbeite", "bei einer Firma."],
+    "answer": "Ich arbeite bei einer Firma.",
+    "zh": "我在一家公司工作。"
+  },
+  "s003": {
+    "text": "Ich bin achtundzwanzig Jahre alt.",
+    "zh": "我 28 歲。",
+    "original": "Ich habe achtundzwanzig ans."
+  },
+  "e12": {
+    "rule": "年齡用 sein:Ich bin 28 Jahre alt。餓、渴才用 haben:Ich habe Hunger / Durst。",
+    "examples": [
+      {"wrong": "Ich habe achtundzwanzig ans", "right": "Ich bin achtundzwanzig Jahre alt", "date": "2026-09-02"}
+    ]
+  },
+  "e17": {
+    "examples": [
+      {"wrong": "Deutsh", "right": "Deutsch", "date": "2026-09-02"},
+      {"wrong": "achtundzwangzig", "right": "achtundzwanzig", "date": "2026-09-02"},
+      {"wrong": "twei", "right": "zwei", "date": "2026-09-15"},
+      {"wrong": "sine", "right": "eine", "date": "2026-09-16"},
+      {"wrong": "Kaffe", "right": "Kaffee", "date": "2026-09-21"},
+      {"wrong": "enien Kochen", "right": "einen Kuchen", "date": "2026-09-21"},
+      {"wrong": "English", "right": "Englisch", "date": "2026-09-02"},
+      {"wrong": "Geldgröse", "right": "Geldbörse", "date": "2026-09-22"},
+      {"wrong": "Schlussel", "right": "Schlüssel", "date": "2026-09-22"},
+      {"wrong": "Schrim", "right": "Schirm", "date": "2026-09-22"},
+      {"wrong": "Feurenzeug", "right": "Feuerzeug", "date": "2026-09-22"}
+    ]
+  },
+  "g22": {
+    "rule": "年齡用 sein:Ich bin 28 Jahre alt。餓、渴、有空用 haben:Ich habe Hunger / Durst / Zeit。",
+    "body": "中文說「有 28 歲」、英文說 I am hungry,德文都反過來。",
+    "examples": [
+      {"text": "Ich bin achtundzwanzig Jahre alt.", "zh": "我 28 歲。"},
+      {"text": "Ich habe Hunger.", "zh": "我餓了。"},
+      {"text": "Ich habe keine Zeit.", "zh": "我沒空。"}
+    ]
+  },
+  "n133": {
+    "note": "Ich bin 28 Jahre alt"
+  },
+  "nm012": {
+    "note": null
+  }
+}

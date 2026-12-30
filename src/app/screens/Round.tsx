@@ -1,0 +1,331 @@
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'preact/hooks';
+import { effectiveOk, isRoundComplete, roundScore } from '../../core/round';
+import type { LangId, Status } from '../../core/types';
+import { useApp } from '../context';
+import { useSettings } from '../hooks';
+import { hashFor } from '../router';
+import type { LoadedPack } from '../services/content';
+import { prepareRound, requestFromQuery, type RoundRequest, type RoundSession } from '../services/round';
+import { ensureDefaultVoice, speakOptions } from '../services/speech';
+import './round.css';
+
+// 一輪練習的畫面：作答 → 回饋 → … → 結算。
+// 這裡是「引擎」的畫面部分：下一題、結算、只重測錯題、標弱／標會、念答案。
+// 這一題怎麼問、怎麼顯示正解，交給 drill 的 render。
+// 沒有計時器、倒數、速度分數。
+
+type Stage =
+  | { kind: 'loading' }
+  | { kind: 'error'; message: string }
+  | { kind: 'empty'; pack: LoadedPack; request: RoundRequest }
+  | { kind: 'active'; pack: LoadedPack; session: RoundSession };
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Record<string, string>> }) {
+  const app = useApp();
+  const { storage, tts, content, clock, rng, newId, update } = app;
+  const [settings] = useSettings();
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
+  const [stage, setStage] = useState<Stage>({ kind: 'loading' });
+  const [, rerender] = useReducer((n: number, _action: number) => n + 1, 0);
+  const [noVoice, setNoVoice] = useState(false);
+  const [saveError, setSaveError] = useState<string>();
+  const startToken = useRef(0);
+  const queryKey = JSON.stringify(query);
+
+  const start = useCallback(
+    async (request: RoundRequest | null) => {
+      const token = ++startToken.current;
+      setStage({ kind: 'loading' });
+      setSaveError(undefined);
+      try {
+        if (!request) throw new Error('看不懂網址裡指定的範圍。');
+        const pack = await content.load(lang);
+        const session = await prepareRound({ storage, clock, rng, newId }, pack, request);
+        if (token !== startToken.current) return;
+        setStage(session ? { kind: 'active', pack, session } : { kind: 'empty', pack, request });
+      } catch (error) {
+        if (token === startToken.current) setStage({ kind: 'error', message: messageOf(error) });
+      }
+    },
+    [content, storage, clock, rng, newId, lang],
+  );
+
+  useEffect(() => {
+    void start(requestFromQuery(JSON.parse(queryKey) as Record<string, string>));
+  }, [start, queryKey]);
+
+  const session = stage.kind === 'active' ? stage.session : undefined;
+  const pack = stage.kind === 'active' || stage.kind === 'empty' ? stage.pack : undefined;
+  const phase = session?.state.phase;
+
+  // 預設 voice 用名字猜一次並記住。voice 清單是非同步來的，來了再猜。
+  useEffect(() => {
+    if (!pack) return;
+    const guess = () => void ensureDefaultVoice(storage, tts, lang, pack.def.speech).catch(() => undefined);
+    guess();
+    return tts.onVoices(guess);
+  }, [pack, storage, tts, lang]);
+
+  // 回合進行中不讓新版重載頁面；結算或離開之後才套用。
+  useEffect(() => {
+    update.setBusy(phase === 'ask' || phase === 'feedback');
+    return () => update.setBusy(false);
+  }, [update, phase]);
+
+  const speak = useCallback(
+    (text: string | null) => {
+      const current = settingsRef.current;
+      if (!text || !current || !pack) return;
+      const result = tts.speakNow(text, speakOptions(current, lang, pack.def.speech));
+      if (result === 'no-voice') setNoVoice(true);
+    },
+    [tts, lang, pack],
+  );
+
+  /**
+   * 使用者送出答案。這個函式是在點擊（或按鍵）的同步呼叫裡跑的：
+   * 先判題、馬上發聲，寫入 IndexedDB 放在背景。順序不能換，iOS 才肯發聲。
+   */
+  const onAnswer = useCallback(
+    (response: unknown) => {
+      const item = session?.current;
+      if (!session || !item || session.state.phase !== 'ask') return;
+      const { saved } = session.answer(response);
+      if (settingsRef.current?.speakAnswer) speak(item.drill.say(item.question, 'answer'));
+      saved.catch((error: unknown) => setSaveError(messageOf(error)));
+      rerender(0);
+    },
+    [session, speak],
+  );
+
+  const onNext = useCallback(() => {
+    if (!session || session.state.phase !== 'feedback') return;
+    session.next();
+    rerender(0);
+  }, [session]);
+
+  const onMark = useCallback(
+    (index: number, mark: Status) => {
+      if (!session) return;
+      session.mark(index, mark).catch((error: unknown) => setSaveError(messageOf(error)));
+      rerender(0);
+    },
+    [session],
+  );
+
+  // 回饋時按 Enter 就是下一題。鍵盤可以一路打下去，手機的鍵盤也不用收。
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' || event.isComposing || event.repeat) return;
+      if (session?.state.phase !== 'feedback') return;
+      event.preventDefault();
+      onNext();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [session, onNext]);
+
+  if (stage.kind === 'loading') {
+    return (
+      <div class="page">
+        <p class="empty">出題中…</p>
+      </div>
+    );
+  }
+
+  if (stage.kind === 'error') {
+    return (
+      <div class="page">
+        <header class="topbar">
+          <a class="back" href={hashFor([lang])}>
+            ‹ 返回
+          </a>
+        </header>
+        <p class="notice bad">{stage.message}</p>
+      </div>
+    );
+  }
+
+  if (stage.kind === 'empty') {
+    return (
+      <div class="page">
+        <header class="topbar">
+          <a class="back" href={hashFor([lang])}>
+            ‹ {stage.pack.def.name}
+          </a>
+        </header>
+        <p class="empty">
+          {stage.request.kind === 'due'
+            ? '今天沒有到期的題目，目前這一段也沒有還沒練過的。'
+            : '這個範圍裡沒有可以出的題目。'}
+        </p>
+        <a class="btn" href={hashFor([lang])}>
+          回{stage.pack.def.name}
+        </a>
+      </div>
+    );
+  }
+
+  const active = stage.session;
+  const state = active.state;
+
+  if (state.phase === 'summary') {
+    return (
+      <Summary
+        lang={lang}
+        pack={stage.pack}
+        session={active}
+        saveError={saveError}
+        onMark={onMark}
+        onRetest={() =>
+          void start({
+            kind: 'retest',
+            items: active.wrongItems(),
+            label: active.source === 'retest' ? active.scopeLabel : `重測 · ${active.scopeLabel}`,
+          })
+        }
+        onAgain={() => void start(requestFromQuery(query))}
+      />
+    );
+  }
+
+  const item = active.current;
+  if (!item) return null;
+  const View = item.drill.render;
+  const verdict = state.phase === 'feedback' ? active.answers[state.index]?.verdict : undefined;
+  const last = isRoundComplete(state);
+
+  return (
+    <div class="page round">
+      <header class="topbar">
+        <a class="back" href={hashFor([lang])} aria-label="離開這一輪">
+          ‹ 離開
+        </a>
+        <span class="title round-label">{active.scopeLabel}</span>
+        <span class="side round-count" aria-label={`第 ${state.index + 1} 題，共 ${state.total} 題`}>
+          {state.index + 1}／{state.total}
+        </span>
+      </header>
+      <main class="stack">
+        {/* key 用 drill：同一種練習連著出時沿用同一個畫面（輸入框不重建），換練習才重建。 */}
+        <View key={item.drill.id} q={item.question} phase={state.phase} verdict={verdict} onAnswer={onAnswer} />
+        {state.phase === 'feedback' && (
+          <div class="row">
+            <button
+              type="button"
+              class="btn icon"
+              aria-label="再念一次"
+              onClick={() => speak(item.drill.say(item.question, 'answer'))}
+            >
+              🔊
+            </button>
+            <button type="button" class="btn pri wide" onClick={onNext}>
+              {last ? '看結算' : '下一題'}
+            </button>
+          </div>
+        )}
+        {noVoice && (
+          <p class="notice">
+            這台裝置沒有{stage.pack.def.name}語音，所以沒有念出來。可以到系統設定下載語音，或在
+            <a href={hashFor(['settings'])}>設定</a>關掉「答完念一次正解」。
+          </p>
+        )}
+        {saveError && <p class="notice bad">這一題沒有存成功：{saveError}</p>}
+      </main>
+    </div>
+  );
+}
+
+interface SummaryProps {
+  lang: LangId;
+  pack: LoadedPack;
+  session: RoundSession;
+  saveError: string | undefined;
+  onMark(index: number, mark: Status): void;
+  onRetest(): void;
+  onAgain(): void;
+}
+
+function Summary({ lang, pack, session, saveError, onMark, onRetest, onAgain }: SummaryProps) {
+  const { correct, total } = roundScore(session.state);
+  const wrong = session.wrongItems().length;
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const textLang = pack.def.speech.locale.split('-')[0];
+
+  useLayoutEffect(() => {
+    headingRef.current?.focus();
+  }, []);
+
+  return (
+    <div class="page">
+      <header class="topbar">
+        <a class="back" href={hashFor([lang])}>
+          ‹ {pack.def.name}
+        </a>
+        <span class="title round-label">{session.scopeLabel}</span>
+      </header>
+      <main class="stack">
+        <section class="card summary-score">
+          <h1 ref={headingRef} tabIndex={-1} class="summary-number" aria-label={`這一輪答對 ${correct} 題，共 ${total} 題`}>
+            {correct}／{total}
+          </h1>
+          <p class="muted small">打錯字的可以改標「會」，猜對的可以改標「弱」。</p>
+        </section>
+
+        <div class="list">
+          {session.state.results.map((result) => {
+            const item = session.items[result.index];
+            const record = session.answers[result.index];
+            if (!item || !record) return null;
+            const { prompt, answer } = item.drill.summarize(item.question);
+            const ok = effectiveOk(result);
+            return (
+              <div key={item.question.qid} class="list-row summary-row">
+                <span class={`summary-mark ${ok ? 'ok' : 'bad'}`} aria-hidden="true">
+                  {ok ? '✓' : '✗'}
+                </span>
+                <div class="grow">
+                  <p class="summary-prompt">{prompt}</p>
+                  <p class="summary-answer de" lang={textLang}>
+                    {answer}
+                  </p>
+                  {!result.ok && <p class="muted small">你打的：{record.typed.trim() === '' ? '（沒有作答）' : record.typed}</p>}
+                </div>
+                <div class="seg status" role="group" aria-label={`${prompt} 的標記`}>
+                  <button type="button" class="is-weak" aria-pressed={!ok} onClick={() => onMark(result.index, 'weak')}>
+                    弱
+                  </button>
+                  <button type="button" class="is-known" aria-pressed={ok} onClick={() => onMark(result.index, 'known')}>
+                    會
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {saveError && <p class="notice bad">標記沒有存成功：{saveError}</p>}
+
+        <div class="stack">
+          {wrong > 0 && (
+            <button type="button" class="btn pri" onClick={onRetest}>
+              只重測錯題（{wrong} 題）
+            </button>
+          )}
+          <button type="button" class={wrong > 0 ? 'btn' : 'btn pri'} onClick={onAgain}>
+            再一輪
+          </button>
+          <a class="btn" href={hashFor([lang])}>
+            回{pack.def.name}
+          </a>
+        </div>
+      </main>
+    </div>
+  );
+}

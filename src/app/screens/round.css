@@ -1,0 +1,68 @@
+.round-label {
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--ink2);
+  text-align: center;
+}
+
+.round-count {
+  font-family: var(--serif);
+  font-size: 17px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-score {
+  text-align: center;
+}
+
+.summary-number {
+  font-family: var(--serif);
+  font-size: 44px;
+  font-weight: 500;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-number:focus {
+  outline: none;
+}
+
+.summary-row {
+  align-items: flex-start;
+}
+
+.summary-mark {
+  width: 20px;
+  flex: none;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.summary-mark.ok {
+  color: var(--known);
+}
+
+.summary-mark.bad {
+  color: var(--weak);
+}
+
+.summary-prompt {
+  font-size: 14px;
+  color: var(--ink2);
+}
+
+.summary-answer {
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.summary-row .seg {
+  flex: none;
+  align-self: center;
+}
+
+.summary-row .seg button {
+  min-width: 44px;
+}

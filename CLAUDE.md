@@ -1,0 +1,57 @@
+# CLAUDE.md
+
+個人語言學習 PWA：無後端，部署到 GitHub Pages，繁體中文介面，手機優先。
+
+- 動手前先讀 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)（地圖）和要碰的模組，不要重讀整個專案。
+- 學習設計的依據是 [docs/LEARNING.md](docs/LEARNING.md)。對不回它某一條的功能不做。
+- 加內容的方法在 [docs/CONTENT.md](docs/CONTENT.md)。
+
+## 驗收指令
+
+改完一定要全綠：
+
+```bash
+npm run validate:content && npm test && npm run build
+```
+
+## 這個 repo 是公開的
+
+- `import/`（四個語言的舊資料與個人進度）和 `out/` 絕不進 git。`git add` 一律指名檔案，不用 `-A` 或 `.`。
+- 名字、公司這類個資不得出現在 `content/`、`dist/` 或 git 歷史。
+  - 要改寫的項目記在 `scripts/seeds/de-overrides.json`，轉換時套用。
+  - 不能出現的字串列在 `import/private-strings.txt`（只在本機）。`validate:content` 和 `build` 讀得到這份清單時會檢查。
+- 改 repo 可見度、開 Pages、push：每次都先問使用者。
+
+## 硬規則
+
+1. **內容與程式分離。** `content/<lang>/` 是純 JSON，每個檔都有 zod schema。加內容只改 JSON。`import/` 只給 `scripts/migrate-<lang>.ts` 讀，執行期絕不讀。舊 id 原樣保留，而且只在語言內唯一：使用者資料的鍵一律帶語言。
+2. **Drill 與 View 分開。** Drill 實作 pool／build／judge／say（純函式）加 render。引擎負責抽題、到期、寫紀錄、結算、重測、標記、念答案。View 不出題、不寫作答紀錄。
+3. **儲存只走 `StorageAdapter`。** 元件和 drill 不直接碰 IndexedDB。
+4. **語音只走 `speech/tts.ts`。** 每次載入後的第一句必須在點擊的同步呼叫裡（`speakNow`）。
+5. **三種時間互不引用：** 週表（`schedule`）、週計畫（`plan`）、複習到期（`srs`）。
+6. **不做：** 計時器、倒數、速度評分、作答時間長度、streak、XP、排行。介面不出現「落後」「補」。
+
+## 目錄約定
+
+| 位置 | 放什麼 | 限制 |
+| --- | --- | --- |
+| `src/core/` | 純邏輯：日期、比對、SRS、回合、匯出合併 | 無 DOM、無 IndexedDB、無 Preact |
+| `src/content/` | 共用型態的 schema、載入 | schema 是純的 |
+| `src/packs/<lang>/` | 語言專屬 schema、drill（`*.logic.ts` 加 `*.view.tsx`） | `*.logic.ts` 無 DOM |
+| `src/storage/` | `StorageAdapter` 介面與實作 | 只依賴 core 的型別 |
+| `src/speech/` | 語音 | 不依賴其他模組 |
+| `src/app/` | 路由、畫面、services | 只有這一層同時碰 storage 與 speech；drill 和 view 不行 |
+| `src/ui/` | CSS tokens 與共用樣式 | 純 CSS，不用 UI 框架 |
+| `src/test/` | 測試用的假資料與假服務 | 不含任何真實的個人內容 |
+| `scripts/` | 轉換與驗證 | 唯一可以讀 `import/` 的地方 |
+
+「無 DOM」由編譯器擋：`tsconfig.pure.json` 不含 DOM lib，涵蓋 `src/core`、schema 和所有 `*.logic.ts`。其他邊界（依賴方向、zod 不進首頁、沒有計時器、不讀 `import/`）由 `scripts/architecture.test.ts` 擋。
+
+schema 檔在執行期不載入：其他檔拿它們的東西只能 `import type`，執行期要用的常數放在沒有 zod 的檔（`content/version.ts`、`packs/<lang>/consts.ts`）。
+
+## 工程紀律
+
+- 一個功能要動到兩個以上模組，先在 ARCHITECTURE.md 寫清楚再動手。
+- 碰到模組邊界或介面，同步更新 ARCHITECTURE.md。
+- 所有資源、JSON、Service Worker、manifest 的路徑都走 `import.meta.env.BASE_URL`，不寫死。
+- 測試分組：純邏輯跑 node；元件跑 jsdom；IndexedDB 用 fake-indexeddb；`speechSynthesis` 用 mock。

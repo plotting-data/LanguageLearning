@@ -1,0 +1,227 @@
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { dirname, join, posix, relative, resolve, sep } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+// 模組邊界的檢查：把 CLAUDE.md 和 docs/ARCHITECTURE.md 寫的規則變成會失敗的測試。
+// 只看原始碼裡的 import，不執行程式。
+
+const ROOT = resolve('.');
+const SRC = join(ROOT, 'src');
+
+function walk(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) walk(path, out);
+    else if (/\.(ts|tsx)$/.test(name)) out.push(path);
+  }
+  return out;
+}
+
+const rel = (path: string) => relative(ROOT, path).split(sep).join('/');
+const isTest = (file: string) => /\.test\.tsx?$/.test(file) || file.startsWith('src/test/') || file === 'src/storage/contract.ts' || file === 'src/speech/mock.ts';
+
+/** 執行期會用到的原始碼（不含測試和測試用的輔助檔）。 */
+const FILES = walk(SRC).map(rel).filter((f) => !isTest(f) && !f.endsWith('.d.ts'));
+const read = (file: string) => readFileSync(join(ROOT, file), 'utf8');
+
+interface Import {
+  spec: string;
+  /** 整句是 import type（編譯後不留下任何東西）。 */
+  typeOnly: boolean;
+  dynamic: boolean;
+  /** 相對路徑解析後的檔案（repo 相對路徑）；套件是 undefined。 */
+  target: string | undefined;
+}
+
+function resolveSpec(from: string, spec: string): string | undefined {
+  if (!spec.startsWith('.')) return undefined;
+  const base = posix.normalize(posix.join(dirname(from), spec));
+  for (const candidate of [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`]) {
+    const full = join(ROOT, candidate);
+    if (existsSync(full) && statSync(full).isFile()) return candidate;
+  }
+  return base;
+}
+
+function importsOf(file: string): Import[] {
+  const text = read(file);
+  const out: Import[] = [];
+  const add = (spec: string, typeOnly: boolean, dynamic: boolean) =>
+    out.push({ spec, typeOnly, dynamic, target: resolveSpec(file, spec) });
+  for (const m of text.matchAll(/^\s*(?:import|export)\s+(type\s+)?(?:[\w*{}\s,$]+?)\s+from\s+['"]([^'"]+)['"]/gm)) {
+    add(m[2] as string, m[1] !== undefined, false);
+  }
+  for (const m of text.matchAll(/^\s*import\s+['"]([^'"]+)['"]/gm)) add(m[1] as string, false, false);
+  for (const m of text.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)) add(m[1] as string, false, true);
+  return out;
+}
+
+const layerOf = (file: string) => file.split('/')[1] as string;
+
+/** 每一層可以 import 哪幾層（src/ 底下的第一層資料夾）。 */
+const ALLOWED: Record<string, string[]> = {
+  core: ['core'],
+  content: ['core', 'content'],
+  packs: ['core', 'content', 'packs'],
+  storage: ['core', 'storage'],
+  speech: ['speech'],
+  ui: ['ui'],
+  app: ['core', 'content', 'packs', 'storage', 'speech', 'ui', 'app'],
+};
+
+/** 可以用哪些套件。 */
+const PACKAGES: Record<string, RegExp> = {
+  core: /^$/,
+  content: /^zod$/,
+  packs: /^(zod|preact|preact\/hooks)$/,
+  storage: /^(zod|idb)$/,
+  speech: /^$/,
+  app: /^(preact|preact\/hooks|virtual:pwa-register|@fontsource\/.+)$/,
+};
+
+/** 只有這些檔可以用 zod。它們在執行期不載入（匯入檔的驗證是用到才載）。 */
+const ZOD_FILES = FILES.filter((f) => importsOf(f).some((i) => i.spec === 'zod'));
+const ZOD_ALLOWED = (file: string) =>
+  file.startsWith('src/content/schema/') || /^src\/packs\/[a-z]+\/schema\.ts$/.test(file) || file === 'src/storage/export-schema.ts';
+/** 有 zod 的檔，加上只為了把它們串起來的檔。 */
+const SCHEMA_MODULES = new Set([...ZOD_FILES, 'src/packs/schema.ts']);
+
+describe('模組邊界', () => {
+  it('有掃到原始碼', () => {
+    expect(FILES.length).toBeGreaterThan(30);
+    expect(FILES).toContain('src/core/round.ts');
+  });
+
+  it('依賴只能往左指：core ← content ← packs ← app；storage、speech 只依賴 core 的型別', () => {
+    const problems: string[] = [];
+    for (const file of FILES) {
+      const layer = layerOf(file);
+      const allowed = ALLOWED[layer];
+      if (!allowed) {
+        if (file !== 'src/env.d.ts') problems.push(`${file}：不在已知的模組裡`);
+        continue;
+      }
+      for (const imp of importsOf(file)) {
+        if (imp.target === undefined) {
+          if (!(PACKAGES[layer] ?? /^$/).test(imp.spec)) problems.push(`${file} 用了套件 ${imp.spec}`);
+          continue;
+        }
+        if (imp.target.endsWith('.css')) continue;
+        const target = layerOf(imp.target);
+        if (!allowed.includes(target)) problems.push(`${file} import 了 ${imp.target}（${layer} 不能依賴 ${target}）`);
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it('storage 只拿 core 的型別和純函式，不碰 content、packs、speech', () => {
+    for (const file of FILES.filter((f) => layerOf(f) === 'storage')) {
+      for (const imp of importsOf(file)) {
+        if (imp.target) expect(['core', 'storage'], `${file} → ${imp.target}`).toContain(layerOf(imp.target));
+      }
+    }
+  });
+
+  it('speech 不依賴任何其他模組', () => {
+    for (const file of FILES.filter((f) => layerOf(f) === 'speech')) expect(importsOf(file), file).toEqual([]);
+  });
+
+  it('drill（packs）不直接碰儲存和語音', () => {
+    for (const file of FILES.filter((f) => layerOf(f) === 'packs')) {
+      const text = read(file);
+      expect(text, file).not.toMatch(/indexedDB|speechSynthesis|SpeechSynthesisUtterance|localStorage/);
+    }
+  });
+
+  it('只有 storage/idb.ts 碰 IndexedDB；只有 speech/tts.ts 碰 speechSynthesis', () => {
+    for (const file of FILES) {
+      const text = read(file).replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+      if (file !== 'src/storage/idb.ts') expect(text, file).not.toMatch(/\bindexedDB\b|\bIDBKeyRange\b|from 'idb'/);
+      if (file !== 'src/speech/tts.ts') expect(text, file).not.toMatch(/\bspeechSynthesis\b|new SpeechSynthesisUtterance/);
+      expect(text, file).not.toMatch(/\blocalStorage\b|\bsessionStorage\b/);
+    }
+  });
+});
+
+describe('zod 不進首頁的載入量', () => {
+  it('只有 schema 檔可以用 zod', () => {
+    expect(ZOD_FILES.filter((f) => !ZOD_ALLOWED(f))).toEqual([]);
+    expect(ZOD_FILES.length).toBeGreaterThan(3);
+  });
+
+  it('其他檔拿 schema 檔的東西只能 import type；真的要用就動態載入', () => {
+    const problems: string[] = [];
+    for (const file of FILES) {
+      if (SCHEMA_MODULES.has(file)) continue;
+      for (const imp of importsOf(file)) {
+        if (!imp.target || !SCHEMA_MODULES.has(imp.target)) continue;
+        if (!imp.typeOnly && !imp.dynamic) problems.push(`${file} 從 ${imp.target} 拿了執行期的東西；改成 import type，或把常數搬到沒有 zod 的檔`);
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+});
+
+describe('硬規則', () => {
+  const strip = (text: string) => text.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+
+  it('執行期不讀 import/', () => {
+    for (const file of FILES) expect(strip(read(file)), file).not.toMatch(/['"`](?:\.{0,2}\/)*import\//);
+  });
+
+  it('資源路徑不寫死，都從 BASE_URL 來', () => {
+    for (const file of FILES) {
+      expect(strip(read(file)), file).not.toMatch(/['"`]\/(content|assets)\/|['"`]\/sw\.js|['"`]\/manifest/);
+    }
+    expect(read('src/app/main.tsx')).toContain('import.meta.env.BASE_URL');
+  });
+
+  it('練習和回合裡沒有計時器、倒數、量時間的東西', () => {
+    const scoped = FILES.filter(
+      (f) => f.startsWith('src/core/') || f.startsWith('src/packs/') || f === 'src/app/screens/Round.tsx' || f === 'src/app/services/round.ts',
+    );
+    expect(scoped.length).toBeGreaterThan(10);
+    for (const file of scoped) {
+      expect(strip(read(file)), file).not.toMatch(/setTimeout|setInterval|requestAnimationFrame|performance\.now|Date\.now|elapsed|countdown|stopwatch/i);
+    }
+  });
+
+  it('使用者資料的型別裡沒有作答時間長度', () => {
+    const types = strip(read('src/core/types.ts'));
+    expect(types).not.toMatch(/elapsed|duration|durationMs|startedAt|timeMs|seconds/i);
+  });
+
+  it('亂數和現在時間是注入的：core 和 drill 的邏輯不直接呼叫', () => {
+    for (const file of FILES.filter((f) => f.startsWith('src/core/') || f.endsWith('.logic.ts'))) {
+      const text = strip(read(file));
+      if (file !== 'src/core/rng.ts') expect(text, file).not.toMatch(/Math\.random/);
+      if (file !== 'src/core/day.ts') expect(text, file).not.toMatch(/new Date\(\s*\)/);
+    }
+  });
+
+  it('沒有 streak、XP、排行這類東西', () => {
+    for (const file of FILES) expect(strip(read(file)), file).not.toMatch(/\bstreak\b|\bxp\b|leaderboard|排行榜|連勝/i);
+  });
+
+  it('純邏輯的檔都在不含 DOM 的 tsconfig 裡', () => {
+    const pure = JSON.parse(read('tsconfig.pure.json')) as { compilerOptions: { lib: string[] }; include: string[] };
+    expect(pure.compilerOptions.lib.some((l) => /dom/i.test(l))).toBe(false);
+    expect(pure.include).toEqual(expect.arrayContaining(['src/core', 'src/content/schema', 'src/packs/**/*.logic.ts']));
+  });
+});
+
+describe('公開 repo 的保護', () => {
+  it('.gitignore 擋住 import/ 和 out/', () => {
+    const lines = readFileSync(join(ROOT, '.gitignore'), 'utf8').split('\n').map((l) => l.trim());
+    expect(lines).toContain('import/');
+    expect(lines).toContain('out/');
+  });
+
+  it('部署流程在發佈前會跑驗證和測試', () => {
+    const workflow = readFileSync(join(ROOT, '.github/workflows/deploy.yml'), 'utf8');
+    const order = ['npm ci', 'npm run validate:content', 'npm test', 'npm run build', 'upload-pages-artifact'].map((s) => workflow.indexOf(s));
+    expect(order.every((i) => i >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(workflow).toContain('BASE_PATH: ${{ steps.pages.outputs.base_path }}');
+  });
+});
