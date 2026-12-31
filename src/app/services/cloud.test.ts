@@ -16,10 +16,18 @@ import { buildExport } from './transfer';
 // 不公開的教材：登入、登出、背景更新，以及和公開內容合在一起。
 // 雲端是假的（一個照 GitHub 的樣子回應的 fetch）；句子都是測試用自己編的。
 
+/**
+ * 假時鐘用的是本地時間，存下來的是 UTC。換算要用算的，不能寫死：
+ * 寫死的話只有在同一個時區才會過（2026-12-31 部署時就是這樣失敗的，GitHub 的電腦是 UTC）。
+ */
+const SIGNED_IN_AT = '2026-12-31T09:00:00';
+const LATER = '2027-01-05T08:00:00';
+const utc = (local: string) => new Date(local).toISOString();
+
 function setup() {
   const cloudSide = fakeCloud();
   const storage = new MemoryStorage();
-  const clock = fixedClock('2026-12-31T09:00:00');
+  const clock = fixedClock(SIGNED_IN_AT);
   const cloud = createCloudService({ storage, fetch: cloudSide.fetchImpl, clock, langs: ['de'], validate: async (raw) => parsePrivatePack(raw) });
   return { ...cloudSide, storage, clock, cloud };
 }
@@ -49,8 +57,8 @@ describe('不公開的教材：登入與登出', () => {
     cloud.subscribe(() => seen.push(1));
     const status = await cloud.signIn({ repo: `  https://github.com/${REPO}  `, token: ` ${KEY} ` });
     expect(status).toMatchObject({ signedIn: true, repo: REPO, problem: undefined });
-    expect(status.packs).toEqual([{ lang: 'de', sentences: 2, texts: 1, words: 0, fetchedAt: '2026-12-31T01:00:00.000Z' }]);
-    expect(status.checkedAt).toBe('2026-12-31T01:00:00.000Z');
+    expect(status.packs).toEqual([{ lang: 'de', sentences: 2, texts: 1, words: 0, fetchedAt: utc(SIGNED_IN_AT) }]);
+    expect(status.checkedAt).toBe(utc(SIGNED_IN_AT));
     // 直接問教材本身：讀得到它，才算登入成功。
     expect(calls.map((c) => c.url.replace(GITHUB_API, ''))).toEqual([`/repos/${REPO}/contents/de/pack.json`]);
     expect((await cloud.stored('de'))?.pack.items.sentence?.map((s) => s.id)).toEqual(['ps001', 'ps002']);
@@ -275,7 +283,7 @@ describe('不公開的教材：在背景更新', () => {
     const ctx = setup();
     await ctx.cloud.signIn({ repo: REPO, token: KEY });
     ctx.calls.length = 0;
-    ctx.clock.set('2027-01-05T08:00:00');
+    ctx.clock.set(LATER);
     return ctx;
   }
 
@@ -286,7 +294,7 @@ describe('不公開的教材：在背景更新', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]?.headers['If-None-Match']).toBe('"v1"');
     expect(await cloud.stored('de')).toEqual(before);
-    expect(status).toMatchObject({ checkedAt: '2027-01-05T00:00:00.000Z', problem: undefined });
+    expect(status).toMatchObject({ checkedAt: utc(LATER), problem: undefined });
   });
 
   it('有新的：換成新的那一包，記號跟著變', async () => {
@@ -294,7 +302,7 @@ describe('不公開的教材：在背景更新', () => {
     const before = await cloud.stored('de');
     state.files.de = { etag: '"v2"', body: pack({ updated: '2027-01-05', week: [], items: { text: [privateText('ptx001', 1), privateText('ptx002', 2)] } }) };
     const status = await cloud.refresh();
-    expect(status.packs).toEqual([{ lang: 'de', sentences: 0, texts: 2, words: 0, fetchedAt: '2027-01-05T00:00:00.000Z' }]);
+    expect(status.packs).toEqual([{ lang: 'de', sentences: 0, texts: 2, words: 0, fetchedAt: utc(LATER) }]);
     const after = await cloud.stored('de');
     expect(after?.stamp).not.toBe(before?.stamp);
     expect(after?.pack.updated).toBe('2027-01-05');
@@ -304,13 +312,13 @@ describe('不公開的教材：在背景更新', () => {
     const { cloud, state, calls } = await signedIn();
     state.online = false;
     const status = await cloud.refresh();
-    expect(status).toMatchObject({ signedIn: true, problem: 'network', checkedAt: '2026-12-31T01:00:00.000Z' });
+    expect(status).toMatchObject({ signedIn: true, problem: 'network', checkedAt: utc(SIGNED_IN_AT) });
     expect(status.packs).toHaveLength(1);
     expect(needsSignIn(status)).toBe(false);
     expect((await cloud.stored('de'))?.pack.items.sentence).toHaveLength(2);
     state.online = true;
     calls.length = 0;
-    expect(await cloud.refresh()).toMatchObject({ problem: undefined, checkedAt: '2027-01-05T00:00:00.000Z' });
+    expect(await cloud.refresh()).toMatchObject({ problem: undefined, checkedAt: utc(LATER) });
     expect(calls).toHaveLength(1);
   });
 
