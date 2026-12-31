@@ -84,6 +84,11 @@ const ALL_STORES = [
 
 const LEGACY_KEY = 'legacy';
 const LAST_EXPORT_KEY = 'lastExportAt';
+/**
+ * 只屬於這台裝置的資料（getLocal／setLocal）放在 meta 這張表，鍵加這個開頭。
+ * 用既有的表，資料庫就不用改版。
+ */
+const LOCAL_PREFIX = 'local:';
 
 /** 字串鍵的上界：比任何實際的值都大。 */
 const MAX = '\uffff';
@@ -334,7 +339,10 @@ export class IdbStorage implements StorageAdapter {
 
     // 清空再寫回，全部在同一個交易裡：中途失敗就整個不算。
     await this.write([...ALL_STORES], async (tx, track) => {
-      const lastExport = await tx.objectStore('meta').get(LAST_EXPORT_KEY);
+      const metaRows = await tx.objectStore('meta').getAll();
+      const lastExport = metaRows.find((row) => row.key === LAST_EXPORT_KEY);
+      // 只屬於這台裝置的資料不跟著匯入走：清空之後原樣放回去。
+      const locals = metaRows.filter((row) => row.key.startsWith(LOCAL_PREFIX));
       for (const name of ALL_STORES) void track(tx.objectStore(name).clear());
       for (const s of data.itemStates) void track(tx.objectStore('itemState').put(s));
       for (const a of data.attempts) void track(tx.objectStore('attempts').put(a));
@@ -347,10 +355,21 @@ export class IdbStorage implements StorageAdapter {
       }
       if (legacy) void track(tx.objectStore('meta').put({ key: LEGACY_KEY, value: legacy }));
       if (lastExport) void track(tx.objectStore('meta').put(lastExport));
+      for (const row of locals) void track(tx.objectStore('meta').put(row));
     });
 
     this.emit(...ALL_STORES);
     return report;
+  }
+
+  async getLocal(key: string): Promise<unknown> {
+    return (await this.db.get('meta', LOCAL_PREFIX + key))?.value;
+  }
+
+  async setLocal(key: string, value: unknown): Promise<void> {
+    if (value === undefined) await this.db.delete('meta', LOCAL_PREFIX + key);
+    else await this.db.put('meta', { key: LOCAL_PREFIX + key, value });
+    this.emit('meta');
   }
 
   subscribe(listener: (change: StorageChange) => void): () => void {

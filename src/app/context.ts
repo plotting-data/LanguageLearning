@@ -4,6 +4,7 @@ import type { Clock } from '../core/day';
 import type { Rng } from '../core/rng';
 import type { Tts } from '../speech/tts';
 import type { StorageAdapter } from '../storage/adapter';
+import type { CloudService } from './services/cloud';
 import type { ContentService } from './services/content';
 
 // 畫面要用的東西都從這裡拿，不直接碰 IndexedDB、speechSynthesis、Date、Math.random。
@@ -20,6 +21,8 @@ export interface AppServices {
   storage: StorageAdapter;
   tts: Tts;
   content: ContentService;
+  /** 不公開的教材：登入、登出、背景更新。畫面讀內容還是走 content，不直接問雲端。 */
+  cloud: CloudService;
   clock: Clock;
   rng: Rng;
   newId: () => string;

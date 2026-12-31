@@ -135,7 +135,23 @@ describe('content/ 的驗證', () => {
     sentences.push({ id: 'tb001', type: 'sentence', text: 'Ein Satz aus dem Kursbuch.', zh: '課本裡的一句。', source: 'textbook', tags: [], lesson: 'L1', order: 101, addedOn: '2026-12-30', rev: 1 });
     writeFileSync(join(de, 'sentences.json'), JSON.stringify(sentences));
     const lines = validateContentDir(root).flatMap((r) => r.issues.map((issue) => formatIssue(r.lang, issue)));
-    expect(lines).toEqual(['content/de/sentences.json › tb001 › source：課本與講義的句子不放進公開的 content/（見 docs/CONTENT.md）']);
+    // 兩條都擋：來源是課本，而且 tb 開頭的 id 是留給不公開內容的。
+    expect(lines).toEqual([
+      'content/de/sentences.json › tb001 › source：課本與講義的句子不放進公開的 content/（見 docs/CONTENT.md）',
+      'content/de/sentences.json › tb001 › id：這個 id 留給不公開的內容，公開的 content/ 不能用（見 docs/CONTENT.md）',
+    ]);
+
+    // 換一個公開樣子的 id、來源改成自己寫的，也不能借用拿掉的那一批文章的 id 或不公開的範圍。
+    sentences.pop();
+    writeFileSync(join(de, 'sentences.json'), JSON.stringify(sentences));
+    const texts = JSON.parse(readFileSync(join(de, 'texts.json'), 'utf8')) as Record<string, unknown>[];
+    const first = texts[0] as Record<string, unknown>;
+    writeFileSync(join(de, 'texts.json'), JSON.stringify([...texts, { ...first, id: 'tx005', order: 905 }, { ...first, id: 'tx900', order: 10000 }]));
+    const reserved = validateContentDir(root).flatMap((r) => r.issues.map((issue) => formatIssue(r.lang, issue)));
+    expect(reserved).toEqual([
+      'content/de/texts.json › tx005 › id：這個 id 留給不公開的內容，公開的 content/ 不能用（見 docs/CONTENT.md）',
+      'content/de/texts.json › tx900 › order：公開內容的 order 要小於 10000；10000 以上留給不公開的內容',
+    ]);
   });
 
   it('壞掉的內容會指出是哪個檔、哪一筆、哪個欄位', () => {

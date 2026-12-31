@@ -148,3 +148,12 @@
   font-size: 14px;
   font-weight: 600;
 }
+
+/* 不公開的教材要重新登入時的一行小字：放在最下面，不搶「開始」。 */
+.cloud-note {
+  text-align: center;
+}
+
+.cloud-note a {
+  white-space: nowrap;
+}

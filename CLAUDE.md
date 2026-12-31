@@ -20,13 +20,15 @@ npm run validate:content && npm test && npm run build
 - 名字、公司這類個資不得出現在 `content/`、`dist/` 或 git 歷史。
   - 要改寫的項目記在 `scripts/seeds/de-overrides.json`，轉換時套用。
   - 不能出現的字串列在 `import/private-strings.txt`（只在本機）。`validate:content` 和 `build` 讀得到這份清單時會檢查。
-- 改 repo 可見度、開 Pages、push：每次都先問使用者。
+- 課本、講義、課堂對話的原句放在另一個不公開的 repo（`docs/CONTENT.md`「不公開的教材」），不要放進這個 repo，也不要貼進 commit 訊息或 PR。
+- 登入用的鑰匙不進任何檔案，也不要請使用者貼在對話裡。
+- 改 repo 可見度、開 Pages、push：每次都先問使用者。放東西上那個不公開的 repo 也一樣。
 
 ## 硬規則
 
 1. **內容與程式分離。** `content/<lang>/` 是純 JSON，每個檔都有 zod schema。加內容只改 JSON。`import/` 只給 `scripts/migrate-<lang>.ts` 讀，執行期絕不讀。舊 id 原樣保留，而且只在語言內唯一：使用者資料的鍵一律帶語言。
 2. **Drill 與 View 分開。** Drill 實作 pool／build／judge／say（純函式）加 render。引擎負責抽題、到期、寫紀錄、結算、重測、標記、念答案。View 不出題、不寫作答紀錄。
-3. **儲存只走 `StorageAdapter`。** 元件和 drill 不直接碰 IndexedDB。
+3. **儲存只走 `StorageAdapter`。** 元件和 drill 不直接碰 IndexedDB。畫面不等雲端：讀的是這台裝置上次抓到的那一份，雲端只由 `services/cloud.ts` 在背景問。
 4. **語音只走 `speech/tts.ts`。** 每次載入後的第一句必須在點擊的同步呼叫裡（`speakNow`）。
 5. **三種時間互不引用：** 週表（`schedule`）、週計畫（`plan`）、複習到期（`srs`）。
 6. **不做：** 計時器、倒數、速度評分、作答時間長度、streak、XP、排行。介面不出現「落後」「補」。
@@ -41,12 +43,13 @@ npm run validate:content && npm test && npm run build
 | `src/views/` | 檢視：句子庫、文法卡、錯誤模式、週計畫、文章 | 只依賴 core 與 content 的型別；資料和 callback（包含播音）由 `src/app/` 傳進去；不分語言 |
 | `src/storage/` | `StorageAdapter` 介面與實作 | 只依賴 core 的型別 |
 | `src/speech/` | 語音 | 不依賴其他模組 |
-| `src/app/` | 路由、畫面、services | 只有這一層同時碰 storage 與 speech；drill 和 view 不行 |
+| `src/cloud/` | 和雲端講話（不公開的教材） | 只依賴 core 的型別；`fetch` 是傳進來的，不碰儲存與畫面 |
+| `src/app/` | 路由、畫面、services | 只有這一層同時碰 storage、speech 與 cloud；drill 和 view 不行 |
 | `src/ui/` | CSS tokens 與共用樣式 | 純 CSS，不用 UI 框架 |
 | `src/test/` | 測試用的假資料與假服務 | 不含任何真實的個人內容 |
 | `scripts/` | 轉換與驗證 | 唯一可以讀 `import/` 的地方 |
 
-「無 DOM」由編譯器擋：`tsconfig.pure.json` 不含 DOM lib，涵蓋 `src/core`、schema 和所有 `*.logic.ts`。其他邊界（依賴方向、zod 不進首頁、沒有計時器、不讀 `import/`）由 `scripts/architecture.test.ts` 擋。
+「無 DOM」由編譯器擋：`tsconfig.pure.json` 不含 DOM lib，涵蓋 `src/core`、`src/cloud`、schema 和所有 `*.logic.ts`。其他邊界（依賴方向、zod 不進首頁、沒有計時器、不讀 `import/`）由 `scripts/architecture.test.ts` 擋。
 
 schema 檔在執行期不載入：其他檔拿它們的東西只能 `import type`，執行期要用的常數放在沒有 zod 的檔（`content/version.ts`、`packs/<lang>/consts.ts`）。
 

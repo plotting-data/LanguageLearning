@@ -100,6 +100,11 @@ export const TextItemSchema = itemSchema('text', {
    * 沒寫就用第一行。
    */
   say: z.strictObject({ line: z.number().int().min(1), hint: TextSchema.optional() }).optional(),
+  /**
+   * 只放在文章清單：今天的路不會自己開這一篇。不寫就是照 order 排進去。
+   * 不公開的那一包裡，被列成「這週的對話」的那一篇照樣會開（src/core/reading.ts 的 pickToday）。
+   */
+  listOnly: z.literal(true).optional(),
 });
 export type TextItem = z.infer<typeof TextItemSchema>;
 export type TextLine = z.infer<typeof TextLineSchema>;

@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { IdSchema, TextSchema, itemSchema, parseItems, parseObject, type Issue } from '../../content/schema/base';
+import { PRIVATE_ID_PREFIX, PRIVATE_ORDER_START, PRIVATE_TYPES, type PrivateType } from '../../content/private';
 import { isDrillLink, type Link } from '../../content/schema/link';
+import { parsePrivatePack, type PrivatePack } from '../../content/schema/private';
 import {
   ErrorPatternSchema,
   GrammarSchema,
@@ -24,7 +26,7 @@ import { matchesWhere } from '../../core/drill';
 import { buildGlossIndex } from '../../core/gloss';
 import { norm } from '../../core/normalize';
 import type { ItemBase } from '../../core/types';
-import { ART_TYPES, CASE_TYPES, GENDERS, VERB_KINDS } from './consts';
+import { ART_TYPES, CASE_TYPES, DE_LEGACY_PRIVATE_IDS, GENDERS, VERB_KINDS } from './consts';
 import { deLexicon } from './lexicon.logic';
 
 // 德文專屬的內容型態，以及整個德文語言包的跨檔檢查。
@@ -172,7 +174,11 @@ export type DeItemFile = (typeof DE_ITEM_FILES)[number];
 const DE_DRILL_FILES: readonly DeItemFile[] = ['nouns', 'verbs', 'cases', 'orders', 'times', 'numbers', 'sentences'];
 export const DE_OBJECT_FILES = ['pack', 'plan'] as const;
 
-/** 每種型態的 id 前綴。 */
+/**
+ * 每種型態的 id 前綴。
+ * tb 是課本與講義的句子：schema 認得，但公開的 content/ 不能放（validate:content 另外擋，
+ * 見 scripts/lib/content-fs.ts 的 publicContentIssues）。
+ */
 const ID_PREFIX: Record<DeItemFile, readonly string[]> = {
   nouns: ['n'],
   verbs: ['v'],
@@ -186,6 +192,24 @@ const ID_PREFIX: Record<DeItemFile, readonly string[]> = {
   texts: ['tx'],
   words: ['wd'],
 };
+
+/** 可以不公開的型態放在德文語言包的哪個檔。 */
+const DE_PRIVATE_FILE: Record<PrivateType, DeItemFile> = { sentence: 'sentences', text: 'texts', word: 'words' };
+
+/** 不公開的那一包多出來的 id 前綴（ps、ptx、pwd）。和公開的合起來檢查時才認得。 */
+const PRIVATE_EXTRA_PREFIX: Partial<Record<DeItemFile, string>> = Object.fromEntries(
+  PRIVATE_TYPES.map((type) => [DE_PRIVATE_FILE[type], PRIVATE_ID_PREFIX[type]]),
+);
+
+export interface ValidateDeOptions {
+  /**
+   * 這幾篇文章不照原創短文的規格擋：不擋「新字最多幾個」，有新字卻沒有備註的行只列成提醒。
+   * 給不公開的文章用：課本和課堂的文章不是照那個規格寫的。字數的上限照樣擋。
+   */
+  lenientTexts?: ReadonlySet<string>;
+  /** 認得不公開內容的 id 前綴。只有把不公開的那一包和公開的合起來檢查時才開。 */
+  privateIds?: boolean;
+}
 
 /** 德文的 drill、它出哪個檔的題、「去練」連結可以用哪些條件。 */
 export const DE_DRILLS: Record<string, { file: DeItemFile; where: readonly string[] }> = {
@@ -238,8 +262,13 @@ function sameArticle(a: string, b: string): boolean {
  * 驗證整個德文語言包。files 的鍵是檔名（不含 .json），值是 JSON.parse 的結果。
  * 每個檔先過 zod，再做跨檔檢查。
  */
-export function validateDe(files: Record<string, unknown>): { issues: Issue[]; content: DeContent | undefined } {
+export function validateDe(
+  files: Record<string, unknown>,
+  options: ValidateDeOptions = {},
+): { issues: Issue[]; warnings: Issue[]; content: DeContent | undefined } {
   const issues: Issue[] = [];
+  /** 不擋、但值得看一眼的。 */
+  const warnings: Issue[] = [];
   const known = new Set<string>([...DE_ITEM_FILES, ...DE_OBJECT_FILES]);
   for (const name of Object.keys(files)) {
     if (!known.has(name)) issues.push({ file: `${name}.json`, message: '德文語言包沒有這個檔；檔名打錯了？' });
@@ -297,7 +326,8 @@ export function validateDe(files: Record<string, unknown>): { issues: Issue[]; c
       else idFile.set(item.id, name);
 
       const prefix = item.id.replace(/\d+$/, '');
-      if (!ID_PREFIX[name].includes(prefix)) {
+      const privatePrefix = options.privateIds === true ? PRIVATE_EXTRA_PREFIX[name] : undefined;
+      if (!ID_PREFIX[name].includes(prefix) && prefix !== privatePrefix) {
         issues.push({ file, id: item.id, message: `這個檔的 id 前綴要是 ${ID_PREFIX[name].join(' 或 ')}` });
       }
       const sameOrder = orders_.get(item.order);
@@ -475,8 +505,9 @@ export function validateDe(files: Record<string, unknown>): { issues: Issue[]; c
     if (count > TEXT_MAX_WORDS) {
       issues.push({ file: 'texts.json', id: t.id, path: 'lines', message: `這一篇有 ${count} 個字，上限是 ${TEXT_MAX_WORDS}；拆成兩篇` });
     }
+    const lenient = options.lenientTexts?.has(t.id) === true;
     const fresh = unmatchedWords(glossIndex, t.lines);
-    if (fresh.length > TEXT_MAX_NEW_WORDS) {
+    if (!lenient && fresh.length > TEXT_MAX_NEW_WORDS) {
       issues.push({
         file: 'texts.json',
         id: t.id,
@@ -490,7 +521,7 @@ export function validateDe(files: Record<string, unknown>): { issues: Issue[]; c
       if (line.note !== undefined) return;
       const here = unmatchedWords(glossIndex, [line]);
       if (here.length > 0) {
-        issues.push({
+        (lenient ? warnings : issues).push({
           file: 'texts.json',
           id: t.id,
           path: `lines.${i}.note`,
@@ -554,8 +585,97 @@ export function validateDe(files: Record<string, unknown>): { issues: Issue[]; c
   const complete = issues.length === 0 && pack !== undefined && plan !== undefined;
   return {
     issues,
+    warnings,
     content: complete
       ? { pack, plan, nouns, verbs, cases, orders, times, numbers, sentences, grammar, errors, texts, words }
       : undefined,
   };
+}
+
+// ───────── 不公開的那一包 ─────────
+
+export interface PrivateReport {
+  issues: Issue[];
+  /** 不擋、但值得看一眼的（有新字卻沒有備註的行）。 */
+  warnings: Issue[];
+  /** 形狀對的話就有，即使還有別的問題。 */
+  pack: PrivatePack | undefined;
+}
+
+const asArray = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+
+/**
+ * 檢查德文不公開的那一包（登入後從雲端抓的教材），放上雲端之前跑。
+ *
+ * publicFiles 是公開的 content/de（檔名 → JSON.parse 的結果），raw 是那一包。
+ * 做三件事：
+ * 1. 那一包自己的形狀（和公開內容同一個 schema）。
+ * 2. 編號與順序用的是不公開的範圍，才不會和之後公開的內容撞在一起。
+ * 3. 和公開的合起來，跑 validateDe 的同一套跨檔檢查：id 不重複、參照對得上、
+ *    核心集的每一題出得了題而且不超過上限、文章的行與說話者……
+ */
+export function validateDePrivate(publicFiles: Record<string, unknown>, raw: unknown, file = 'pack.json'): PrivateReport {
+  const parsed = parsePrivatePack(raw, file);
+  if (!parsed.ok) return { issues: parsed.issues, warnings: [], pack: undefined };
+  const pack = parsed.pack;
+  const issues: Issue[] = [];
+  if (pack.lang !== 'de') issues.push({ file, path: 'lang', message: '這是德文的檢查，lang 要是 de' });
+
+  for (const type of PRIVATE_TYPES) {
+    const prefix = PRIVATE_ID_PREFIX[type];
+    const legacy = DE_LEGACY_PRIVATE_IDS[type];
+    (pack.items[type] ?? []).forEach((item, i) => {
+      const path = `items.${type}.${i}`;
+      if (!new RegExp(`^${prefix}\\d+$`).test(item.id) && legacy?.test(item.id) !== true) {
+        issues.push({
+          file,
+          id: item.id,
+          path: `${path}.id`,
+          message: `不公開的${type === 'sentence' ? '句子' : type === 'text' ? '文章' : '字'}，id 要以 ${prefix} 開頭${
+            legacy ? '（舊的那一批維持原本的 id）' : ''
+          }`,
+        });
+      }
+      if (item.order < PRIVATE_ORDER_START) {
+        issues.push({ file, id: item.id, path: `${path}.order`, message: `不公開內容的 order 要在 ${PRIVATE_ORDER_START} 以上，公開的才不會撞到` });
+      }
+    });
+  }
+
+  // 不公開的文章一律只放清單；要排進今天的路，就列在 week（第 14 節第 25 點）。
+  for (const text of pack.items.text ?? []) {
+    if (text.listOnly !== true) {
+      issues.push({ file, id: text.id, path: 'listOnly', message: '不公開的文章要寫 "listOnly": true；要當這週的對話就把 id 列在 week' });
+    }
+  }
+
+  // 合起來跑和公開內容同一套檢查。核心集照原樣接起來（不公開的在前），重複和超過上限才看得出來。
+  const privateTextIds = new Set((pack.items.text ?? []).map((t) => t.id));
+  const merged: Record<string, unknown> = { ...publicFiles };
+  for (const type of PRIVATE_TYPES) {
+    const name = DE_PRIVATE_FILE[type];
+    merged[name] = [...asArray(publicFiles[name]), ...(pack.items[type] ?? [])];
+  }
+  const core = pack.core ?? [];
+  if (core.length > 0) {
+    const publicPack = publicFiles.pack as { core?: { limit: number; ids: string[] } } | undefined;
+    if (!publicPack?.core) {
+      issues.push({ file, path: 'core', message: '公開的 pack.json 沒有核心集，這一包不能自己帶核心名單' });
+    } else {
+      merged.pack = { ...publicPack, core: { ...publicPack.core, ids: [...core, ...publicPack.core.ids] } };
+    }
+  }
+  const result = validateDe(merged, { lenientTexts: privateTextIds, privateIds: true });
+  issues.push(...result.issues);
+
+  // 這週的對話：每一個都要是內容裡有的文章。
+  const textIds = new Set(asArray(merged.texts).map((t) => (t as { id?: unknown }).id));
+  const seenWeek = new Set<string>();
+  (pack.week ?? []).forEach((id, i) => {
+    if (!textIds.has(id)) issues.push({ file, path: `week.${i}`, message: `${id} 不是內容裡的文章` });
+    if (seenWeek.has(id)) issues.push({ file, path: `week.${i}`, message: `${id} 重複` });
+    seenWeek.add(id);
+  });
+
+  return { issues, warnings: result.warnings, pack };
 }

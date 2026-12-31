@@ -44,9 +44,13 @@ describe('loadGlossIndex：詞條索引', () => {
 
   it('同一個內容服務只建一次；換一個就重建', async () => {
     const { content } = setup();
-    const first = loadGlossIndex(content, 'de');
-    expect(loadGlossIndex(content, 'de')).toBe(first);
-    expect(loadGlossIndex(deContent(), 'de')).not.toBe(first);
+    const first = await loadGlossIndex(content, 'de');
+    expect(await loadGlossIndex(content, 'de')).toBe(first);
+    expect(await loadGlossIndex(deContent(), 'de')).not.toBe(first);
+    // 同時要兩次也只建一次。
+    const other = deContent();
+    const [a, b] = await Promise.all([loadGlossIndex(other, 'de'), loadGlossIndex(other, 'de')]);
+    expect(a).toBe(b);
   });
 
   it('語言包沒有提供詞條：空的索引、標成不完整，不會壞；可理解度就不標', async () => {
@@ -74,9 +78,9 @@ describe('loadGlossIndex：詞條索引', () => {
     const flaky = withoutWords(state);
     expect((await loadGlossIndex(flaky, 'de')).complete).toBe(false);
     state.broken = false;
-    const again = loadGlossIndex(flaky, 'de');
-    expect((await again).complete).toBe(true);
-    expect(loadGlossIndex(flaky, 'de')).toBe(again);
+    const again = await loadGlossIndex(flaky, 'de');
+    expect(again.complete).toBe(true);
+    expect(await loadGlossIndex(flaky, 'de')).toBe(again);
   });
 
   it('連語言包都載不到：整個失敗，也不留在快取裡', async () => {

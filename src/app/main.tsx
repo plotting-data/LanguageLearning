@@ -10,10 +10,13 @@ import { render } from 'preact';
 import { systemClock } from '../core/day';
 import { systemRng } from '../core/rng';
 import { browserSpeechEnv, createTts } from '../speech/tts';
+import type { CloudFetch } from '../cloud/types';
+import { AVAILABLE_LANGS, loadLangPack } from '../packs/registry';
 import { openIdbStorage } from '../storage/idb';
 import { App } from './App';
 import { AppContext, type AppServices } from './context';
 import { setupPwa } from './pwa';
+import { createCloudService } from './services/cloud';
 import { createContentService } from './services/content';
 
 function newId(): string {
@@ -23,16 +26,34 @@ function newId(): string {
   return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/**
+ * 問雲端用的 fetch。
+ * - no-store：不公開的教材不留在瀏覽器的 HTTP 快取裡，只存在站自己的儲存。
+ * - 等太久就放棄，當成這次沒連上；下次打開或回到前景會再問。
+ */
+const cloudFetch: CloudFetch = (url, init) => {
+  const signal = typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(20_000) : undefined;
+  return fetch(url, { headers: init.headers, cache: 'no-store', ...(signal ? { signal } : {}) });
+};
+
 async function boot(root: HTMLElement): Promise<void> {
   const update = setupPwa();
 
   let services: AppServices;
   try {
     const storage = await openIdbStorage();
+    const cloud = createCloudService({
+      storage,
+      fetch: cloudFetch,
+      clock: systemClock,
+      langs: AVAILABLE_LANGS.map((l) => l.id),
+    });
     services = {
       storage,
       tts: createTts(browserSpeechEnv()),
-      content: createContentService(import.meta.env.BASE_URL, (url, init) => fetch(url, init)),
+      // 內容＝公開的 content/ 加上這台裝置上次從雲端抓到的那一份。載入時不問雲端。
+      content: createContentService(import.meta.env.BASE_URL, (url, init) => fetch(url, init), loadLangPack, cloud),
+      cloud,
       clock: systemClock,
       rng: systemRng,
       newId,

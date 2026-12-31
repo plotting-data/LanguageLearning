@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useCallback, useEffect, useState } from 'preact/hooks';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { TextItem } from '../../content/schema/shared';
 import { toDay } from '../../core/day';
 import type { PathStage } from '../../core/reading';
@@ -9,7 +9,7 @@ import { useApp } from '../context';
 import { useForeground, useLoad } from '../hooks';
 import { hashFor } from '../router';
 import { recordSaid, recordSeen } from '../services/reading';
-import { loadLangToday } from '../services/today';
+import { loadLangToday, type LangToday } from '../services/today';
 import { useSpeaker } from '../speaker';
 import { useGloss } from './Texts';
 import { ViewPending, ViewShell } from './ViewShell';
@@ -22,6 +22,8 @@ import { ViewPending, ViewShell } from './ViewShell';
 //
 // 「今天」是進來這個畫面時的那一天，回到前景時才重算。做到一半跨過半夜也照原本那一天
 // 做完、記在那一天：不然按了「說了」會找不到那一筆，或是做完馬上跳到隔天的下一次。
+//
+// 內容也一樣，用的是進來時的那一份：讀到一半在背景抓到新的不公開教材，也不換篇。
 
 const TITLE = '今天這一篇';
 
@@ -49,8 +51,15 @@ export function TodayScreen({ lang }: { lang: LangId }) {
   useEffect(() => {
     setToday(toDay(clock.now()));
   }, [clock, foreground]);
+  /** 進來時的那一份內容，換了一天才重拿。 */
+  const held = useRef<{ lang: LangId; day: string; value: Pick<LangToday, 'pack' | 'texts'> } | undefined>(undefined);
   const loaded = useLoad(
-    () => loadLangToday({ storage, content }, lang, today, false),
+    async () => {
+      const have = held.current?.lang === lang && held.current.day === today ? held.current.value : undefined;
+      const value = await loadLangToday({ storage, content }, lang, today, false, have);
+      held.current = { lang, day: today, value: { pack: value.pack, texts: value.texts } };
+      return value;
+    },
     [storage, content, lang, today],
     ['packState', 'rounds'],
   );

@@ -15,6 +15,8 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.pure.json && tsc -p tsconfig.node.json",
     "validate:content": "tsx scripts/validate-content.ts",
     "check:private": "tsx scripts/check-private.ts",
+    "private:check": "tsx scripts/private-pack.ts check",
+    "private:init:de": "tsx scripts/private-pack.ts init-de",
     "migrate:de": "tsx scripts/migrate-de.ts",
     "migrate:de:progress": "tsx scripts/migrate-de-progress.ts",
     "texts:de": "tsx scripts/build-de-texts.ts"

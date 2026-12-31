@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { gitCandidateFiles } from './lib/private';
 
 // 模組邊界的檢查：把 CLAUDE.md 和 docs/ARCHITECTURE.md 寫的規則變成會失敗的測試。
 // 只看原始碼裡的 import，不執行程式。
@@ -67,8 +68,10 @@ const ALLOWED: Record<string, string[]> = {
   views: ['core', 'content', 'views'],
   storage: ['core', 'storage'],
   speech: ['speech'],
+  // 和雲端講話的那一層：只拿 core 的型別，fetch 是傳進來的。
+  cloud: ['core', 'cloud'],
   ui: ['ui'],
-  app: ['core', 'content', 'packs', 'views', 'storage', 'speech', 'ui', 'app'],
+  app: ['core', 'content', 'packs', 'views', 'storage', 'speech', 'cloud', 'ui', 'app'],
 };
 
 /** 可以用哪些套件。 */
@@ -79,6 +82,7 @@ const PACKAGES: Record<string, RegExp> = {
   views: /^(preact|preact\/hooks)$/,
   storage: /^(zod|idb)$/,
   speech: /^$/,
+  cloud: /^$/,
   app: /^(preact|preact\/hooks|virtual:pwa-register|@fontsource\/.+)$/,
 };
 
@@ -127,6 +131,36 @@ describe('模組邊界', () => {
 
   it('speech 不依賴任何其他模組', () => {
     for (const file of FILES.filter((f) => layerOf(f) === 'speech')) expect(importsOf(file), file).toEqual([]);
+  });
+
+  it('cloud 只管和雲端講話：不碰儲存、內容、畫面，fetch 是傳進來的；拿 core 的東西只拿型別', () => {
+    const cloud = FILES.filter((f) => layerOf(f) === 'cloud');
+    expect(cloud.length).toBeGreaterThan(1);
+    for (const file of cloud) {
+      for (const imp of importsOf(file)) {
+        expect(imp.target, `${file} 用了套件 ${imp.spec}`).toBeDefined();
+        expect(['core', 'cloud'], `${file} → ${String(imp.target)}`).toContain(layerOf(imp.target as string));
+        if (layerOf(imp.target as string) === 'core') expect(imp.typeOnly, `${file} → ${String(imp.target)}`).toBe(true);
+      }
+      const text = read(file).replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+      expect(text, file).not.toMatch(/\bfetch\(|\bwindow\b|\bdocument\b|\bnavigator\b|indexedDB|localStorage|sessionStorage/);
+    }
+  });
+
+  it('整個站只有 app 那一層接雲端；登入用的東西只走 StorageAdapter 的 getLocal／setLocal', () => {
+    for (const file of FILES) {
+      if (layerOf(file) === 'app' || layerOf(file) === 'cloud') continue;
+      for (const imp of importsOf(file)) {
+        if (imp.target) expect(layerOf(imp.target), `${file} → ${imp.target}`).not.toBe('cloud');
+      }
+    }
+    // 不用任何登入的 SDK：直接用瀏覽器的 fetch。
+    const pkg = JSON.parse(read('package.json')) as { dependencies: Record<string, string> };
+    expect(Object.keys(pkg.dependencies).sort()).toEqual(['@fontsource/ibm-plex-sans', '@fontsource/newsreader', 'idb', 'preact', 'zod']);
+    // 會寫裝置專用資料的只有雲端的服務。
+    const strip = (text: string) => text.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+    const writers = FILES.filter((f) => layerOf(f) !== 'storage' && /\bstorage\.setLocal\(/.test(strip(read(f))));
+    expect(writers).toEqual(['src/app/services/cloud.ts']);
   });
 
   it('drill（packs）不直接碰儲存和語音', () => {
@@ -282,7 +316,9 @@ describe('硬規則', () => {
   it('純邏輯的檔都在不含 DOM 的 tsconfig 裡', () => {
     const pure = JSON.parse(read('tsconfig.pure.json')) as { compilerOptions: { lib: string[] }; include: string[] };
     expect(pure.compilerOptions.lib.some((l) => /dom/i.test(l))).toBe(false);
-    expect(pure.include).toEqual(expect.arrayContaining(['src/core', 'src/content/schema', 'src/packs/**/*.logic.ts', 'src/views/**/*.logic.ts']));
+    expect(pure.include).toEqual(
+      expect.arrayContaining(['src/core', 'src/content/schema', 'src/content/private.ts', 'src/cloud', 'src/packs/**/*.logic.ts', 'src/views/**/*.logic.ts']),
+    );
   });
 });
 
@@ -291,6 +327,30 @@ describe('公開 repo 的保護', () => {
     const lines = readFileSync(join(ROOT, '.gitignore'), 'utf8').split('\n').map((l) => l.trim());
     expect(lines).toContain('import/');
     expect(lines).toContain('out/');
+  });
+
+  it('會進 git 的 JSON 裡沒有不公開的那一包，也沒有課本來源的句子', () => {
+    // 不公開的教材放在另一個不公開的 repo（docs/ARCHITECTURE.md 第 18 節）。
+    // 在這裡整理的時候不小心存進來，這個測試會擋；CI 也會跑，所以也部署不出去。
+    const files = gitCandidateFiles(ROOT).filter((f) => f.endsWith('.json') && existsSync(f));
+    expect(files.length).toBeGreaterThan(10);
+    const problems: string[] = [];
+    for (const file of files) {
+      const text = readFileSync(file, 'utf8');
+      if (/"langapp\.private"/.test(text)) problems.push(`${rel(file)}：是不公開的那一包`);
+      // 看的是句子項目；scripts/seeds/de-exclude.json 那種「不帶課本來源」的規則不算。
+      if (/"type"\s*:\s*"sentence"[^{}]*"source"\s*:\s*"textbook"/.test(text)) problems.push(`${rel(file)}：有課本來源的句子`);
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it('公開的程式裡沒有寫教材庫在誰的帳號底下，也沒有任何鑰匙', () => {
+    for (const file of FILES) {
+      const text = read(file);
+      // GitHub 的鑰匙有固定的開頭。
+      expect(text, file).not.toMatch(/github_pat_[A-Za-z0-9]|gh[pousr]_[A-Za-z0-9]{10}/);
+      expect(text, file).not.toMatch(/api\.github\.com\/repos\/[A-Za-z0-9]/);
+    }
   });
 
   it('部署流程在發佈前會跑驗證和測試', () => {

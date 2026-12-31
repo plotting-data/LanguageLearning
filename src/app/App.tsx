@@ -1,7 +1,8 @@
 import { useEffect } from 'preact/hooks';
 import type { ThemeChoice } from '../core/types';
 import { hasLangPack } from '../packs/registry';
-import { useSettings } from './hooks';
+import { useApp } from './context';
+import { useForeground, useSettings } from './hooks';
 import { hashFor, useRoute } from './router';
 import { ErrorsScreen } from './screens/Errors';
 import { GrammarScreen } from './screens/Grammar';
@@ -47,6 +48,14 @@ export function App() {
   useEffect(() => {
     if (theme) applyTheme(theme);
   }, [theme]);
+
+  // 不公開的教材：打開站、回到前景時在背景問一次雲端有沒有新的。
+  // 不等它：畫面讀的是這台裝置上次抓到的那一份。沒登入的話什麼都不會送出去。
+  const { cloud } = useApp();
+  const foreground = useForeground();
+  useEffect(() => {
+    void cloud.refresh();
+  }, [cloud, foreground]);
 
   // 換頁時回到最上面。
   const pathKey = route.path.join('/');

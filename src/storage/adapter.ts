@@ -85,6 +85,13 @@ export interface StorageAdapter {
   /** file 要先過 export-schema 的驗證。 */
   importAll(file: ExportFile, mode: ImportMode): Promise<ImportReport>;
 
+  // 只屬於這台裝置的資料：登入用的東西、上次從雲端抓到的不公開教材。
+  // 不進匯出檔；匯入（合併或覆蓋）也不動它。寫入時通知的 store 是 'meta'。
+  /** 沒有就回 undefined。 */
+  getLocal(key: string): Promise<unknown>;
+  /** value 給 undefined 是刪掉這一筆。 */
+  setLocal(key: string, value: unknown): Promise<void>;
+
   /** 有寫入就通知。回傳取消訂閱的函式。 */
   subscribe(listener: (change: StorageChange) => void): () => void;
 }

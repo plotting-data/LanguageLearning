@@ -16,12 +16,12 @@ npm run validate:content
 
 ### 課本與講義的原句不放
 
-課本的句子和老師自編講義的句子，不放進 `content/`（2026-12-30 的決定，見 ARCHITECTURE.md 第 14 節第 15 點）。它們之後會放在要登入的雲端，不在這個資料夾。
+課本的句子和老師自編講義的句子，不放進 `content/`（2026-12-30 的決定，見 ARCHITECTURE.md 第 14 節第 15 點）。它們放在另一個不公開的 repo，登入之後站才讀得到，見下面的「不公開的教材」。
 
 - 不加 `source: "textbook"` 的句子。`validate:content` 會擋。
 - 文法卡的例句、語序題、格填空、備註、文章的行，都自己造句。不要照抄課本或講義，也不要只改一兩個字；要教同一個文法點，就換一個情境重寫。這一條程式檢查不出來，要靠寫的人注意。
 - 哪本書都有的日常短句（`Ich habe keine Zeit.`、`Wie alt bist du?`）不在此限。
-- `tb001`–`tb110` 和 `tx001`–`tx015` 是拿掉的那些句子與文章的 id，不要拿來編新的項目。
+- 留給不公開內容的編號不能用在這裡，`validate:content` 會擋：`ps`、`ptx`、`pwd` 開頭的 id；拿掉的那一批 `tb001`–`tb110`、`tx001`–`tx015`；10000 以上的 `order`。
 
 ## 檔案格式
 
@@ -54,7 +54,7 @@ npm run validate:content
 | `sentences.json` | `s`（我寫的）。`tb` 是課本與講義的句子，不放在這裡 | `text`、`zh`、`source`、`tags`、`lesson`、`written`、`original`、`why`、`errorIds`、`cue` |
 | `grammar.json` | `g` | `title`、`rule`、`body`、`examples`、`family`、`lesson`、`level`、`link`、`errorIds` |
 | `errors.json` | `e` | `label`、`family`、`rule`、`tip`、`examples`、`grammarIds`、`match` |
-| `texts.json` | `tx` | `title`、`kind`（`dialogue` `prose`）、`level`（`1` `2`）、`lines`、`keywords`、`say` |
+| `texts.json` | `tx` | `title`、`kind`（`dialogue` `prose`）、`level`（`1` `2`）、`lines`、`keywords`、`say`、`listOnly` |
 | `words.json` | `wd` | 基礎字表：`text`、`zh`、`pos`、`forms`，見下面 |
 | `plan.json` | — | 週計畫，見下面 |
 | `pack.json` | — | 主題、標籤顯示名、格填空的預設選項、核心集（`core`）、可理解度的級距（`coverage`） |
@@ -97,7 +97,7 @@ npm run validate:content
   - `level` 分兩級：1 是課本 L1–L12 的程度，2 是新一期講義的程度。
   - `keywords` 是重述時給的關鍵字，寫德文，五到八個。沒寫的話重述時只有標題可以看。
   - `say` 是今天的路第三步「說一句」用哪一行：`{"line": 3, "hint": "換成你自己的工作"}`。`line` 從 1 算；`hint` 是一句中文提示，可不寫。挑一句換幾個字就能講自己的事的。沒寫 `say` 就用第一行。
-  - `order` 也是今天的路開新文章的順序：小的先開。
+  - `order` 也是今天的路開新文章的順序：小的先開。不想排進每天的路、只放在文章清單的，加上 `"listOnly": true`。
   - 文章裡的字不用另外標：點字註解是拿基礎字表和名詞、動詞題庫自動對的。對不到的字就是這一篇的新字，把它的意思寫在那一行的 `note`（`"note": "das Wetter＝天氣。"`），點那個字的時候會顯示。
   - 一篇最多 120 個字、最多 5 個新字，`validate:content` 會擋，並列出是哪幾個新字。寫新文章的規格見下面的「原創短文」。
 - **文法卡和錯誤模式互相指**
@@ -187,7 +187,7 @@ npm run validate:content
 | `de.noun` | `theme`、`gender` |
 | `de.verb` | `kind`、`sets` |
 | `de.case` | `caseType`、`artType`、`gender` |
-| `de.sentence` | `source`、`lesson`。公開的內容裡現在只有 `own` 的句子，能用的只有 `{"source": "own"}` |
+| `de.sentence` | `source`、`lesson`。公開的內容裡只有 `own` 的句子，所以這裡的連結能用的只有 `{"source": "own"}` |
 | `de.order`、`de.time`、`de.number` | 沒有 |
 
 - 條件的值可以是一個字串，或一個陣列（符合其中一個就算）。
@@ -215,9 +215,73 @@ npm run validate:content
 - 驗收文字裡寫的條件（例如「2 秒內答」）會原樣顯示，由自己判斷後打勾；站不計時。
 - `notes` 是顯示在週計畫最下面的說明。
 
+## 不公開的教材（課本、講義、每週課堂的對話）
+
+放在另一個**不公開的** repo：名字是這個 repo 的名字加 `-private`，德文是裡面的 `de/pack.json`。登入過的裝置會自己抓，不經過這個 repo，也不用部署。設計在 ARCHITECTURE.md 第 18 節。
+
+### 每週加新的對話
+
+妳把老師這週的檔案交給 Claude，說哪一份是這週要練的。剩下由 Claude 做：
+
+1. 把那個不公開的 repo 拿到這個資料夾**外面**（已經有就先更新）。不要放進這個 repo 裡；放進來的話測試會擋。
+
+   ```bash
+   gh repo clone <帳號>/LanguageLearning-private ../LanguageLearning-private
+   ```
+
+2. 改 `de/pack.json`：
+   - 每一份對話是 `items.text` 的一筆，形狀和 `texts.json` 一樣。照原文，一行一句，標說話者，配中文。
+   - 把 `week` 換成這週要練的那一篇：`"week": ["ptx003"]`。其他幾份不用列，它們自己會在文章清單裡。
+   - 要進複習的句子（一週最多兩三句）放 `items.sentence`，`source` 寫 `"textbook"`；想讓它先出就把 id 加進 `core`。
+   - 題庫和基礎字表都沒有的常用字、人名放 `items.word`；這一篇的新字寫在那一行的 `note`。
+   - 換掉 `updated`。
+3. 檢查。過了才放上去：
+
+   ```bash
+   npm run private:check -- ../LanguageLearning-private/de/pack.json
+   ```
+
+4. 問過使用者，再 commit、push 那個不公開的 repo。
+5. 站在下次打開或回到前景時自己抓到。想馬上看到，就到設定頁按「現在更新」。
+
+### 那一包的格式
+
+```json
+{
+  "format": "langapp.private",
+  "version": 1,
+  "lang": "de",
+  "updated": "2027-01-05",
+  "week": ["ptx003"],
+  "core": [],
+  "items": { "sentence": [], "text": [], "word": [] }
+}
+```
+
+和公開的內容不一樣的地方：
+
+| | 不公開的那一包 |
+| --- | --- |
+| id | 句子 `ps001`…、文章 `ptx001`…、字 `pwd001`…。`tb001`–`tb110`、`tx001`–`tx015` 是 2026-12-30 從公開內容拿掉的那一批，維持原本的 id |
+| `order` | 10000 以上，同一種型態裡不重複 |
+| 文章 | 一律寫 `"listOnly": true`：排進每天的路靠 `week`，不靠 `order` |
+| 新字 | 不限 5 個；有新字卻沒有 `note` 的行只提醒。一篇還是最多 120 個字，太長就拆成兩篇 |
+| `core` | 加上公開的核心集不能超過上限（德文 60，公開的用了 45） |
+| 個資 | 不擋，但檢查會提醒 |
+
+- `note`、`reply`、`checkedOn` 這些共通欄位都一樣。
+- 不要把 `"version"` 改大：裝置上的程式認不得就不會套用。格式要改的話，先改程式、部署，再改那一包。
+- 可以自己在 GitHub 的網頁上改這個檔。裝置抓下來會再驗一次，格式壞了就不套用，留著上一份。
+- 對話太長怎麼拆、老師的講解放哪裡，還沒定（ARCHITECTURE.md 第 14 節第 27 點）。
+
+### 登入用的鑰匙
+
+- 每台裝置在設定頁貼一次。鑰匙在 GitHub 開：只選那一個不公開的 repo，權限只給「Contents：唯讀」。設定頁有開鑰匙的連結。
+- 鑰匙不進任何檔案，也不要貼在對話裡。手機掉了，就到 GitHub 把那一把刪掉。
+
 ## 從舊資料轉換
 
-三支腳本，都只是起點：產生之後 `content/` 才是正本，之後直接改 JSON。
+下面三支腳本都只是起點：產生之後 `content/` 才是正本，之後直接改 JSON。（另外有一支一次性的 `npm run private:init:de`，把 2026-12-30 拿掉的那一批從本機的備份轉成不公開的那一包。）
 
 | 指令 | 做什麼 |
 | --- | --- |
