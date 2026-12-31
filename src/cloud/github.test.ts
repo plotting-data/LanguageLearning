@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GITHUB_API, checkAccess, fetchPack, guessRepo, newTokenUrl, parseRepo } from './github';
+import { GITHUB_API, checkAccess, fetchPack, guessRepo, looksLikeKey, newTokenUrl, parseRepo } from './github';
 import { CloudError, type CloudFetch, type CloudResponse } from './types';
 
 // 和 GitHub 講話的那一層。fetch 是假的：只看送出去的網址與標頭、各種回應怎麼解讀。
@@ -51,6 +51,16 @@ describe('教材庫的名字', () => {
     for (const bad of ['', 'someone', 'someone/', '/repo', 'a/b/c', 'some one/repo', 'someone/re po', 'someone/..', '-bad/repo', 'someone/repo?x=1', 'https://example.org/a/b']) {
       expect(parseRepo(bad), bad).toBeUndefined();
     }
+  });
+
+  it('貼上的東西像不像鑰匙：中文、空白、換行、太短的都不像', () => {
+    expect(looksLikeKey(`github_pat_${'A1b2'.repeat(20)}`)).toBe(true);
+    expect(looksLikeKey('貼上鑰匙')).toBe(false);
+    expect(looksLikeKey('')).toBe(false);
+    expect(looksLikeKey('github_pat_')).toBe(false);
+    expect(looksLikeKey(`github_pat_${'A1b2'.repeat(10)}\n${'A1b2'.repeat(10)}`)).toBe(false);
+    expect(looksLikeKey(`github_pat_ ${'A1b2'.repeat(20)}`)).toBe(false);
+    expect(looksLikeKey('https://github.com/settings/personal-access-tokens')).toBe(false);
   });
 
   it('在 GitHub Pages 上從自己的網址猜預設值；別的地方猜不出來', () => {

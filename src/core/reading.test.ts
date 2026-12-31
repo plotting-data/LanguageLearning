@@ -316,6 +316,16 @@ describe('今天這一篇：這週的對話、只放清單、同一天不換篇'
     expect(logs.has('tx001')).toBe(false);
   });
 
+  it('有一週完全沒練：那週的對話還留在名單後面，之後沒有新的可開時就輪到它，排在原創短文前面', () => {
+    const logs = new Map<string, TextLog>();
+    // 第一週沒練。第二週的名單是新的在前、舊的留著。
+    const second = pickToday(MIXED, logs, TUE2, ['ptx002', 'ptx001']);
+    expect(second.main?.id).toBe('ptx002');
+    logs.set('ptx002', log({ day: TUE2, stage: 'first' }, { day: WED2, stage: 'again' }));
+    // 第三週老師沒有發新的：開的是漏掉的那一篇，不是原創短文。
+    expect(pickToday(MIXED, logs, TUE3, ['ptx002', 'ptx001']).main?.id).toBe('ptx001');
+  });
+
   it('只有只放清單的文章、又都沒開始過：今天沒有這一篇', () => {
     const only: TextLike[] = [{ id: 'tx001', order: 10001, listOnly: true }];
     expect(pickToday(only, new Map(), TUE1)).toEqual({});

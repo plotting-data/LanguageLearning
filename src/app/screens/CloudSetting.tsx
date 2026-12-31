@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { guessRepo, newTokenUrl } from '../../cloud/github';
 import { CloudError, type CloudProblem } from '../../cloud/types';
 import { toDay } from '../../core/day';
@@ -27,7 +27,7 @@ function packLine(pack: CloudPackInfo): string {
 
 /** 登入沒成功時，除了原因再多說一句怎麼辦。 */
 const SIGN_IN_HINT: Partial<Record<CloudProblem, string>> = {
-  auth: '確認貼的是整把鑰匙，前後沒有多的字。',
+  auth: 'GitHub 的鑰匙是 github_pat_ 開頭的一長串英文和數字，按 Generate token 之後才會出現。回去複製整串再貼一次。',
   missing: '確認教材庫寫成「帳號/名字」，而且開鑰匙的時候有選到它。',
   forbidden: '開鑰匙的時候，Repository permissions 的 Contents 要選 Read-only。',
   network: '這台裝置上原本有的內容照樣可以用，等一下再試。',
@@ -117,7 +117,7 @@ function SignInForm({ repo, onDone }: { repo: string | undefined; onDone(): void
   );
 }
 
-function SignedIn({ status }: { status: CloudStatus }) {
+function SignedIn({ status, onSignedIn }: { status: CloudStatus; onSignedIn(): void }) {
   const { cloud } = useApp();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string>();
@@ -147,7 +147,7 @@ function SignedIn({ status }: { status: CloudStatus }) {
       <p>
         已登入：<span class="repo-name">{status.repo}</span>
       </p>
-      <p class="small">
+      <p class="small" role="status">
         {status.packs.length > 0 ? `這台裝置上有：${status.packs.map(packLine).join('；')}。` : '這台裝置上還沒有不公開的教材。'}
         {status.checkedAt !== undefined && (
           <>
@@ -157,7 +157,15 @@ function SignedIn({ status }: { status: CloudStatus }) {
         )}
       </p>
       {status.problem !== undefined && <p class={relogin ? 'notice bad' : 'notice'}>{PROBLEM_NOTE[status.problem]}</p>}
-      {relogin && <SignInForm repo={status.repo} onDone={() => setNote(undefined)} />}
+      {relogin && (
+        <SignInForm
+          repo={status.repo}
+          onDone={() => {
+            setNote(undefined);
+            onSignedIn();
+          }}
+        />
+      )}
 
       {!confirming ? (
         <div class="row">
@@ -167,11 +175,15 @@ function SignedIn({ status }: { status: CloudStatus }) {
           <button type="button" class="btn" disabled={busy} onClick={() => setConfirming(true)}>
             登出…
           </button>
-          {note !== undefined && <span class="small muted">{note}</span>}
+          <span class="small muted" role="status">
+            {note}
+          </span>
         </div>
       ) : (
         <div class="stack notice">
-          <p class="small">登出會把這台裝置上的不公開教材一起刪掉；練習的進度不會動，之後再登入就接得回來。確定嗎？</p>
+          <p class="small">
+            登出會把這台裝置上的不公開教材一起刪掉。練習的進度和作答紀錄不會動，之後再登入就接得回來。確定嗎？
+          </p>
           <div class="row">
             <button type="button" class="btn" disabled={busy} onClick={signOut}>
               確定登出
@@ -188,18 +200,23 @@ function SignedIn({ status }: { status: CloudStatus }) {
 
 export function CloudSetting() {
   const status = useCloudStatus();
+  // 登入成功後表單會不見。把焦點移到這張卡的標題，不然用鍵盤或讀螢幕的軟體會掉回頁面最上面。
+  const title = useRef<HTMLHeadingElement>(null);
+  const focusTitle = () => title.current?.focus({ preventScroll: true });
   return (
     <section class="card stack" aria-label="不公開的教材">
-      <h2 class="card-title">不公開的教材</h2>
+      <h2 class="card-title" ref={title} tabIndex={-1}>
+        不公開的教材
+      </h2>
       <p class="muted small">
         課本和課堂的教材放在要登入才讀得到的地方。在這台裝置登入一次，之後打開站就會自己更新；離線時用上次抓到的那一份。沒登入也照樣可以用公開的內容。
       </p>
       {status === undefined ? (
         <p class="small muted">讀取中…</p>
       ) : status.signedIn ? (
-        <SignedIn status={status} />
+        <SignedIn status={status} onSignedIn={focusTitle} />
       ) : (
-        <SignInForm repo={undefined} onDone={() => undefined} />
+        <SignInForm repo={undefined} onDone={focusTitle} />
       )}
     </section>
   );

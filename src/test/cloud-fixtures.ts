@@ -8,7 +8,7 @@ import type { Sentence, TextItem } from '../content/schema/shared';
 // 這裡的句子都是測試用自己編的，不是任何課本或講義的句子。鑰匙也是編的。
 
 export const TEST_REPO = 'someone/site-private';
-export const TEST_KEY = 'not-a-real-key';
+export const TEST_KEY = 'not-a-real-key-just-for-tests';
 
 const common = { addedOn: '2026-12-31', rev: 1 };
 

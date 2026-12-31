@@ -22,7 +22,7 @@ export interface LoadedPack {
   /** 某個型態的全部項目（還沒載入的型態是空的）。 */
   itemsOf(type: string): readonly ItemBase[];
   byId: ReadonlyMap<string, ItemBase>;
-  /** 今天的路要開新的一篇時先開這幾篇（這週的對話）。沒有就是空的。 */
+  /** 課堂的對話，新的在前（第一個是這週的）：今天的路要開新的一篇時，先開這裡還沒開過的。沒有就是空的。 */
   lead: readonly string[];
 }
 

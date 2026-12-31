@@ -29,6 +29,15 @@ export function parseRepo(input: string): string | undefined {
 }
 
 /**
+ * 貼上的東西像不像一把鑰匙：一長串英文、數字、底線，中間沒有空白。
+ * 不像的話不送出去：裡面有中文或換行時，瀏覽器會直接拒絕送，看起來就像「連不上」，
+ * 使用者會以為是網路壞了。只擋一定不對的；開頭是不是 github_pat_ 不擋，GitHub 之後可能會改。
+ */
+export function looksLikeKey(token: string): boolean {
+  return /^[A-Za-z0-9_.-]{20,}$/.test(token);
+}
+
+/**
  * 站放在 GitHub Pages 上時，從自己的網址猜教材庫的預設值：
  * https://<帳號>.github.io/<站名>/ → <帳號>/<站名>-private。
  * 這樣公開的程式裡不用寫任何人的帳號。猜不出來就回 undefined，由使用者自己填。

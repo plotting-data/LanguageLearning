@@ -62,7 +62,7 @@ describe('不公開的教材：登入與登出', () => {
 
   it('鑰匙不對、教材庫讀不到、連不上：登入失敗，什麼都不存', async () => {
     const wrongKey = setup();
-    expect(await kindOf(wrongKey.cloud.signIn({ repo: REPO, token: 'some-other-key' }))).toBe('auth');
+    expect(await kindOf(wrongKey.cloud.signIn({ repo: REPO, token: 'some-other-key-of-the-right-shape' }))).toBe('auth');
     expect(await wrongKey.cloud.status()).toMatchObject({ signedIn: false, packs: [] });
 
     const otherRepo = setup();
@@ -95,7 +95,7 @@ describe('不公開的教材：登入與登出', () => {
     await cloud.signIn({ repo: REPO, token: KEY });
     state.keyValid = false;
     await cloud.refresh();
-    expect(await kindOf(cloud.signIn({ repo: REPO, token: 'another-bad-key' }))).toBe('auth');
+    expect(await kindOf(cloud.signIn({ repo: REPO, token: 'another-bad-key-of-the-right-shape' }))).toBe('auth');
     expect(await cloud.status()).toMatchObject({ signedIn: true, repo: REPO, problem: 'auth' });
     expect((await cloud.stored('de'))?.pack.items.sentence).toHaveLength(2);
     // 換成別的教材庫也一樣：沒登入成功就不清掉原本的。
@@ -113,10 +113,12 @@ describe('不公開的教材：登入與登出', () => {
     expect(needsSignIn(status)).toBe(false);
   });
 
-  it('教材庫寫得不像「帳號/名字」、沒貼鑰匙：不去問雲端', async () => {
+  it('教材庫寫得不像「帳號/名字」、沒貼鑰匙、貼成別的東西：不去問雲端，也不說成連不上', async () => {
     const { cloud, calls } = setup();
     expect(await kindOf(cloud.signIn({ repo: 'just-a-name', token: KEY }))).toBe('missing');
     expect(await kindOf(cloud.signIn({ repo: REPO, token: '   ' }))).toBe('auth');
+    // 2026-12-31 實際發生過：貼到中文，瀏覽器不肯送出去，畫面卻說「連不上雲端」。
+    expect(await kindOf(cloud.signIn({ repo: REPO, token: '貼上鑰匙' }))).toBe('auth');
     expect(calls).toEqual([]);
   });
 
@@ -175,6 +177,68 @@ describe('不公開的教材：登入與登出', () => {
     expect((await cloud.stored('de'))?.pack.updated).toBe('2027-02-01');
   });
 
+  it('重新登入的途中又按了「現在更新」：舊鑰匙的失敗結果晚到，也不會蓋掉剛登入成功的新鑰匙', async () => {
+    const storage = new MemoryStorage();
+    const clock = fixedClock('2026-12-31T09:00:00');
+    const OLD = 'the-old-key-that-got-revoked';
+    const gates: { key: string; open(): void }[] = [];
+    // 每個請求都停住，由測試決定誰先回來。舊鑰匙是 401，新鑰匙拿得到教材。
+    const cloud = createCloudService({
+      storage,
+      clock,
+      langs: ['de'],
+      validate: async (raw) => parsePrivatePack(raw),
+      fetch: (_url, init) =>
+        new Promise((resolve) => {
+          const key = String(init.headers.Authorization).replace('Bearer ', '');
+          gates.push({
+            key,
+            open: () =>
+              resolve({
+                status: key === OLD ? 401 : 200,
+                headers: { get: (name) => (name.toLowerCase() === 'etag' ? '"v1"' : null) },
+                json: async () => pack(),
+              }),
+          });
+        }),
+    });
+    await storage.setLocal('cloud.session', { repo: REPO, token: OLD });
+    await storage.setLocal('cloud.state', { problem: 'auth' });
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 2));
+
+    const signing = cloud.signIn({ repo: REPO, token: KEY });
+    const updating = cloud.refresh({ force: true });
+    await tick();
+    expect(gates.map((g) => g.key).sort()).toEqual([KEY, OLD].sort());
+    gates.find((g) => g.key === KEY)?.open();
+    await signing;
+    gates.find((g) => g.key === OLD)?.open();
+    await updating;
+    expect(await cloud.status()).toMatchObject({ signedIn: true, problem: undefined });
+  });
+
+  it('按登出的同一刻有一個更新開始問：回來之後不會把教材寫回這台裝置', async () => {
+    const { cloud, state, storage } = setup();
+    await cloud.signIn({ repo: REPO, token: KEY });
+    state.files.de = { etag: '"v2"', body: pack({ updated: '2027-01-05' }) };
+    const leaving = cloud.signOut();
+    const refreshing = cloud.refresh();
+    await Promise.all([leaving, refreshing]);
+    expect(await cloud.stored('de')).toBeUndefined();
+    expect(await storage.getLocal('cloud.pack.de')).toBeUndefined();
+    expect((await cloud.status()).signedIn).toBe(false);
+  });
+
+  it('沒有登入卻留著一包（另一個分頁登出時剛好在更新）：不拿來用，下次打開就清掉', async () => {
+    const { cloud, storage, calls } = setup();
+    await storage.setLocal('cloud.pack.de', { etag: '"v1"', fetchedAt: '2026-12-31T01:00:00.000Z', pack: pack() });
+    expect(await cloud.stored('de')).toBeUndefined();
+    expect((await cloud.status()).packs).toEqual([]);
+    await cloud.refresh();
+    expect(await storage.getLocal('cloud.pack.de')).toBeUndefined();
+    expect(calls).toEqual([]);
+  });
+
   it('換一個教材庫登入：之前那一個的教材不留', async () => {
     const { cloud, state, storage } = setup();
     await cloud.signIn({ repo: REPO, token: KEY });
@@ -188,10 +252,15 @@ describe('不公開的教材：登入與登出', () => {
     expect(await cloud.stored('de')).toBeUndefined();
   });
 
-  it('匯出檔裡沒有鑰匙，也沒有不公開的教材；匯入之後登入還在', async () => {
+  it('匯出檔裡沒有鑰匙，也沒有整份不公開的教材；練過的句子留在作答紀錄裡；匯入之後登入還在', async () => {
     const { cloud, storage, clock } = setup();
     await cloud.signIn({ repo: REPO, token: KEY });
+    // 練過一句：作答紀錄本來就會記正解，那是她自己的紀錄，匯出檔裡會有。
+    await storage.recordAnswer({
+      attempt: { id: 'a1', lang: 'de', itemId: 'ps001', drill: 'de.sentence', ok: false, typed: '', expected: 'Ein geübter Satz.', at: '2026-12-31T01:00:00.000Z', day: '2026-12-31' },
+    });
     const out = await buildExport(storage, clock, 'test');
+    expect(out.text).toContain('Ein geübter Satz.');
     expect(out.text).not.toContain(KEY);
     expect(out.text).not.toContain('Der Test Nummer');
     expect(out.text).not.toContain(REPO);
@@ -311,6 +380,38 @@ describe('不公開的教材：在背景更新', () => {
     await Promise.all([cloud.refresh(), cloud.refresh(), cloud.refresh()]);
     expect(calls).toHaveLength(1);
     expect(notified).toBe(1);
+  });
+
+  it('手機鎖螢幕時請求斷了：回來又問一次的話，斷掉的那一個失敗之後會再問一次', async () => {
+    const { cloud, state, calls } = await signedIn();
+    let release = () => {};
+    state.hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    state.online = false;
+    const first = cloud.refresh();
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    // 回到前景：又叫了幾次，接到的是同一個還沒回來的請求。
+    const joined = [cloud.refresh(), cloud.refresh()];
+    expect(calls).toHaveLength(1);
+    // 那一個斷掉了；這時候其實已經連得上。
+    state.hold = undefined;
+    release();
+    setTimeout(() => void (state.online = true), 0);
+    state.online = false;
+    await Promise.resolve();
+    state.files.de = { etag: '"v2"', body: pack({ updated: '2027-01-05' }) };
+    await Promise.all([first, ...joined]);
+    // 多問的只有一次，不會一直重試。
+    expect(calls.length).toBeLessThanOrEqual(2);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('連不上、而且沒有人再叫：只問一次，不會自己一直重試', async () => {
+    const { cloud, state, calls } = await signedIn();
+    state.online = false;
+    await cloud.refresh();
+    expect(calls).toHaveLength(1);
   });
 
   it('存著的東西形狀不對（之後格式改版）：當作沒有，重抓', async () => {

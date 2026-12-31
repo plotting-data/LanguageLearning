@@ -4,7 +4,7 @@ import { PRIVATE_ORDER_START } from '../../src/content/private';
 import { parsePrivatePack } from '../../src/content/schema/private';
 import { PRIVATE_VALIDATORS } from '../../src/packs/schema';
 import { publicContentIssues, readPackDir } from './content-fs';
-import { describePack, formatPrivateIssue, packFromRemoved, serializePrivatePack, summarizeWarnings } from './private-pack-core';
+import { comparePacks, describePack, formatPrivateIssue, packFromRemoved, serializePrivatePack, summarizeWarnings } from './private-pack-core';
 
 // 不公開的那一包：轉換、排版、放上雲端之前的檢查。
 // 句子都是測試用自己編的；公開的那一邊用 repo 裡真正的 content/de。
@@ -144,6 +144,27 @@ describe('不公開的那一包：放上雲端之前的檢查', () => {
   });
 });
 
+describe('不公開的那一包：和已經放上去的那一版比', () => {
+  it('只加不減：沒有提醒。新的一篇放在 week 最前面、舊的留著', () => {
+    const next = pack({ week: ['ptx002', 'ptx001'], items: { ...pack().items, text: [...pack().items.text, text('ptx002', 3)] } });
+    expect(comparePacks(pack(), next)).toEqual([]);
+    expect(messages(next)).toEqual([]);
+    expect(comparePacks(pack(), pack())).toEqual([]);
+  });
+
+  it('文章或句子不見了、week 把還在的那一篇拿掉：提醒是哪幾個', () => {
+    const gone = comparePacks(pack(), pack({ week: [], items: { sentence: [sentence('ps001', 1)], text: [text('tx001', 2)] } }));
+    expect(gone).toEqual(['比上一版少了句子：tb001', '比上一版少了文章：ptx001']);
+    const weekOnly = comparePacks(pack(), pack({ week: [] }));
+    expect(weekOnly).toHaveLength(1);
+    expect(weekOnly[0]).toContain('week 拿掉了 ptx001');
+  });
+
+  it('上一版的形狀不對（或還沒有）：不提醒，也不會壞', () => {
+    for (const before of [undefined, null, [], {}, { items: 1, week: 'x' }]) expect(comparePacks(before, pack())).toEqual([]);
+  });
+});
+
 describe('不公開的那一包：裝置抓下來之後驗形狀', () => {
   it('合格的一包', () => {
     const parsed = parsePrivatePack(pack());
@@ -234,7 +255,7 @@ describe('不公開的那一包：從本機的備份轉出第一批', () => {
   });
 
   it('檢查通過時說得出這一包有什麼；問題指得出是哪一筆', () => {
-    expect(describePack(pack())).toBe('句子 2、文章 2、字 0；這週的對話 1 篇；核心名單 1 題');
+    expect(describePack(pack())).toBe('句子 2、文章 2、字 0；課堂的對話 1 篇；核心名單 1 題');
     expect(formatPrivateIssue('de/pack.json', { file: 'pack.json', id: 'ps001', path: 'items.sentence.0.order', message: '太小' })).toBe(
       'de/pack.json › ps001 › items.sentence.0.order：太小',
     );

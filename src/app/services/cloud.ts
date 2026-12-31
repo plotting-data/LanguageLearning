@@ -1,4 +1,4 @@
-import { checkAccess, fetchPack, parseRepo } from '../../cloud/github';
+import { checkAccess, fetchPack, looksLikeKey, parseRepo } from '../../cloud/github';
 import { CloudError, type CloudFetch, type CloudProblem, type CloudSession, type PackFetch } from '../../cloud/types';
 import { countPrivate } from '../../content/private';
 import type { PrivatePack, PrivatePackParse } from '../../content/schema/private';
@@ -136,6 +136,15 @@ export function createCloudService(deps: CloudDeps): CloudService {
    * 不然登出之後，還在路上的更新會把教材又寫回這台裝置。
    */
   let epoch = 0;
+  /**
+   * 現在登入的還是不是當初拿去問的那一把。光看 epoch 不夠：更新可能在登入、登出「之後」才開始，
+   * 但讀到的還是舊的那一把；另一個分頁登出或換鑰匙，這裡的 epoch 也不會變。
+   * 沒有這一條，舊鑰匙的「失效」會蓋掉剛登入成功的新鑰匙。
+   */
+  const stillCurrent = async (asked: CloudSession): Promise<boolean> => {
+    const now = await readSession();
+    return now !== undefined && now.repo === asked.repo && now.token === asked.token;
+  };
 
   const readSession = async (): Promise<CloudSession | undefined> => {
     const raw = await storage.getLocal(SESSION_KEY);
@@ -173,7 +182,7 @@ export function createCloudService(deps: CloudDeps): CloudService {
     const session = await readSession();
     const state = await readState();
     const packs: CloudPackInfo[] = [];
-    for (const lang of langs) {
+    for (const lang of session ? langs : []) {
       const have = await readPack(lang);
       if (!have) continue;
       const count = countPrivate(have.pack);
@@ -251,6 +260,8 @@ export function createCloudService(deps: CloudDeps): CloudService {
   };
 
   let refreshing: Promise<CloudStatus> | undefined;
+  /** 正在問的時候又有人叫了 refresh()。 */
+  let askAgain = false;
 
   return {
     status: statusNow,
@@ -260,6 +271,7 @@ export function createCloudService(deps: CloudDeps): CloudService {
       const token = input.token.trim();
       if (repo === undefined) throw new CloudError('missing', '教材庫要寫成「帳號/名字」，例如 someone/site-private。');
       if (token === '') throw new CloudError('auth', '還沒有貼鑰匙。');
+      if (!looksLikeKey(token)) throw new CloudError('auth', '貼上的不像一把鑰匙。');
       const mine = ++epoch;
       const session: CloudSession = { repo, token };
       // 同一個教材庫重新登入：帶著上次的版本記號問，沒變就不用重抓。換了一個就從頭抓。
@@ -289,17 +301,31 @@ export function createCloudService(deps: CloudDeps): CloudService {
     },
 
     refresh(options) {
-      if (refreshing) return refreshing;
-      const work = (async () => {
+      if (refreshing) {
+        askAgain = true;
+        return refreshing;
+      }
+      askAgain = false;
+      const once = async (): Promise<CloudStatus> => {
         const mine = epoch;
         const session = await readSession();
-        if (!session) return statusNow();
+        if (!session) {
+          // 沒有登入就不該留著教材。正常不會有；另一個分頁登出時剛好在更新，才可能留下。
+          await write(async () => ((await readSession()) ? undefined : clearPacks()));
+          return statusNow();
+        }
         const state = await readState();
         if (options?.force !== true && state.problem !== undefined && NEEDS_USER.includes(state.problem)) return statusNow();
         const asked = await ask(session, true);
-        const status = await write(async () => (mine === epoch ? apply(asked) : statusNow()));
+        const status = await write(async () => (mine === epoch && (await stillCurrent(session)) ? apply(asked) : statusNow()));
         notify();
         return status;
+      };
+      const work = (async () => {
+        const status = await once();
+        // 還在問的時候又被叫了一次（手機從背景回來）：那個請求多半在鎖螢幕時就斷了。
+        // 所以它失敗的話再問一次，只多這一次。
+        return askAgain && status.problem === 'network' ? once() : status;
       })().catch(() => statusNow());
       refreshing = work.finally(() => {
         refreshing = undefined;
@@ -308,6 +334,8 @@ export function createCloudService(deps: CloudDeps): CloudService {
     },
 
     async stored(lang) {
+      // 沒有登入就當作沒有：登出之後，不管什麼原因留下來的都不拿來用。
+      if (!(await readSession())) return undefined;
       const have = await readPack(lang);
       return have ? { stamp: `${have.fetchedAt}|${have.etag ?? ''}`, pack: have.pack } : undefined;
     },

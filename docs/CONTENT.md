@@ -223,7 +223,7 @@ npm run validate:content
 
 妳把老師這週的檔案交給 Claude，說哪一份是這週要練的。剩下由 Claude 做：
 
-1. 把那個不公開的 repo 拿到這個資料夾**外面**（已經有就先更新）。不要放進這個 repo 裡；放進來的話測試會擋。
+1. 把那個不公開的 repo 拿到這個資料夾**外面**（已經有就先更新）。不要放進這個 repo 裡；放進來的話測試和建置都會擋。
 
    ```bash
    gh repo clone <帳號>/LanguageLearning-private ../LanguageLearning-private
@@ -231,11 +231,11 @@ npm run validate:content
 
 2. 改 `de/pack.json`：
    - 每一份對話是 `items.text` 的一筆，形狀和 `texts.json` 一樣。照原文，一行一句，標說話者，配中文。
-   - 把 `week` 換成這週要練的那一篇：`"week": ["ptx003"]`。其他幾份不用列，它們自己會在文章清單裡。
+   - 把這週要練的那一篇加在 `week` 的**最前面**，舊的留著：`"week": ["ptx003", "ptx002"]`。開過的會自己跳過；哪一週沒練，那一篇之後還是會輪到。同一週的其他幾份不用列，它們自己會在文章清單裡。
    - 要進複習的句子（一週最多兩三句）放 `items.sentence`，`source` 寫 `"textbook"`；想讓它先出就把 id 加進 `core`。
    - 題庫和基礎字表都沒有的常用字、人名放 `items.word`；這一篇的新字寫在那一行的 `note`。
    - 換掉 `updated`。
-3. 檢查。過了才放上去：
+3. 檢查。過了才放上去。它也會和上一次 commit 的那一版比，提醒有沒有東西不見了：
 
    ```bash
    npm run private:check -- ../LanguageLearning-private/de/pack.json
@@ -252,7 +252,7 @@ npm run validate:content
   "version": 1,
   "lang": "de",
   "updated": "2027-01-05",
-  "week": ["ptx003"],
+  "week": ["ptx003", "ptx002"],
   "core": [],
   "items": { "sentence": [], "text": [], "word": [] }
 }

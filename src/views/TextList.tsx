@@ -17,8 +17,8 @@ export interface TextListProps {
   hrefFor(id: string): string;
   /** 每一篇的可理解度。鍵是文章的 id；沒給或還沒算好就不標。 */
   coverage?: ReadonlyMap<string, TextBadge> | undefined;
-  /** 這週的對話：在清單上標出來。沒有就是空的。 */
-  lead?: readonly string[] | undefined;
+  /** 這週的對話是哪一篇：在清單上標出來。沒有就不標。 */
+  thisWeek?: string | undefined;
 }
 
 const LEVEL_TITLE: Record<number, string> = { 1: '第一級', 2: '第二級' };
@@ -32,7 +32,7 @@ export function textKindLabel(kind: TextItem['kind']): string {
   return KIND_LABEL[kind];
 }
 
-export function TextList({ texts, hrefFor, coverage, lead }: TextListProps) {
+export function TextList({ texts, hrefFor, coverage, thisWeek }: TextListProps) {
   const sorted = [...texts].sort((a, b) => a.order - b.order);
   const levels = [...new Set(sorted.map((t) => t.level))].sort((a, b) => a - b);
 
@@ -63,7 +63,7 @@ export function TextList({ texts, hrefFor, coverage, lead }: TextListProps) {
                         {KIND_LABEL[text.kind]} · {text.lines.length} 行{badge !== undefined && badge.newWords > 0 ? ` · 新字 ${badge.newWords} 個` : ''}
                       </span>
                     </span>
-                    {lead?.includes(text.id) === true && <span class="pill">這週</span>}
+                    {text.id === thisWeek && <span class="pill">這週</span>}
                     {badge !== undefined && <span class={COVERAGE_CLASS[badge.level]}>{COVERAGE_LABEL[badge.level]}</span>}
                     <span class="chev" aria-hidden="true">
                       ›

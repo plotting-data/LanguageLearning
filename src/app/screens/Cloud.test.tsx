@@ -134,11 +134,15 @@ describe('設定頁：登入', () => {
     expect(card().textContent).toContain('上次更新 2026-12-30 09:00');
     expect(document.body.innerHTML).not.toContain(TEST_KEY);
     expect(within(card()).queryByRole('form')).toBeNull();
+    // 表單不見了，焦點移到這張卡的標題，不會掉到頁面最上面；結果讀螢幕的軟體念得到。
+    expect(document.activeElement).toBe(within(card()).getByRole('heading', { name: '不公開的教材' }));
+    expect(within(card()).getAllByRole('status')[0]?.textContent).toContain('德文 2 句、1 篇');
   });
 
   it('沒登入成功：說得出是哪一種、怎麼辦；什麼都沒存', async () => {
     const cases: [string, string, (s: Site) => void, RegExp, RegExp][] = [
-      [TEST_REPO, 'some-other-key', () => {}, /鑰匙不對/, /整把鑰匙/],
+      [TEST_REPO, 'some-other-key-of-the-right-shape', () => {}, /鑰匙不對/, /github_pat_/],
+      [TEST_REPO, '貼上鑰匙', () => {}, /不像一把鑰匙/, /Generate token/],
       ['someone/else', TEST_KEY, () => {}, /找不到這個教材庫/, /有選到它/],
       [TEST_REPO, TEST_KEY, (s) => void (s.cloudSide.state.contentsAllowed = false), /權限不夠/, /Contents/],
       [TEST_REPO, TEST_KEY, (s) => void (s.cloudSide.state.online = false), /連不上/, /等一下再試/],
@@ -176,7 +180,7 @@ describe('設定頁：登入', () => {
     await go('#/settings');
     click('登出…');
     // 先說清楚會發生什麼，再按一次才登出。
-    expect(card().textContent).toContain('練習的進度不會動');
+    expect(card().textContent).toContain('練習的進度和作答紀錄不會動');
     expect((await s.cloud.status()).signedIn).toBe(true);
     await clickAndSettle('確定登出');
     await waitFor(() => expect(field('鑰匙')).toBeTruthy());
@@ -350,7 +354,7 @@ describe('背景更新', () => {
     const s = await signedInSite();
     await open(s, '#/de/texts');
     expect(await screen.findByText('測試用的對話 1')).toBeTruthy();
-    s.cloudSide.state.files.de = { etag: '"v2"', body: privatePack({ week: ['ptx002'], items: { text: [privateText('ptx001', 1), privateText('ptx002', 2)] } }) };
+    s.cloudSide.state.files.de = { etag: '"v2"', body: privatePack({ week: ['ptx002', 'ptx001'], items: { text: [privateText('ptx001', 1), privateText('ptx002', 2)] } }) };
     s.clock.set('2026-12-30T10:00:00');
     await act(async () => {
       window.dispatchEvent(new Event('pageshow'));
@@ -394,6 +398,79 @@ describe('背景更新', () => {
     await go('#/');
     await waitFor(() => expect(document.querySelectorAll('.steps .step.done')).toHaveLength(2));
     expect(screen.getByRole('link', { name: '開始' })).toBeTruthy();
+  });
+});
+
+describe('回到前景', () => {
+  it('停在今天的結束畫面，隔天打開：等新的一包抓到，開的就是這週的對話', async () => {
+    const s = await signedInSite();
+    s.cloudSide.state.files.de = { etag: '"v0"', body: privatePack({ week: [] }) };
+    await s.cloud.refresh();
+    await s.storage.setPackState({
+      lang: 'de',
+      kind: 'text',
+      id: 'tx001',
+      value: { seen: [{ day: '2026-12-29', stage: 'first', said: true }, { day: TODAY, stage: 'again', said: true }] },
+      updatedAt: `${TODAY}T08:00:00.000Z`,
+    });
+    await open(s, '#/de/today');
+    expect(await screen.findByRole('heading', { name: '聽讀做完了' })).toBeTruthy();
+
+    // 隔天：Claude 放上了這週的對話；手機把留在記憶體裡的站叫回來。
+    s.cloudSide.state.files.de = { etag: '"v1"', body: privatePack() };
+    s.clock.set('2026-12-31T08:00:00');
+    await act(async () => {
+      window.dispatchEvent(new Event('pageshow'));
+    });
+    expect(await screen.findByRole('heading', { name: '測試用的對話 1' })).toBeTruthy();
+  });
+
+  it('還沒按過任何東西時抓到新的一包：換成這週的對話；按過就不換', async () => {
+    const s = await signedInSite();
+    s.cloudSide.state.files.de = { etag: '"v0"', body: privatePack({ week: [] }) };
+    await s.cloud.refresh();
+    await open(s, '#/de/today');
+    expect(await screen.findByRole('heading', { name: 'L1 · 從哪裡來' })).toBeTruthy();
+    s.cloudSide.state.files.de = { etag: '"v1"', body: privatePack() };
+    s.clock.set('2026-12-30T09:10:00');
+    await act(async () => {
+      window.dispatchEvent(new Event('pageshow'));
+    });
+    expect(await screen.findByRole('heading', { name: '測試用的對話 1' })).toBeTruthy();
+    // 只是按了「下一步」、還沒有任何紀錄，也算開始了。
+    click('下一步');
+    s.cloudSide.state.files.de = { etag: '"v2"', body: privatePack({ week: [] }) };
+    s.clock.set('2026-12-30T09:20:00');
+    await act(async () => {
+      window.dispatchEvent(new Event('pageshow'));
+    });
+    await waitFor(async () => expect((await s.cloud.stored('de'))?.pack.week).toEqual([]));
+    await recomputed();
+    expect(screen.getByRole('heading', { name: '測試用的對話 1' })).toBeTruthy();
+    expect(document.querySelector('.path-step')?.textContent).toContain('說說大意');
+  });
+
+  it('設定頁打到一半切出去再回來：打的字還在（不管有沒有登入）', async () => {
+    for (const s of [site(), await signedInSite()]) {
+      await open(s, '#/settings');
+      // 第一次打開會自動選一個語音、存一次設定。等它做完再打字，這裡要看的是「回到前景」。
+      await waitFor(async () => expect((await s.storage.getSettings()).voices.de).toBeTruthy());
+      await recomputed();
+      const anchor = screen.getByPlaceholderText('例：早上咖啡之後做三步') as HTMLInputElement;
+      const oldPage = screen.getByLabelText('英文的舊頁面') as HTMLInputElement;
+      // 打了字、還沒離開那一格，所以還沒存。
+      anchor.value = '睡前刷牙之後';
+      oldPage.value = 'https://example.org/en';
+      for (const type of ['focus', 'pageshow']) {
+        await act(async () => {
+          window.dispatchEvent(new Event(type));
+        });
+        await recomputed();
+      }
+      expect(anchor.value).toBe('睡前刷牙之後');
+      expect(oldPage.value).toBe('https://example.org/en');
+      cleanup();
+    }
   });
 });
 

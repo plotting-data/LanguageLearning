@@ -23,7 +23,8 @@ import { ViewPending, ViewShell } from './ViewShell';
 // 「今天」是進來這個畫面時的那一天，回到前景時才重算。做到一半跨過半夜也照原本那一天
 // 做完、記在那一天：不然按了「說了」會找不到那一筆，或是做完馬上跳到隔天的下一次。
 //
-// 內容也一樣，用的是進來時的那一份：讀到一半在背景抓到新的不公開教材，也不換篇。
+// 內容也一樣：開始做了（按過這一頁的任何東西）就固定用那一份，讀到一半在背景抓到新的不公開教材
+// 也不換篇。還沒開始的話就換：隔天從背景回來時，畫面會比雲端快一步，那時候開的還是舊的那一篇。
 
 const TITLE = '今天這一篇';
 
@@ -51,17 +52,20 @@ export function TodayScreen({ lang }: { lang: LangId }) {
   useEffect(() => {
     setToday(toDay(clock.now()));
   }, [clock, foreground]);
-  /** 進來時的那一份內容，換了一天才重拿。 */
+  /** 現在用的那一份內容，以及是哪一天的。 */
   const held = useRef<{ lang: LangId; day: string; value: Pick<LangToday, 'pack' | 'texts'> } | undefined>(undefined);
+  /** 哪一天開始做的：那一天按過這一頁的任何東西。 */
+  const begun = useRef<string | undefined>(undefined);
   const loaded = useLoad(
     async () => {
-      const have = held.current?.lang === lang && held.current.day === today ? held.current.value : undefined;
-      const value = await loadLangToday({ storage, content }, lang, today, false, have);
+      const have = held.current;
+      const keep = have !== undefined && have.lang === lang && have.day === today && begun.current === today;
+      const value = await loadLangToday({ storage, content }, lang, today, false, keep ? have.value : undefined);
       held.current = { lang, day: today, value: { pack: value.pack, texts: value.texts } };
       return value;
     },
     [storage, content, lang, today],
-    ['packState', 'rounds'],
+    ['packState', 'rounds', 'meta'],
   );
   const pack = loaded.status === 'ready' ? loaded.value.pack : undefined;
   const speaker = useSpeaker(lang, pack?.def.speech);
@@ -84,7 +88,9 @@ export function TodayScreen({ lang }: { lang: LangId }) {
   const shell = (title: string, body: ComponentChildren) => (
     <ViewShell lang={lang} title={title} back={home} langName={langName} noVoice={speaker.noVoice}>
       {saveError !== undefined && <p class="notice bad">這一步沒有存成功：{saveError}</p>}
-      {body}
+      <div class="stack" onClickCapture={() => void (begun.current = today)}>
+        {body}
+      </div>
     </ViewShell>
   );
 

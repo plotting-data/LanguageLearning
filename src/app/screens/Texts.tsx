@@ -51,7 +51,7 @@ export function TextsScreen({ lang }: { lang: LangId }) {
   const { pack, texts } = loaded.value;
   return (
     <ViewShell lang={lang} title={LIST_TITLE} langName={pack.def.name}>
-      <TextList texts={texts} hrefFor={(id) => hashFor([lang, 'text', id])} coverage={badges} lead={pack.lead} />
+      <TextList texts={texts} hrefFor={(id) => hashFor([lang, 'text', id])} coverage={badges} thisWeek={pack.lead[0]} />
     </ViewShell>
   );
 }

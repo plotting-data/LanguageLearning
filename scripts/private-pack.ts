@@ -1,15 +1,17 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { LANG_IDS, type LangId } from '../src/core/types';
 import { PRIVATE_VALIDATORS } from '../src/packs/schema';
 import { readPackDir } from './lib/content-fs';
 import { PRIVATE_LIST, findPrivate, readPrivateList } from './lib/private';
-import { describePack, formatPrivateIssue, packFromRemoved, serializePrivatePack, summarizeWarnings } from './lib/private-pack-core';
+import { comparePacks, describePack, formatPrivateIssue, packFromRemoved, serializePrivatePack, summarizeWarnings } from './lib/private-pack-core';
 
 // 不公開的那一包（登入後從雲端抓的教材；docs/ARCHITECTURE.md 第 18 節、docs/CONTENT.md）。
 //
 //   npm run private:check -- <那一包的檔>
 //     放上雲端之前跑：和公開的 content/ 合起來，跑和公開內容同一套檢查。
+//     那個檔在 git 裡的話，再和上一次 commit 的那一版比，提醒有沒有東西不見了。
 //
 //   npm run private:init:de -- --from <備份檔> --to <輸出檔> [--date YYYY-MM-DD]
 //     一次性的：把 2026-12-30 從公開內容拿掉的那一批（本機的備份）轉成那一包。
@@ -80,6 +82,16 @@ function check(raw: unknown, label: string, text: string, contentRoot: string): 
   return true;
 }
 
+/** 這個檔上一次 commit 的那一版。不在 git 裡、還沒 commit 過就沒有。 */
+function committedVersion(path: string): unknown {
+  try {
+    const text = execFileSync('git', ['show', `HEAD:./${basename(path)}`], { cwd: dirname(path), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 28 });
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
 const [command, ...args] = process.argv.slice(2);
 const contentRoot = resolve(option(args, 'content') ?? 'content');
 
@@ -89,6 +101,8 @@ if (command === 'check') {
   const path = resolve(target);
   const raw = readJson(path);
   if (!check(raw, target, readFileSync(path, 'utf8'), contentRoot)) process.exit(1);
+  const before = committedVersion(path);
+  if (before !== undefined) for (const line of comparePacks(before, raw)) console.log(`  提醒：${line}。`);
 } else if (command === 'init-de') {
   const from = option(args, 'from');
   const to = option(args, 'to');

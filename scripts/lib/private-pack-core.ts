@@ -108,7 +108,35 @@ export function describePack(pack: unknown): string {
   const items = isObject(pack.items) ? pack.items : {};
   const count = (key: string) => (Array.isArray(items[key]) ? (items[key] as unknown[]).length : 0);
   const length = (value: unknown) => (Array.isArray(value) ? value.length : 0);
-  return `句子 ${count('sentence')}、文章 ${count('text')}、字 ${count('word')}；這週的對話 ${length(pack.week)} 篇；核心名單 ${length(pack.core)} 題`;
+  return `句子 ${count('sentence')}、文章 ${count('text')}、字 ${count('word')}；課堂的對話 ${length(pack.week)} 篇；核心名單 ${length(pack.core)} 題`;
+}
+
+function idsOf(pack: unknown, type: string): Set<string> {
+  const items = isObject(pack) && isObject(pack.items) ? pack.items[type] : undefined;
+  return new Set(Array.isArray(items) ? items.flatMap((i) => (isObject(i) && typeof i.id === 'string' ? [i.id] : [])) : []);
+}
+
+/**
+ * 和已經放上去的那一版比，有沒有東西不見了。回傳要提醒的話；沒有就是空的。
+ *
+ * 少了的文章：還沒做完的「只聽」「重述」會跟著消失。
+ * 從 week 拿掉的：那一篇如果還沒開過，今天的路就不會再開它。所以新的加在最前面，舊的留著。
+ * 可能是故意的，所以只提醒、不擋。
+ */
+export function comparePacks(before: unknown, after: unknown): string[] {
+  const out: string[] = [];
+  const names: [string, string][] = [['sentence', '句子'], ['text', '文章'], ['word', '字']];
+  for (const [type, name] of names) {
+    const now = idsOf(after, type);
+    const gone = [...idsOf(before, type)].filter((id) => !now.has(id));
+    if (gone.length > 0) out.push(`比上一版少了${name}：${gone.slice(0, 10).join('、')}${gone.length > 10 ? ` 等 ${gone.length} 個` : ''}`);
+  }
+  const week = (pack: unknown) => (isObject(pack) && Array.isArray(pack.week) ? (pack.week as unknown[]).map(String) : []);
+  const kept = new Set(week(after));
+  const texts = idsOf(after, 'text');
+  const dropped = week(before).filter((id) => !kept.has(id) && texts.has(id));
+  if (dropped.length > 0) out.push(`week 拿掉了 ${dropped.join('、')}：還沒開過的話，今天的路不會再開它。新的加在最前面，舊的留著就好`);
+  return out;
 }
 
 /** 提醒（不擋的）依文章收成一行一篇：tx001 3 行。 */

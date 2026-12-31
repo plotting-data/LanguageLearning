@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { gitCandidateFiles } from './lib/private';
+import { gitCandidateFiles, scanMaterial } from './lib/private';
 
 // 模組邊界的檢查：把 CLAUDE.md 和 docs/ARCHITECTURE.md 寫的規則變成會失敗的測試。
 // 只看原始碼裡的 import，不執行程式。
@@ -157,10 +157,16 @@ describe('模組邊界', () => {
     // 不用任何登入的 SDK：直接用瀏覽器的 fetch。
     const pkg = JSON.parse(read('package.json')) as { dependencies: Record<string, string> };
     expect(Object.keys(pkg.dependencies).sort()).toEqual(['@fontsource/ibm-plex-sans', '@fontsource/newsreader', 'idb', 'preact', 'zod']);
-    // 會寫裝置專用資料的只有雲端的服務。
+    // 裝置專用的資料（鑰匙在裡面）只有雲端的服務可以讀寫。看的是「某個物件的 getLocal／setLocal」，
+    // 或從物件裡拆出來；元件自己叫 setLocal 的 useState 不算。
     const strip = (text: string) => text.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
-    const writers = FILES.filter((f) => layerOf(f) !== 'storage' && /\bstorage\.setLocal\(/.test(strip(read(f))));
-    expect(writers).toEqual(['src/app/services/cloud.ts']);
+    const touchesLocal = (text: string) => /[\w)\]]\s*\??\.\s*[gs]etLocal\b|\[\s*['"`][gs]etLocal|\{[^{}]*\b[gs]etLocal\b[^{}]*\}\s*=/.test(text);
+    for (const sample of ['storage.setLocal(k, v)', 'db.getLocal(k)', 'app.storage?.getLocal(k)', 'const { setLocal } = storage;', "storage['getLocal'](k)"]) {
+      expect(touchesLocal(sample), sample).toBe(true);
+    }
+    expect(touchesLocal('const [local, setLocal] = useState();\n  setLocal(undefined);')).toBe(false);
+    const users = FILES.filter((f) => layerOf(f) !== 'storage' && touchesLocal(strip(read(f))));
+    expect(users).toEqual(['src/app/services/cloud.ts']);
   });
 
   it('drill（packs）不直接碰儲存和語音', () => {
@@ -329,28 +335,16 @@ describe('公開 repo 的保護', () => {
     expect(lines).toContain('out/');
   });
 
-  it('會進 git 的 JSON 裡沒有不公開的那一包，也沒有課本來源的句子', () => {
-    // 不公開的教材放在另一個不公開的 repo（docs/ARCHITECTURE.md 第 18 節）。
-    // 在這裡整理的時候不小心存進來，這個測試會擋；CI 也會跑，所以也部署不出去。
-    const files = gitCandidateFiles(ROOT).filter((f) => f.endsWith('.json') && existsSync(f));
-    expect(files.length).toBeGreaterThan(10);
-    const problems: string[] = [];
-    for (const file of files) {
-      const text = readFileSync(file, 'utf8');
-      if (/"langapp\.private"/.test(text)) problems.push(`${rel(file)}：是不公開的那一包`);
-      // 看的是句子項目；scripts/seeds/de-exclude.json 那種「不帶課本來源」的規則不算。
-      if (/"type"\s*:\s*"sentence"[^{}]*"source"\s*:\s*"textbook"/.test(text)) problems.push(`${rel(file)}：有課本來源的句子`);
-    }
-    expect(problems).toEqual([]);
+  it('會進 git 的檔裡沒有不公開的教材，也沒有像鑰匙的字串', () => {
+    // 不公開的教材放在另一個不公開的 repo（docs/ARCHITECTURE.md 第 18 節）。規則在 lib/private.ts，
+    // npm run build 的 check:private 用的是同一套；這裡再跑一次，CI 才會在測試這一步就擋下來。
+    const files = gitCandidateFiles(ROOT);
+    expect(files.length).toBeGreaterThan(100);
+    expect(scanMaterial(files).map(({ file, problem }) => `${rel(file)}：${problem}`)).toEqual([]);
   });
 
-  it('公開的程式裡沒有寫教材庫在誰的帳號底下，也沒有任何鑰匙', () => {
-    for (const file of FILES) {
-      const text = read(file);
-      // GitHub 的鑰匙有固定的開頭。
-      expect(text, file).not.toMatch(/github_pat_[A-Za-z0-9]|gh[pousr]_[A-Za-z0-9]{10}/);
-      expect(text, file).not.toMatch(/api\.github\.com\/repos\/[A-Za-z0-9]/);
-    }
+  it('公開的程式裡沒有寫教材庫在誰的帳號底下', () => {
+    for (const file of FILES) expect(read(file), file).not.toMatch(/api\.github\.com\/repos\/[A-Za-z0-9]/);
   });
 
   it('部署流程在發佈前會跑驗證和測試', () => {

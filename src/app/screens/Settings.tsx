@@ -238,7 +238,7 @@ function Transfer() {
     <section class="card stack" aria-label="資料">
       <h2 class="card-title">資料</h2>
       <p class="muted small">
-        所有進度都只存在這台裝置的這個瀏覽器裡。換裝置、或想留一份備份時，用匯出和匯入。匯出檔裡沒有登入用的鑰匙，也沒有不公開的教材。
+        所有進度都只存在這台裝置的這個瀏覽器裡。換裝置、或想留一份備份時，用匯出和匯入。匯出檔裡沒有登入用的鑰匙，也沒有整份不公開的教材；練過的句子會留在作答紀錄裡。
       </p>
 
       <div class="row">
