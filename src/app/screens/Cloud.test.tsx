@@ -176,6 +176,7 @@ describe('設定頁：登入', () => {
     expect(row.getAttribute('href')).toBe('#/de/text/ptx001');
     expect(within(row).getByText('這週')).toBeTruthy();
     expect(screen.getAllByText('這週')).toHaveLength(1);
+    expect(screen.getAllByRole('region')[0]?.getAttribute('aria-label')).toBe('課堂的對話');
 
     await go('#/settings');
     click('登出…');
@@ -188,8 +189,27 @@ describe('設定頁：登入', () => {
     await go('#/de/texts');
     await screen.findByText('文章');
     await waitFor(() => expect(screen.queryByText('測試用的對話 1')).toBeNull());
+    expect(screen.queryByRole('region', { name: '課堂的對話' })).toBeNull();
     await go('#/de/text/ptx001');
     expect(await screen.findByText('沒有這一篇文章。')).toBeTruthy();
+  });
+
+  it('文章清單：又放上一週之後，新的一週在最上面而且打開，上一週收起來；拿掉過的舊課本照舊分級', async () => {
+    const s = await signedInSite();
+    await open(s, '#/de/texts');
+    const group = () => screen.getByRole('region', { name: '課堂的對話' });
+    const days = () => [...group().querySelectorAll('details')].map((d) => [d.querySelector('summary .grow')?.textContent, d.open]);
+    await waitFor(() => expect(days()).toEqual([['12 月 31 日', true]]));
+
+    const nextWeek = [privateText('ptx002', 2), privateText('ptx003', 3)].map((t) => ({ ...t, addedOn: '2027-01-07' }));
+    s.cloudSide.state.files.de = {
+      etag: '"v2"',
+      body: privatePack({ week: ['ptx003', 'ptx001'], items: { text: [privateText('ptx001', 1), ...nextWeek, privateText('tx005', 5)] }, core: [] }),
+    };
+    await act(async () => void (await s.cloud.refresh({ force: true })));
+    await waitFor(() => expect(days()).toEqual([['1 月 7 日', true], ['12 月 31 日', false]]));
+    expect([...group().querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['#/de/text/ptx003', '#/de/text/ptx002', '#/de/text/ptx001']);
+    expect(within(screen.getByRole('region', { name: '第二級' })).getByText('測試用的對話 5')).toBeTruthy();
   });
 
   it('「現在更新」：沒有新的就說已經是最新的；有新的就換成新的數字', async () => {

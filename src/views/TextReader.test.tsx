@@ -481,6 +481,40 @@ describe('文章清單', () => {
     expect(within(screen.getByRole('region', { name: '第二級' })).getAllByRole('link')).toHaveLength(1);
   });
 
+  it('課堂的對話自己一組在最上面：最新的一組打開，舊的收成一行；分級裡不再出現', () => {
+    const base = textItem('tx001');
+    const lesson = (id: string, order: number, addedOn: string) => ({ ...base, id, title: `課堂 ${id}`, order, addedOn });
+    const texts = [...TEXTS, lesson('ptx001', 10001, '2026-12-31'), lesson('ptx002', 10002, '2027-01-07'), lesson('ptx003', 10003, '2027-01-07')];
+    render(<TextList texts={texts} hrefFor={(id) => `#/de/text/${id}`} isClass={(id) => id.startsWith('ptx')} thisWeek="ptx003" />);
+    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['課堂的對話', '第一級', '第二級']);
+
+    const group = screen.getByRole('region', { name: '課堂的對話' });
+    expect(group.querySelector('.group-head')?.textContent).toBe('課堂的對話3 篇');
+    const days = [...group.querySelectorAll('details')];
+    expect(days.map((d) => [d.querySelector('summary')?.textContent, d.open])).toEqual([['1 月 7 日2 篇', true], ['12 月 31 日1 篇', false]]);
+    const hrefs = (el: Element | undefined) => [...(el?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href'));
+    // 這週的那一篇在最前面，而且標出來。
+    expect(hrefs(days[0])).toEqual(['#/de/text/ptx003', '#/de/text/ptx002']);
+    expect(days[0]?.querySelector('a .pill')?.textContent).toBe('這週');
+    expect(screen.getAllByText('這週')).toHaveLength(1);
+    expect(hrefs(days[1])).toEqual(['#/de/text/ptx001']);
+    // 原本的分級不變。
+    expect(within(screen.getByRole('region', { name: '第一級' })).getByText('2 篇')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: '第一級' })).queryByText(/^課堂/)).toBeNull();
+  });
+
+  it('自己收起來的那一組，畫面重畫之後還是收著', () => {
+    const texts = [{ ...textItem('tx001'), id: 'ptx001', order: 10001 }];
+    const list = (coverage?: Map<string, TextBadge>) => <TextList texts={texts} hrefFor={() => '#'} isClass={() => true} coverage={coverage} />;
+    const { rerender } = render(list());
+    const day = document.querySelector('details') as HTMLDetailsElement;
+    expect(day.open).toBe(true);
+    day.open = false;
+    rerender(list(new Map([['ptx001', { level: 'easy', newWords: 0 }]])));
+    expect(document.querySelector('details .pill')?.textContent).toBe('好讀');
+    expect(day.open).toBe(false);
+  });
+
   it('沒給可理解度就不標，也不出現說明', () => {
     render(<TextList texts={TEXTS} hrefFor={(id) => `#/de/text/${id}`} />);
     expect(document.querySelectorAll('.pill')).toHaveLength(0);

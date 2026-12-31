@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { hasPrivatePrefix } from '../../content/private';
 import type { TextItem } from '../../content/schema/shared';
 import { wordRefAt } from '../../core/coverage';
 import { toDay } from '../../core/day';
@@ -51,7 +52,7 @@ export function TextsScreen({ lang }: { lang: LangId }) {
   const { pack, texts } = loaded.value;
   return (
     <ViewShell lang={lang} title={LIST_TITLE} langName={pack.def.name}>
-      <TextList texts={texts} hrefFor={(id) => hashFor([lang, 'text', id])} coverage={badges} thisWeek={pack.lead[0]} />
+      <TextList texts={texts} hrefFor={(id) => hashFor([lang, 'text', id])} coverage={badges} isClass={hasPrivatePrefix} thisWeek={pack.lead[0]} />
     </ViewShell>
   );
 }
