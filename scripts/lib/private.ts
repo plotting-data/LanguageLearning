@@ -106,3 +106,62 @@ export function gitCandidateFiles(cwd: string): string[] {
     return [];
   }
 }
+
+// ───────── 不公開的教材與鑰匙 ─────────
+//
+// 課本、講義、課堂對話放在另一個不公開的 repo（docs/ARCHITECTURE.md 第 18 節）。
+// 下面這些不需要本機的清單，所以 CI 上也會跑：不小心存進這個 repo 的話，部署不出去。
+
+/** 不公開內容的 id：句子 ps、文章 ptx、字 pwd，加上 2026-12-30 拿掉的那一批課本句 tb。 */
+const PRIVATE_ID = /^(?:ps|ptx|pwd|tb)\d+$/;
+/** GitHub 鑰匙的樣子。只提到開頭那幾個字（說明文字）不算。 */
+const KEY_SHAPE = /github_pat_[A-Za-z0-9]{10,}|\bgh[pousr]_[A-Za-z0-9]{20,}/;
+
+/** 一個檔的內容裡，不該出現在公開 repo 的東西。回傳是哪一種，不含內容本身。 */
+export function privateMaterialIn(path: string, text: string): string[] {
+  const found = new Set<string>();
+  if (KEY_SHAPE.test(text)) found.add('有像 GitHub 鑰匙的字串');
+  if (extname(path).toLowerCase() === '.json') {
+    const visit = (value: unknown): void => {
+      if (Array.isArray(value)) {
+        for (const item of value) visit(item);
+        return;
+      }
+      if (value === null || typeof value !== 'object') return;
+      const o = value as Record<string, unknown>;
+      if (o.format === 'langapp.private') found.add('是不公開的那一包');
+      if (typeof o.id === 'string' && PRIVATE_ID.test(o.id)) found.add('有不公開內容的項目（ps、ptx、pwd、tb 開頭的 id）');
+      // 要有句子本身才算；scripts/seeds/de-exclude.json 那種「不帶課本來源」的規則沒有 text。
+      if (o.source === 'textbook' && typeof o.text === 'string') found.add('有課本來源的句子');
+      for (const child of Object.values(o)) visit(child);
+    };
+    try {
+      visit(JSON.parse(text));
+    } catch {
+      // 壞掉的 JSON 由內容驗證去報。
+    }
+  }
+  return [...found];
+}
+
+/** 掃一批檔案，回傳「檔案：問題」。資料夾出現在清單裡，表示有另一個 git repo 放在這個 repo 裡面。 */
+export function scanMaterial(files: readonly string[]): { file: string; problem: string }[] {
+  const out: { file: string; problem: string }[] = [];
+  for (const file of [...files].sort()) {
+    if (!existsSync(file)) continue;
+    if (statSync(file).isDirectory()) {
+      out.push({ file, problem: '是另一個 git repo；不公開的教材要放在這個資料夾外面' });
+      continue;
+    }
+    if (!isText(file)) continue;
+    for (const problem of privateMaterialIn(file, readFileSync(file, 'utf8'))) out.push({ file, problem });
+  }
+  return out;
+}
+
+/** 一個資料夾裡的全部檔案（例如 dist）。 */
+export function filesUnder(dir: string): string[] {
+  const out: string[] = [];
+  if (existsSync(dir) && statSync(dir).isDirectory()) walk(dir, out);
+  return out;
+}

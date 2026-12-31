@@ -1,7 +1,8 @@
 import { useEffect } from 'preact/hooks';
 import type { ThemeChoice } from '../core/types';
 import { hasLangPack } from '../packs/registry';
-import { useSettings } from './hooks';
+import { useApp } from './context';
+import { useForeground, useSettings } from './hooks';
 import { hashFor, useRoute } from './router';
 import { ErrorsScreen } from './screens/Errors';
 import { GrammarScreen } from './screens/Grammar';
@@ -39,7 +40,33 @@ function NotFound() {
   );
 }
 
+/**
+ * 不公開的教材：打開站、回到前景時在背景問一次雲端有沒有新的。
+ * 不等它：畫面讀的是這台裝置上次抓到的那一份。沒登入的話什麼都不會送出去。
+ *
+ * 獨立成一個不畫任何東西的元件：回到前景時只有它重算。放在 App 裡的話整個畫面都會重畫，
+ * 設定頁打到一半、還沒存的字就被蓋掉了。
+ */
+function CloudRefresher() {
+  const { cloud } = useApp();
+  const foreground = useForeground();
+  useEffect(() => {
+    void cloud.refresh();
+  }, [cloud, foreground]);
+  return null;
+}
+
 export function App() {
+  return (
+    <>
+      <CloudRefresher />
+      <Screen />
+    </>
+  );
+}
+
+/** 依網址決定是哪個畫面。 */
+function Screen() {
   const route = useRoute();
   const [settings] = useSettings();
   const theme = settings?.theme;

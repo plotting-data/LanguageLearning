@@ -329,5 +329,58 @@ export function storageContract(name: string, make: () => Promise<StorageAdapter
       (got as ItemState).status = 'weak';
       expect((await s.getItemStates('de'))[0]?.status).toBe('known');
     });
+
+    // 只屬於這台裝置的資料：登入用的東西、上次從雲端抓到的不公開教材。
+    it('getLocal／setLocal：存得進去、拿得出來；給 undefined 是刪掉', async () => {
+      const s = await make();
+      expect(await s.getLocal('cloud.session')).toBeUndefined();
+      await s.setLocal('cloud.session', { repo: 'someone/somewhere', n: 1 });
+      await s.setLocal('cloud.pack.de', { items: [{ id: 'ps001' }] });
+      expect(await s.getLocal('cloud.session')).toEqual({ repo: 'someone/somewhere', n: 1 });
+      expect(await s.getLocal('cloud.pack.de')).toEqual({ items: [{ id: 'ps001' }] });
+      await s.setLocal('cloud.session', { repo: 'someone/elsewhere' });
+      expect(await s.getLocal('cloud.session')).toEqual({ repo: 'someone/elsewhere' });
+      await s.setLocal('cloud.session', undefined);
+      expect(await s.getLocal('cloud.session')).toBeUndefined();
+      expect(await s.getLocal('cloud.pack.de')).toEqual({ items: [{ id: 'ps001' }] });
+    });
+
+    it('setLocal 會通知訂閱者（meta）；拿回來的物件改了，不會影響存著的', async () => {
+      const s = await make();
+      const seen: StorageChange[] = [];
+      s.subscribe((c) => seen.push(c));
+      await s.setLocal('k', { list: [1] });
+      expect(seen.map((c) => c.stores)).toEqual([['meta']]);
+      const got = (await s.getLocal('k')) as { list: number[] };
+      got.list.push(2);
+      expect(await s.getLocal('k')).toEqual({ list: [1] });
+    });
+
+    it('裝置專用的資料不進匯出檔，而且和設定、legacy 區互不相干', async () => {
+      const s = await make();
+      await s.patchSettings({ rate: 0.75 });
+      await s.setLocal('cloud.session', { token: 'not-a-real-token' });
+      await s.setLocal('legacy', { fake: true });
+      const file = await s.exportAll(INFO);
+      expect(JSON.stringify(file)).not.toContain('not-a-real-token');
+      expect(file.legacy).toBeUndefined();
+      expect(file.data.settings).toEqual({ rate: 0.75 });
+    });
+
+    it('匯入（覆蓋或合併）不動裝置專用的資料', async () => {
+      const a = await make();
+      await a.recordAnswer({ attempt: attempt('a1'), state: state('n001') });
+      const file = await a.exportAll(INFO);
+
+      for (const mode of ['replace', 'merge'] as const) {
+        const b = await make();
+        await b.setLocal('cloud.session', { repo: 'someone/somewhere' });
+        await b.setLocal('cloud.pack.de', { items: [{ id: 'ps001' }] });
+        await b.importAll(file, mode);
+        expect(await b.getLocal('cloud.session'), mode).toEqual({ repo: 'someone/somewhere' });
+        expect(await b.getLocal('cloud.pack.de'), mode).toEqual({ items: [{ id: 'ps001' }] });
+        expect((await b.listAttempts({ lang: 'de' })).map((x) => x.id), mode).toEqual(['a1']);
+      }
+    });
   });
 }

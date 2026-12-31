@@ -6,8 +6,9 @@ import { WEEK_ORDER, cycleSlot, nextSlot, slotOf } from '../../core/schedule';
 import type { LangId, ScheduleSlot } from '../../core/types';
 import { langName } from '../../packs/registry';
 import { useApp } from '../context';
-import { useForeground, useLoad } from '../hooks';
+import { useCloudStatus, useForeground, useLoad } from '../hooks';
 import { hashFor } from '../router';
+import { needsSignIn } from '../services/cloud';
 import { loadHome, loadLangToday, type HomeModel, type LangRow, type LangToday } from '../services/today';
 import './home.css';
 
@@ -61,7 +62,8 @@ function PathBody({ model, foreground }: { model: HomeModel; foreground: number 
   const loaded = useLoad(
     () => loadLangToday({ storage, content }, lang, model.today, flex),
     [storage, content, lang, model.today, flex, foreground],
-    ['itemState', 'rounds', 'packState'],
+    // meta：登入後在背景抓到新的不公開教材時，今天的路跟著重算。
+    ['itemState', 'rounds', 'packState', 'meta'],
   );
   const review = hashFor([lang, 'round'], { src: 'due', path: '1' });
   const text = hashFor([lang, 'today']);
@@ -257,6 +259,21 @@ function ScheduleCard({ model, onCycle }: { model: HomeModel; onCycle(weekday: n
   );
 }
 
+/**
+ * 不公開的教材登入失效時的一行小字。只有這種情況才出現：它需要使用者自己重新登入。
+ * 離線、雲端暫時連不上都不提，那不用她做什麼。不是按鈕，也不擋任何東西。
+ */
+function CloudNote() {
+  const status = useCloudStatus();
+  if (!status || !needsSignIn(status)) return null;
+  return (
+    <p class="muted small cloud-note">
+      不公開的教材沒有更新：要重新登入。現在照樣可以練。
+      <a href={hashFor(['settings'])}>到設定</a>
+    </p>
+  );
+}
+
 export function Home() {
   const { storage, clock } = useApp();
   const foreground = useForeground();
@@ -307,6 +324,7 @@ export function Home() {
             <ScheduleCard model={loaded.value} onCycle={onCycle} />
           </>
         )}
+        <CloudNote />
       </main>
     </div>
   );

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { LangId, Settings } from '../core/types';
 import type { StoreName } from '../storage/adapter';
 import { useApp } from './context';
+import type { CloudStatus } from './services/cloud';
 import type { LoadedPack } from './services/content';
 
 export type Loadable<T> =
@@ -87,4 +88,16 @@ export function useSettings(): [Settings | undefined, (patch: Partial<Settings>)
     [storage],
   );
   return [loaded.status === 'ready' ? loaded.value : undefined, patch];
+}
+
+/**
+ * 不公開的教材現在的狀態：有沒有登入、這台裝置上有什麼、上次更新順不順利。
+ * 登入、登出、背景更新完都會跟著變。只讀這台裝置的儲存，不問雲端；還沒讀到是 undefined。
+ */
+export function useCloudStatus(): CloudStatus | undefined {
+  const { cloud } = useApp();
+  const [tick, setTick] = useState(0);
+  useEffect(() => cloud.subscribe(() => setTick((n) => n + 1)), [cloud]);
+  const loaded = useLoad(() => cloud.status(), [cloud, tick]);
+  return loaded.status === 'ready' ? loaded.value : undefined;
 }

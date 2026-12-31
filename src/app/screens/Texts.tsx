@@ -23,7 +23,8 @@ import { ViewPending, ViewShell } from './ViewShell';
 
 const LIST_TITLE = '文章';
 
-function useTexts(lang: LangId) {
+/** watchCloud：登入後在背景抓到新的不公開教材時跟著重載。清單要，正在讀的那一篇不要（讀到一半不換）。 */
+function useTexts(lang: LangId, watchCloud = false) {
   const { content } = useApp();
   return useLoad(
     async () => {
@@ -31,14 +32,15 @@ function useTexts(lang: LangId) {
       return { pack, texts: (await content.loadItems(lang, 'text')) as readonly TextItem[] };
     },
     [content, lang],
+    watchCloud ? ['meta'] : [],
   );
 }
 
 export function TextsScreen({ lang }: { lang: LangId }) {
   const { storage, content } = useApp();
-  const loaded = useTexts(lang);
+  const loaded = useTexts(lang, true);
   // 可理解度另外算：它還要等詞條和紀錄，清單不用等它，算好了標示才出現。
-  const coverage = useLoad(() => loadCoverage({ storage, content }, lang), [storage, content, lang], ['packState', 'itemState']);
+  const coverage = useLoad(() => loadCoverage({ storage, content }, lang), [storage, content, lang], ['packState', 'itemState', 'meta']);
   const badges = useMemo(() => {
     if (coverage.status !== 'ready' || coverage.value === undefined) return undefined;
     const map = new Map<string, TextBadge>();
@@ -49,7 +51,7 @@ export function TextsScreen({ lang }: { lang: LangId }) {
   const { pack, texts } = loaded.value;
   return (
     <ViewShell lang={lang} title={LIST_TITLE} langName={pack.def.name}>
-      <TextList texts={texts} hrefFor={(id) => hashFor([lang, 'text', id])} coverage={badges} />
+      <TextList texts={texts} hrefFor={(id) => hashFor([lang, 'text', id])} coverage={badges} thisWeek={pack.lead[0]} />
     </ViewShell>
   );
 }

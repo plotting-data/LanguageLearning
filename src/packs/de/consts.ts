@@ -33,3 +33,13 @@ export const ART_TYPES = ['def', 'indef', 'neg', 'contr'] as const;
 export type ArtType = (typeof ART_TYPES)[number];
 export const CASE_TYPES = ['nom', 'akk', 'dat'] as const;
 export type CaseType = (typeof CASE_TYPES)[number];
+
+/**
+ * 2026-12-30 從公開內容拿掉的那一批（課本與講義的句子、只由它們組成的文章）的 id。
+ * 這些 id 原樣留給不公開的那一包用；公開的 content/ 不能再用（docs/ARCHITECTURE.md 第 14 節第 15 點）。
+ * 鍵是型態。
+ */
+export const DE_LEGACY_PRIVATE_IDS: Readonly<Record<string, RegExp>> = {
+  sentence: /^tb\d+$/,
+  text: /^tx0(?:0[1-9]|1[0-5])$/,
+};

@@ -1,6 +1,7 @@
 import { render } from '@testing-library/preact';
 import type { ComponentChildren } from 'preact';
 import { AppContext, type AppServices } from '../app/context';
+import { createCloudService } from '../app/services/cloud';
 import { GERMAN_VOICES, createMockSpeech, type MockSpeech, type MockVoice } from '../speech/mock';
 import { createTts } from '../speech/tts';
 import { MemoryStorage } from '../storage/memory';
@@ -19,11 +20,22 @@ export interface TestServices extends AppServices {
 export function makeServices(options: { voices?: MockVoice[]; overrides?: Partial<AppServices> } = {}): TestServices {
   const speech = createMockSpeech(options.voices ?? GERMAN_VOICES);
   const busyLog: boolean[] = [];
+  const storage = new MemoryStorage();
+  const clock = fixedClock('2026-12-30T09:00:00');
   return {
-    storage: new MemoryStorage(),
+    storage,
     tts: createTts(speech.env),
     content: testContent(),
-    clock: fixedClock('2026-12-30T09:00:00'),
+    // 預設沒有登入；真的去問雲端就是測試寫錯了。要測雲端的畫面自己用 overrides 換掉。
+    cloud: createCloudService({
+      storage,
+      clock,
+      langs: ['de'],
+      fetch: async () => {
+        throw new Error('測試裡沒有雲端');
+      },
+    }),
+    clock,
     rng: testRng(),
     newId: counterIds(),
     version: 'test',

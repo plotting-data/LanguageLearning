@@ -108,6 +108,8 @@ function pathSeen(log: TextLog | undefined): TextSeen[] {
 export interface TextLike {
   id: string;
   order: number;
+  /** 只放在文章清單：今天的路不會自己開它（除非它被列成這週的對話）。 */
+  listOnly?: boolean | undefined;
 }
 
 export interface TodayText {
@@ -124,19 +126,31 @@ export interface TodayText {
  * 所以同一天不管打開幾次，挑到的都是同一篇。
  *
  * - 有等著做 again 的（上一次是 first）：做它。等最久的先。
- * - 沒有：開新的一篇，照 order。
- * - 都開過了：做到了該重述的那一篇；連那個也沒有，就拿最久沒碰的再重述一次。
+ * - 沒有：開新的一篇。候選的順序是 lead（課堂的對話，新的在前，照給的順序），再來是沒標 listOnly 的，照 order。
+ *   標了 listOnly 的不會被開成新的一篇；但它在路上開始過的話，之後的 again、retell 照樣會輪到。
+ * - 沒有新的可以開：做到了該重述的那一篇；連那個也沒有，就拿在路上開始過、最久沒碰的再重述一次。
  * - 到了該重述的另一篇（again 之後滿 RETELL_AFTER_DAYS 天），排在今天這一篇的前面。
+ *
+ * 同一天不換篇：內容可能在當天稍後才變（登入後抓到新的一包、這週的對話換了）。
+ * 今天已經在路上開始的那一篇就是今天這一篇，不然會出現「今天聽讀過了，回首頁卻說還沒」。
  */
-export function pickToday(texts: readonly TextLike[], logs: ReadonlyMap<string, TextLog>, today: Day): TodayText {
+export function pickToday(
+  texts: readonly TextLike[],
+  logs: ReadonlyMap<string, TextLog>,
+  today: Day,
+  lead: readonly string[] = [],
+): TodayText {
   const ordered = [...texts].sort((a, b) => a.order - b.order);
+  const byId = new Map(ordered.map((t) => [t.id, t]));
   const todayOf = (id: string) => pathSeen(logs.get(id)).filter((entry) => entry.day === today);
   /** 今天開始之前最後做的那一次。 */
   const lastBefore = (id: string): TextSeen | undefined => {
     const earlier = pathSeen(logs.get(id)).filter((entry) => entry.day < today);
     return earlier[earlier.length - 1];
   };
-  /** 等最久的那一篇；一樣久就照 order。 */
+  /** 今天開始之前就在路上開始過的。 */
+  const opened = ordered.filter((t) => lastBefore(t.id) !== undefined);
+  /** 等最久的那一篇；一樣久就照 order。list 裡的每一篇都要是開始過的。 */
   const oldest = (list: readonly TextLike[]): TextLike | undefined =>
     [...list].sort((a, b) => {
       const da = (lastBefore(a.id) as TextSeen).day;
@@ -144,22 +158,47 @@ export function pickToday(texts: readonly TextLike[], logs: ReadonlyMap<string, 
       return da < db ? -1 : da > db ? 1 : a.order - b.order;
     })[0];
 
-  const waitingAgain = oldest(ordered.filter((t) => lastBefore(t.id)?.stage === 'first'));
+  const waitingAgain = oldest(opened.filter((t) => lastBefore(t.id)?.stage === 'first'));
   const retellDue = oldest(
-    ordered.filter((t) => {
+    opened.filter((t) => {
       const last = lastBefore(t.id);
       return last?.stage === 'again' && diffDays(last.day, today) >= RETELL_AFTER_DAYS;
     }),
   );
-  const unopened = ordered.find((t) => lastBefore(t.id) === undefined);
+  // 開新的一篇：這週的對話最先，再來是沒標「只放清單」的，照 order。
+  const leading = lead.flatMap((id) => {
+    const text = byId.get(id);
+    return text ? [text] : [];
+  });
+  const queue = [...leading, ...ordered.filter((t) => t.listOnly !== true && !lead.includes(t.id))];
+  const unopened = queue.find((t) => lastBefore(t.id) === undefined);
 
-  let main: { id: string; stage: PathStage } | undefined;
-  if (waitingAgain) main = { id: waitingAgain.id, stage: 'again' };
-  else if (unopened) main = { id: unopened.id, stage: 'first' };
-  else if (retellDue) main = { id: retellDue.id, stage: 'retell' };
-  else {
-    const any = oldest(ordered);
-    if (any) main = { id: any.id, stage: 'retell' };
+  /** 今天已經在路上開始的那一篇（見上面的「同一天不換篇」）。 */
+  const startedToday = (): { id: string; stage: PathStage } | undefined => {
+    for (const t of ordered) {
+      if (lastBefore(t.id) === undefined && todayOf(t.id).some((entry) => entry.stage === 'first')) return { id: t.id, stage: 'first' };
+    }
+    for (const t of ordered) {
+      if (lastBefore(t.id)?.stage === 'first' && todayOf(t.id).some((entry) => entry.stage === 'again')) return { id: t.id, stage: 'again' };
+    }
+    // 重述也可能是排在前面先做的那一篇；只有說了那一句的才確定是今天這一篇。
+    for (const t of ordered) {
+      if (lastBefore(t.id) !== undefined && todayOf(t.id).some((entry) => entry.stage === 'retell' && entry.said === true)) {
+        return { id: t.id, stage: 'retell' };
+      }
+    }
+    return undefined;
+  };
+
+  let main = startedToday();
+  if (!main) {
+    if (waitingAgain) main = { id: waitingAgain.id, stage: 'again' };
+    else if (unopened) main = { id: unopened.id, stage: 'first' };
+    else if (retellDue) main = { id: retellDue.id, stage: 'retell' };
+    else {
+      const any = oldest(opened);
+      if (any) main = { id: any.id, stage: 'retell' };
+    }
   }
   if (!main) return {};
 

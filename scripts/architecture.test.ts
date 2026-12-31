@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { gitCandidateFiles, scanMaterial } from './lib/private';
 
 // 模組邊界的檢查：把 CLAUDE.md 和 docs/ARCHITECTURE.md 寫的規則變成會失敗的測試。
 // 只看原始碼裡的 import，不執行程式。
@@ -67,8 +68,10 @@ const ALLOWED: Record<string, string[]> = {
   views: ['core', 'content', 'views'],
   storage: ['core', 'storage'],
   speech: ['speech'],
+  // 和雲端講話的那一層：只拿 core 的型別，fetch 是傳進來的。
+  cloud: ['core', 'cloud'],
   ui: ['ui'],
-  app: ['core', 'content', 'packs', 'views', 'storage', 'speech', 'ui', 'app'],
+  app: ['core', 'content', 'packs', 'views', 'storage', 'speech', 'cloud', 'ui', 'app'],
 };
 
 /** 可以用哪些套件。 */
@@ -79,6 +82,7 @@ const PACKAGES: Record<string, RegExp> = {
   views: /^(preact|preact\/hooks)$/,
   storage: /^(zod|idb)$/,
   speech: /^$/,
+  cloud: /^$/,
   app: /^(preact|preact\/hooks|virtual:pwa-register|@fontsource\/.+)$/,
 };
 
@@ -127,6 +131,42 @@ describe('模組邊界', () => {
 
   it('speech 不依賴任何其他模組', () => {
     for (const file of FILES.filter((f) => layerOf(f) === 'speech')) expect(importsOf(file), file).toEqual([]);
+  });
+
+  it('cloud 只管和雲端講話：不碰儲存、內容、畫面，fetch 是傳進來的；拿 core 的東西只拿型別', () => {
+    const cloud = FILES.filter((f) => layerOf(f) === 'cloud');
+    expect(cloud.length).toBeGreaterThan(1);
+    for (const file of cloud) {
+      for (const imp of importsOf(file)) {
+        expect(imp.target, `${file} 用了套件 ${imp.spec}`).toBeDefined();
+        expect(['core', 'cloud'], `${file} → ${String(imp.target)}`).toContain(layerOf(imp.target as string));
+        if (layerOf(imp.target as string) === 'core') expect(imp.typeOnly, `${file} → ${String(imp.target)}`).toBe(true);
+      }
+      const text = read(file).replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+      expect(text, file).not.toMatch(/\bfetch\(|\bwindow\b|\bdocument\b|\bnavigator\b|indexedDB|localStorage|sessionStorage/);
+    }
+  });
+
+  it('整個站只有 app 那一層接雲端；登入用的東西只走 StorageAdapter 的 getLocal／setLocal', () => {
+    for (const file of FILES) {
+      if (layerOf(file) === 'app' || layerOf(file) === 'cloud') continue;
+      for (const imp of importsOf(file)) {
+        if (imp.target) expect(layerOf(imp.target), `${file} → ${imp.target}`).not.toBe('cloud');
+      }
+    }
+    // 不用任何登入的 SDK：直接用瀏覽器的 fetch。
+    const pkg = JSON.parse(read('package.json')) as { dependencies: Record<string, string> };
+    expect(Object.keys(pkg.dependencies).sort()).toEqual(['@fontsource/ibm-plex-sans', '@fontsource/newsreader', 'idb', 'preact', 'zod']);
+    // 裝置專用的資料（鑰匙在裡面）只有雲端的服務可以讀寫。看的是「某個物件的 getLocal／setLocal」，
+    // 或從物件裡拆出來；元件自己叫 setLocal 的 useState 不算。
+    const strip = (text: string) => text.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+    const touchesLocal = (text: string) => /[\w)\]]\s*\??\.\s*[gs]etLocal\b|\[\s*['"`][gs]etLocal|\{[^{}]*\b[gs]etLocal\b[^{}]*\}\s*=/.test(text);
+    for (const sample of ['storage.setLocal(k, v)', 'db.getLocal(k)', 'app.storage?.getLocal(k)', 'const { setLocal } = storage;', "storage['getLocal'](k)"]) {
+      expect(touchesLocal(sample), sample).toBe(true);
+    }
+    expect(touchesLocal('const [local, setLocal] = useState();\n  setLocal(undefined);')).toBe(false);
+    const users = FILES.filter((f) => layerOf(f) !== 'storage' && touchesLocal(strip(read(f))));
+    expect(users).toEqual(['src/app/services/cloud.ts']);
   });
 
   it('drill（packs）不直接碰儲存和語音', () => {
@@ -282,7 +322,9 @@ describe('硬規則', () => {
   it('純邏輯的檔都在不含 DOM 的 tsconfig 裡', () => {
     const pure = JSON.parse(read('tsconfig.pure.json')) as { compilerOptions: { lib: string[] }; include: string[] };
     expect(pure.compilerOptions.lib.some((l) => /dom/i.test(l))).toBe(false);
-    expect(pure.include).toEqual(expect.arrayContaining(['src/core', 'src/content/schema', 'src/packs/**/*.logic.ts', 'src/views/**/*.logic.ts']));
+    expect(pure.include).toEqual(
+      expect.arrayContaining(['src/core', 'src/content/schema', 'src/content/private.ts', 'src/cloud', 'src/packs/**/*.logic.ts', 'src/views/**/*.logic.ts']),
+    );
   });
 });
 
@@ -291,6 +333,18 @@ describe('公開 repo 的保護', () => {
     const lines = readFileSync(join(ROOT, '.gitignore'), 'utf8').split('\n').map((l) => l.trim());
     expect(lines).toContain('import/');
     expect(lines).toContain('out/');
+  });
+
+  it('會進 git 的檔裡沒有不公開的教材，也沒有像鑰匙的字串', () => {
+    // 不公開的教材放在另一個不公開的 repo（docs/ARCHITECTURE.md 第 18 節）。規則在 lib/private.ts，
+    // npm run build 的 check:private 用的是同一套；這裡再跑一次，CI 才會在測試這一步就擋下來。
+    const files = gitCandidateFiles(ROOT);
+    expect(files.length).toBeGreaterThan(100);
+    expect(scanMaterial(files).map(({ file, problem }) => `${rel(file)}：${problem}`)).toEqual([]);
+  });
+
+  it('公開的程式裡沒有寫教材庫在誰的帳號底下', () => {
+    for (const file of FILES) expect(read(file), file).not.toMatch(/api\.github\.com\/repos\/[A-Za-z0-9]/);
   });
 
   it('部署流程在發佈前會跑驗證和測試', () => {

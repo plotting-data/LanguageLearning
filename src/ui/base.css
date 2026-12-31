@@ -408,3 +408,8 @@ details.scopes > a.list-row {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* 設定頁：教材庫的名字（帳號/名字）可能很長，窄的畫面要能斷行。 */
+.repo-name {
+  overflow-wrap: anywhere;
+}

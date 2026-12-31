@@ -8,6 +8,8 @@
     "src/core",
     "src/content/schema",
     "src/content/version.ts",
+    "src/content/private.ts",
+    "src/cloud",
     "src/packs/**/schema.ts",
     "src/packs/**/consts.ts",
     "src/packs/**/*.logic.ts",

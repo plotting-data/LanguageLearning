@@ -50,6 +50,8 @@ export class MemoryStorage implements StorageAdapter {
   private touches = new Map<string, Touch>();
   private settings: Partial<Settings> = {};
   private legacy: Record<string, unknown> | undefined;
+  /** 只屬於這台裝置的資料：不進匯出檔，匯入也不動它。 */
+  private local = new Map<string, unknown>();
   private listeners = new Set<(change: StorageChange) => void>();
 
   private emit(...stores: StoreName[]): void {
@@ -202,6 +204,17 @@ export class MemoryStorage implements StorageAdapter {
     this.legacy = legacy;
     this.emit('itemState', 'attempts', 'rounds', 'flags', 'packState', 'touches', 'settings', 'meta');
     return report;
+  }
+
+  async getLocal(key: string): Promise<unknown> {
+    const value = this.local.get(key);
+    return value === undefined ? undefined : clone(value);
+  }
+
+  async setLocal(key: string, value: unknown): Promise<void> {
+    if (value === undefined) this.local.delete(key);
+    else this.local.set(key, clone(value));
+    this.emit('meta');
   }
 
   subscribe(listener: (change: StorageChange) => void): () => void {

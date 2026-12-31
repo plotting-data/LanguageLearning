@@ -153,20 +153,28 @@ export interface LangToday {
   path: DayPath;
 }
 
-/** 一個有語言包的語言今天的路。day 是哪一天；flex：那天是不是彈性日。 */
+/**
+ * 一個有語言包的語言今天的路。day 是哪一天；flex：那天是不是彈性日。
+ *
+ * held：沿用這一份內容，不重新載。今天的畫面用它：讀到一半時在背景抓到新的不公開教材，
+ * 「今天這一篇」不能因此換成另一篇；離開再進來才用新的。
+ */
 export async function loadLangToday(
   deps: { storage: StorageAdapter; content: ContentService },
   lang: LangId,
   day: Day,
   flex: boolean,
+  held?: Pick<LangToday, 'pack' | 'texts'>,
 ): Promise<LangToday> {
   const { storage, content } = deps;
-  const pack = await content.load(lang);
-  const texts = pack.def.files.text !== undefined ? ((await content.loadItems(lang, 'text')) as readonly TextItem[]) : [];
+  const pack = held?.pack ?? (await content.load(lang));
+  const texts =
+    held?.texts ?? (pack.def.files.text !== undefined ? ((await content.loadItems(lang, 'text')) as readonly TextItem[]) : []);
   const logs = await loadTextLogs(storage, lang);
   const reviewCount = await countDueRound(storage, pack, day);
   const reviewedToday = await reviewedOn(storage, lang, day);
-  const picked = texts.length > 0 ? pickToday(texts, logs, day) : {};
+  // pack.lead：這週的對話（不公開那一包帶的），要開新的一篇時先開它。
+  const picked = texts.length > 0 ? pickToday(texts, logs, day, pack.lead) : {};
   const text = picked.main ? picked : undefined;
   const path = dayPath({
     flex,

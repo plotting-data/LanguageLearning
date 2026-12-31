@@ -4,7 +4,7 @@ import { buildGlossIndex, type GlossIndex } from '../../core/gloss';
 import { readDays } from '../../core/reading';
 import type { Day, ItemBase, LangId } from '../../core/types';
 import type { StorageAdapter } from '../../storage/adapter';
-import type { ContentService } from './content';
+import type { ContentService, LoadedPack } from './content';
 import { loadTextLogs } from './reading';
 
 // 點字註解的詞條索引，以及每一篇文章的可理解度。規則在 src/core/gloss.ts 和 src/core/coverage.ts。
@@ -20,48 +20,51 @@ export interface LexIndex {
   complete: boolean;
 }
 
-/** 同一份內容只建一次索引。鍵是內容服務本身，換一個服務（測試）就重建。 */
-const indexCache = new WeakMap<ContentService, Map<LangId, Promise<LexIndex>>>();
+/**
+ * 同一份內容只建一次索引。鍵是內容服務本身，換一個服務（測試）就重建。
+ * pack 是建的時候用的那一份：內容換了（登入後抓到新的不公開教材）拿到的會是另一個物件，就重建。
+ */
+const indexCache = new WeakMap<ContentService, Map<LangId, { pack: LoadedPack; index: Promise<LexIndex> }>>();
 
 /**
  * 詞條索引：語言包說它的詞條要讀哪幾種內容（lexiconTypes），這裡把它們載齊再建。
  * 某一種載不到不會讓整個索引失敗：用載到的建，標成不完整，下一次再重試。
  */
-export function loadGlossIndex(content: ContentService, lang: LangId): Promise<LexIndex> {
+export async function loadGlossIndex(content: ContentService, lang: LangId): Promise<LexIndex> {
+  const pack = await content.load(lang);
   let byLang = indexCache.get(content);
   if (!byLang) {
     byLang = new Map();
     indexCache.set(content, byLang);
   }
-  let pending = byLang.get(lang);
-  if (!pending) {
-    const cache = byLang;
-    pending = (async (): Promise<LexIndex> => {
-      const pack = await content.load(lang);
-      const lexicon = pack.def.lexicon;
-      if (!lexicon) return { index: buildGlossIndex([]), complete: false };
-      const types = pack.def.lexiconTypes ?? [];
-      const loaded = await Promise.allSettled(types.map((type) => content.loadItems(lang, type)));
-      const byType = new Map<string, readonly ItemBase[]>();
-      let complete = true;
-      loaded.forEach((result, i) => {
-        const type = types[i] as string;
-        if (result.status === 'fulfilled') byType.set(type, result.value);
-        else complete = false;
-      });
-      return { index: buildGlossIndex(lexicon((type) => byType.get(type) ?? pack.itemsOf(type))), complete };
-    })();
-    byLang.set(lang, pending);
-    // 失敗的、不完整的不留在快取裡，下次才會重試（語言包沒有詞條的那種每次都重建，但它是空的，不花力氣）。
-    pending.then(
-      (result) => {
-        if (!result.complete && cache.get(lang) === pending) cache.delete(lang);
-      },
-      () => {
-        if (cache.get(lang) === pending) cache.delete(lang);
-      },
-    );
-  }
+  const have = byLang.get(lang);
+  if (have && have.pack === pack) return have.index;
+
+  const cache = byLang;
+  const pending = (async (): Promise<LexIndex> => {
+    const lexicon = pack.def.lexicon;
+    if (!lexicon) return { index: buildGlossIndex([]), complete: false };
+    const types = pack.def.lexiconTypes ?? [];
+    const loaded = await Promise.allSettled(types.map((type) => content.loadItems(lang, type)));
+    const byType = new Map<string, readonly ItemBase[]>();
+    let complete = true;
+    loaded.forEach((result, i) => {
+      const type = types[i] as string;
+      if (result.status === 'fulfilled') byType.set(type, result.value);
+      else complete = false;
+    });
+    return { index: buildGlossIndex(lexicon((type) => byType.get(type) ?? pack.itemsOf(type))), complete };
+  })();
+  byLang.set(lang, { pack, index: pending });
+  // 失敗的、不完整的不留在快取裡，下次才會重試（語言包沒有詞條的那種每次都重建，但它是空的，不花力氣）。
+  pending.then(
+    (result) => {
+      if (!result.complete && cache.get(lang)?.index === pending) cache.delete(lang);
+    },
+    () => {
+      if (cache.get(lang)?.index === pending) cache.delete(lang);
+    },
+  );
   return pending;
 }
 

@@ -1,8 +1,9 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { PRIVATE_ORDER_START, hasPrivatePrefix } from '../../src/content/private';
 import type { Issue } from '../../src/content/schema/base';
 import { LANG_IDS, type LangId } from '../../src/core/types';
-import { VALIDATORS } from '../../src/packs/schema';
+import { LEGACY_PRIVATE_IDS, VALIDATORS } from '../../src/packs/schema';
 
 // 從磁碟讀 content/ 並驗證。validate-content.ts 和測試共用。
 
@@ -36,23 +37,34 @@ export function readPackDir(dir: string): { files: Record<string, unknown>; issu
 }
 
 /**
- * content/ 是公開的，所以有些 schema 允許的東西不能放進來：
- * 課本與老師講義的句子（source 是 textbook）。見 docs/ARCHITECTURE.md 第 14 節。
- * schema 本身不擋，因為這個來源之後會從不公開的地方載入。
+ * content/ 是公開的，所以有些 schema 允許的東西不能放進來。見 docs/ARCHITECTURE.md 第 14、18 節。
+ *
+ * - 課本與老師講義的句子（source 是 textbook）。schema 本身不擋，因為這個來源會從不公開的地方載入。
+ * - 留給不公開內容的編號：ps、ptx、pwd 開頭的 id，加上各語言從公開內容拿掉的那一批舊 id。
+ * - 留給不公開內容的 order（10000 以上）。
+ *
+ * 後兩條是為了兩邊不會撞在一起：公開的內容部署時看不到不公開的那一包。
  */
-export function publicContentIssues(files: Record<string, unknown>): Issue[] {
+export function publicContentIssues(files: Record<string, unknown>, lang?: string): Issue[] {
   const issues: Issue[] = [];
-  const sentences = Array.isArray(files.sentences) ? (files.sentences as unknown[]) : [];
-  for (const item of sentences) {
-    if (item === null || typeof item !== 'object') continue;
-    const { id, source } = item as { id?: unknown; source?: unknown };
-    if (source !== 'textbook') continue;
-    issues.push({
-      file: 'sentences.json',
-      ...(typeof id === 'string' ? { id } : {}),
-      path: 'source',
-      message: '課本與講義的句子不放進公開的 content/（見 docs/CONTENT.md）',
-    });
+  const legacy = lang !== undefined && (LANG_IDS as readonly string[]).includes(lang) ? LEGACY_PRIVATE_IDS[lang as LangId] : undefined;
+  for (const [name, value] of Object.entries(files)) {
+    if (!Array.isArray(value)) continue;
+    const file = `${name}.json`;
+    for (const item of value as unknown[]) {
+      if (item === null || typeof item !== 'object') continue;
+      const { id, type, order, source } = item as { id?: unknown; type?: unknown; order?: unknown; source?: unknown };
+      const idPart = typeof id === 'string' ? { id } : {};
+      if (name === 'sentences' && source === 'textbook') {
+        issues.push({ file, ...idPart, path: 'source', message: '課本與講義的句子不放進公開的 content/（見 docs/CONTENT.md）' });
+      }
+      if (typeof id === 'string' && (hasPrivatePrefix(id) || (typeof type === 'string' && legacy?.[type]?.test(id) === true))) {
+        issues.push({ file, id, path: 'id', message: '這個 id 留給不公開的內容，公開的 content/ 不能用（見 docs/CONTENT.md）' });
+      }
+      if (typeof order === 'number' && order >= PRIVATE_ORDER_START) {
+        issues.push({ file, ...idPart, path: 'order', message: `公開內容的 order 要小於 ${PRIVATE_ORDER_START}；${PRIVATE_ORDER_START} 以上留給不公開的內容` });
+      }
+    }
   }
   return issues;
 }
@@ -75,7 +87,7 @@ export function validateContentDir(root: string): LangIssues[] {
       continue;
     }
     const { files, issues } = readPackDir(dir);
-    out.push({ lang: name, issues: [...issues, ...validator(files), ...publicContentIssues(files)] });
+    out.push({ lang: name, issues: [...issues, ...validator(files), ...publicContentIssues(files, name)] });
   }
   if (out.length === 0) out.push({ lang: '(content)', issues: [{ file: root, message: 'content/ 是空的' }] });
   return out;

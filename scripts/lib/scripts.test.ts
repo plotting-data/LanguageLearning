@@ -1,10 +1,11 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { countIssues, formatIssue, readPackDir, validateContentDir } from './content-fs';
 import { formatInline, formatItems, formatObject } from './json-format';
-import { findPrivate, readPrivateList, scanPrivate } from './private';
+import { findPrivate, gitCandidateFiles, privateMaterialIn, readPrivateList, scanMaterial, scanPrivate } from './private';
 
 const temps: string[] = [];
 function tempDir(): string {
@@ -79,6 +80,47 @@ describe('個資檢查', () => {
   });
 });
 
+describe('不公開的教材與鑰匙進不了這個 repo', () => {
+  const inJson = (value: unknown) => privateMaterialIn('x/notes.json', JSON.stringify(value));
+
+  it('整包、單獨一篇對話、單獨一句，不管欄位的順序、放在哪個資料夾', () => {
+    expect(inJson({ format: 'langapp.private', version: 1, items: {} })).toHaveLength(1);
+    // 每週的對話，沒有外面那一層。
+    expect(inJson([{ id: 'ptx003', type: 'text', title: '測試', lines: [{ text: 'Test.', zh: '測試。' }] }])).toHaveLength(1);
+    expect(inJson({ draft: { sentences: [{ id: 'ps001', text: 'Test.', zh: '測試。' }] } })).toHaveLength(1);
+    expect(inJson([{ id: 'pwd001', type: 'word', text: 'Test', zh: '測試' }])).toHaveLength(1);
+    // source 寫在 type 前面也算。
+    expect(inJson([{ source: 'textbook', id: 'x1', text: 'Test.', type: 'sentence' }])).toHaveLength(1);
+    expect(inJson([{ id: 'tb001', source: 'textbook', text: 'Test.' }])).toHaveLength(2);
+  });
+
+  it('公開的內容、轉換的排除規則、進度檔的形狀不會誤中', () => {
+    expect(inJson([{ id: 's001', type: 'sentence', source: 'own', text: 'Test.' }, { id: 'tx016', type: 'text' }, { id: 'wd001' }])).toEqual([]);
+    expect(inJson({ sentences: { source: 'textbook' } })).toEqual([]);
+    expect(privateMaterialIn('x/notes.md', '不公開的 id 用 `ptx001`、`"source": "textbook"`；鑰匙是 github_pat_ 開頭')).toEqual([]);
+  });
+
+  it('像鑰匙的字串：不管在程式、文件還是設定檔', () => {
+    const fake = `github_pat_${'A1b2'.repeat(10)}`;
+    for (const path of ['docs/x.md', 'scripts/x.ts', 'src/x.tsx', 'x.json', '.github/workflows/x.yml']) {
+      expect(privateMaterialIn(path, `token: ${fake}`), path).toEqual(['有像 GitHub 鑰匙的字串']);
+    }
+  });
+
+  it('把那個不公開的 repo 放進這個資料夾：認得出來', () => {
+    const root = tempDir();
+    const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'ignore' });
+    git(root, 'init', '-q');
+    const inner = join(root, 'Site-private');
+    mkdirSync(join(inner, 'de'), { recursive: true });
+    git(inner, 'init', '-q');
+    writeFileSync(join(inner, 'de', 'pack.json'), '{"format": "langapp.private"}');
+    // git 只列得出那個資料夾，看不到裡面的檔；所以認的是「有另一個 repo 在裡面」。
+    git(inner, '-c', 'user.name=t', '-c', 'user.email=t@example.org', 'commit', '-q', '--allow-empty', '-m', 'x');
+    expect(scanMaterial(gitCandidateFiles(root)).map((p) => p.problem)).toEqual([expect.stringContaining('另一個 git repo')]);
+  });
+});
+
 describe('content/ 的驗證', () => {
   /** content/de/ 的每一個檔。測試把它們複製到暫存資料夾再動手腳。 */
   const DE_FILES = ['pack', 'plan', 'nouns', 'verbs', 'cases', 'orders', 'times', 'numbers', 'sentences', 'grammar', 'errors', 'texts', 'words'];
@@ -135,7 +177,23 @@ describe('content/ 的驗證', () => {
     sentences.push({ id: 'tb001', type: 'sentence', text: 'Ein Satz aus dem Kursbuch.', zh: '課本裡的一句。', source: 'textbook', tags: [], lesson: 'L1', order: 101, addedOn: '2026-12-30', rev: 1 });
     writeFileSync(join(de, 'sentences.json'), JSON.stringify(sentences));
     const lines = validateContentDir(root).flatMap((r) => r.issues.map((issue) => formatIssue(r.lang, issue)));
-    expect(lines).toEqual(['content/de/sentences.json › tb001 › source：課本與講義的句子不放進公開的 content/（見 docs/CONTENT.md）']);
+    // 兩條都擋：來源是課本，而且 tb 開頭的 id 是留給不公開內容的。
+    expect(lines).toEqual([
+      'content/de/sentences.json › tb001 › source：課本與講義的句子不放進公開的 content/（見 docs/CONTENT.md）',
+      'content/de/sentences.json › tb001 › id：這個 id 留給不公開的內容，公開的 content/ 不能用（見 docs/CONTENT.md）',
+    ]);
+
+    // 換一個公開樣子的 id、來源改成自己寫的，也不能借用拿掉的那一批文章的 id 或不公開的範圍。
+    sentences.pop();
+    writeFileSync(join(de, 'sentences.json'), JSON.stringify(sentences));
+    const texts = JSON.parse(readFileSync(join(de, 'texts.json'), 'utf8')) as Record<string, unknown>[];
+    const first = texts[0] as Record<string, unknown>;
+    writeFileSync(join(de, 'texts.json'), JSON.stringify([...texts, { ...first, id: 'tx005', order: 905 }, { ...first, id: 'tx900', order: 10000 }]));
+    const reserved = validateContentDir(root).flatMap((r) => r.issues.map((issue) => formatIssue(r.lang, issue)));
+    expect(reserved).toEqual([
+      'content/de/texts.json › tx005 › id：這個 id 留給不公開的內容，公開的 content/ 不能用（見 docs/CONTENT.md）',
+      'content/de/texts.json › tx900 › order：公開內容的 order 要小於 10000；10000 以上留給不公開的內容',
+    ]);
   });
 
   it('壞掉的內容會指出是哪個檔、哪一筆、哪個欄位', () => {

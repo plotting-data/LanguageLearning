@@ -10,8 +10,9 @@ import { hashFor } from '../router';
 import { ensureDefaultVoice, speakOptions } from '../services/speech';
 import { safeOldPage } from '../services/today';
 import { buildExport, downloadText, readImport, shareText } from '../services/transfer';
+import { CloudSetting } from './CloudSetting';
 
-// 設定：首頁（那一句、舊頁面的網址）、語音、外觀、匯出匯入、版本。
+// 設定：首頁（那一句、舊頁面的網址）、不公開的教材（登入）、語音、外觀、匯出匯入、版本。
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -236,7 +237,9 @@ function Transfer() {
   return (
     <section class="card stack" aria-label="資料">
       <h2 class="card-title">資料</h2>
-      <p class="muted small">所有進度都只存在這台裝置的這個瀏覽器裡。換裝置、或想留一份備份時，用匯出和匯入。</p>
+      <p class="muted small">
+        所有進度都只存在這台裝置的這個瀏覽器裡。換裝置、或想留一份備份時，用匯出和匯入。匯出檔裡沒有登入用的鑰匙，也沒有整份不公開的教材；練過的句子會留在作答紀錄裡。
+      </p>
 
       <div class="row">
         <button type="button" class="btn" onClick={() => void doExport('download')}>
@@ -357,6 +360,8 @@ export function Settings() {
         ) : (
           <>
             <HomeSetting settings={settings} patch={patch} />
+
+            <CloudSetting />
 
             <section class="card stack" aria-label="語音">
               <h2 class="card-title">語音</h2>
