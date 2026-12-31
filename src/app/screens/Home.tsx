@@ -4,7 +4,7 @@ import { toDay, weekdayOf } from '../../core/day';
 import { ROUND_SIZE } from '../../core/round';
 import { WEEK_ORDER, cycleSlot, nextSlot, slotOf } from '../../core/schedule';
 import type { LangId, ScheduleSlot } from '../../core/types';
-import { langName } from '../../packs/registry';
+import { langName, type SitePage } from '../../packs/registry';
 import { useApp } from '../context';
 import { useCloudStatus, useForeground, useLoad } from '../hooks';
 import { hashFor } from '../router';
@@ -116,8 +116,18 @@ function PathBody({ model, foreground }: { model: HomeModel; foreground: number 
   );
 }
 
+/**
+ * 站裡的獨立靜態頁（日文的行前八天，docs/ARCHITECTURE.md 第 19 節）的網址：站的根加上登記的路徑，不寫死。
+ *
+ * 連到它的連結一律在同一個視窗開，不加 target：加到主畫面的 app 有自己的一份儲存和離線快取，
+ * 開新視窗可能跳到瀏覽器那一邊，那一頁的進度就接不上，離線也打不開。
+ */
+function sitePageHref(page: SitePage): string {
+  return `${import.meta.env.BASE_URL}${page.path}`;
+}
+
 function TodayCard({ model, foreground, onTouch }: { model: HomeModel; foreground: number; onTouch(lang: LangId): void }) {
-  const { suggestion } = model;
+  const { suggestion, sitePage } = model;
   const lang = suggestion.lang;
   // 還沒有語言包的語言：按了「開舊頁面」之後，多一顆「記成今天碰過」。
   const [opened, setOpened] = useState(false);
@@ -128,12 +138,29 @@ function TodayCard({ model, foreground, onTouch }: { model: HomeModel; foregroun
       <div class="row">
         <h2 class="card-title grow">今天：{model.name}</h2>
         {suggestion.flex && <span class="pill">彈性日</span>}
-        {!model.hasPack && <span class="pill">舊頁面</span>}
+        {!model.hasPack && <span class="pill">{sitePage !== undefined ? sitePage.label : '舊頁面'}</span>}
       </div>
 
       {model.hasPack && <PathBody model={model} foreground={foreground} />}
 
-      {!model.hasPack && (
+      {!model.hasPack && sitePage !== undefined && (
+        <>
+          {/* 標題已經寫了是哪個語言。這一句在 360 寬的手機上剛好一行，再長就會折出兩個字的第二行。 */}
+          <p class="muted small">先練「{sitePage.label}」。練完回來，可以記成今天碰過。</p>
+          <a class="btn pri big" href={sitePageHref(sitePage)}>
+            開{sitePage.label}
+          </a>
+          {touchedToday && <p class="notice good">今天碰過了。</p>}
+          {/* 不等按過「開」：離開站再回來時畫面是重新載入的，記不得剛剛按過。 */}
+          {!touchedToday && (
+            <button type="button" class="btn" onClick={() => onTouch(lang)}>
+              記成今天碰過
+            </button>
+          )}
+        </>
+      )}
+
+      {!model.hasPack && sitePage === undefined && (
         <>
           <p class="muted small">{model.name}還在舊頁面練。練完回來，可以記成今天碰過。</p>
           {model.oldPage !== undefined ? (
@@ -172,6 +199,11 @@ function LangRowView({ row, onTouch }: { row: LangRow; onTouch(lang: LangId): vo
       <span class="chev" aria-hidden="true">
         ›
       </span>
+    </a>
+  ) : row.sitePage !== undefined ? (
+    <a class="lang-link" href={sitePageHref(row.sitePage)} aria-label={`${row.name}，開${row.sitePage.label}`}>
+      {row.name}
+      <span class="pill">{row.sitePage.label}</span>
     </a>
   ) : row.oldPage !== undefined ? (
     <a class="lang-link" href={row.oldPage} target="_blank" rel="noopener noreferrer" aria-label={`${row.name}，開舊頁面`}>
