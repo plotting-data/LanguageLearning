@@ -18,7 +18,7 @@ export const PRIVATE_ID_PREFIX: Record<PrivateType, string> = { sentence: 'ps', 
 /** 不公開內容的 order 從這裡開始；公開的要比它小。 */
 export const PRIVATE_ORDER_START = 10000;
 
-/** id 用的是不是不公開的前綴（ps、ptx、pwd 加數字）。 */
+/** id 用的是不是不公開的前綴（ps、ptx、pwd 加數字）。文章的話，就是每週放上去的課堂對話。 */
 export function hasPrivatePrefix(id: string): boolean {
   return Object.values(PRIVATE_ID_PREFIX).some((prefix) => new RegExp(`^${prefix}\\d+$`).test(id));
 }

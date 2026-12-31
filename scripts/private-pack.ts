@@ -5,7 +5,7 @@ import { LANG_IDS, type LangId } from '../src/core/types';
 import { PRIVATE_VALIDATORS } from '../src/packs/schema';
 import { readPackDir } from './lib/content-fs';
 import { PRIVATE_LIST, findPrivate, readPrivateList } from './lib/private';
-import { comparePacks, describePack, formatPrivateIssue, packFromRemoved, serializePrivatePack, summarizeWarnings } from './lib/private-pack-core';
+import { comparePacks, describePack, formatPrivateIssue, namedSpeakers, packFromRemoved, serializePrivatePack, summarizeWarnings } from './lib/private-pack-core';
 
 // 不公開的那一包（登入後從雲端抓的教材；docs/ARCHITECTURE.md 第 18 節、docs/CONTENT.md）。
 //
@@ -69,6 +69,11 @@ function check(raw: unknown, label: string, text: string, contentRoot: string): 
   if (report.warnings.length > 0) {
     console.log(`  提醒：有新字卻沒有備註的行共 ${report.warnings.length} 行（${summarizeWarnings(report.warnings).join('、')}）。`);
     console.log('  這不擋：點到新字時照樣看得到整句中文。整理新的對話時，新字的意思寫在那一行的 note。');
+  }
+  const named = namedSpeakers(raw);
+  if (named.length > 0) {
+    console.log(`  提醒：說話者寫成名字的文章 ${named.length} 篇（${named.slice(0, 10).join('、')}${named.length > 10 ? '…' : ''}）。`);
+    console.log('  畫面只放得下一個字母，寫名字會疊到句子上。寫 A、B，誰是誰寫在第一行的 note。');
   }
   const list = readPrivateList(resolve(PRIVATE_LIST));
   if (list !== undefined) {

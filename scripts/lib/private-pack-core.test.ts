@@ -4,7 +4,7 @@ import { PRIVATE_ORDER_START } from '../../src/content/private';
 import { parsePrivatePack } from '../../src/content/schema/private';
 import { PRIVATE_VALIDATORS } from '../../src/packs/schema';
 import { publicContentIssues, readPackDir } from './content-fs';
-import { comparePacks, describePack, formatPrivateIssue, packFromRemoved, serializePrivatePack, summarizeWarnings } from './private-pack-core';
+import { comparePacks, describePack, formatPrivateIssue, namedSpeakers, packFromRemoved, serializePrivatePack, summarizeWarnings } from './private-pack-core';
 
 // 不公開的那一包：轉換、排版、放上雲端之前的檢查。
 // 句子都是測試用自己編的；公開的那一邊用 repo 裡真正的 content/de。
@@ -137,6 +137,18 @@ describe('不公開的那一包：放上雲端之前的檢查', () => {
     const long = Array.from({ length: 31 }, (_, i) => ({ text: 'Ich bin hier und du bist da.', zh: '我在這裡，你在那裡。', speaker: i % 2 === 0 ? 'A' : 'B' }));
     const tooLong = validate(PUBLIC, pack({ items: { text: [text('ptx001', 1, { lines: long })] }, core: [] }));
     expect(tooLong.issues.some((i) => i.message.includes('上限是 120'))).toBe(true);
+  });
+
+  it('說話者寫成名字：不擋，但說得出是哪幾篇（畫面只放得下一個字母）', () => {
+    const lines = [
+      { text: 'Ist der Test grün?', zh: '測試是綠的嗎？', speaker: 'Tester' },
+      { text: 'Ja, er ist grün.', zh: '是，是綠的。', speaker: 'B' },
+    ];
+    const raw = pack({ items: { sentence: [sentence('ps001', 1)], text: [text('ptx001', 1), text('ptx002', 2, { lines })] } });
+    expect(messages(raw)).toEqual([]);
+    expect(namedSpeakers(raw)).toEqual(['ptx002']);
+    expect(namedSpeakers(pack())).toEqual([]);
+    for (const odd of [undefined, null, [], {}, { items: { text: 'x' } }, { items: { text: [null, { id: 'ptx001' }] } }]) expect(namedSpeakers(odd)).toEqual([]);
   });
 
   it('不是德文的一包不給過', () => {

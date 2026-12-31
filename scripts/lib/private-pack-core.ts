@@ -111,6 +111,17 @@ export function describePack(pack: unknown): string {
   return `句子 ${count('sentence')}、文章 ${count('text')}、字 ${count('word')}；課堂的對話 ${length(pack.week)} 篇；核心名單 ${length(pack.core)} 題`;
 }
 
+/**
+ * 說話者寫成名字的文章（id）。畫面上那個圓圈只放得下一個字母，寫名字會疊到句子上。
+ * 資料本身沒有錯，裝置照樣讀得起來，所以只提醒、不擋。
+ */
+export function namedSpeakers(pack: unknown): string[] {
+  const texts = isObject(pack) && isObject(pack.items) ? pack.items.text : undefined;
+  if (!Array.isArray(texts)) return [];
+  const isName = (line: unknown) => isObject(line) && typeof line.speaker === 'string' && line.speaker.length > 1;
+  return texts.flatMap((t) => (isObject(t) && typeof t.id === 'string' && Array.isArray(t.lines) && t.lines.some(isName) ? [t.id] : []));
+}
+
 function idsOf(pack: unknown, type: string): Set<string> {
   const items = isObject(pack) && isObject(pack.items) ? pack.items[type] : undefined;
   return new Set(Array.isArray(items) ? items.flatMap((i) => (isObject(i) && typeof i.id === 'string' ? [i.id] : [])) : []);
