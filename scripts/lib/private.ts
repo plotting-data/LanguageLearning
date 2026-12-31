@@ -144,13 +144,13 @@ export function privateMaterialIn(path: string, text: string): string[] {
   return [...found];
 }
 
-/** 掃一批檔案，回傳「檔案：問題」。資料夾出現在清單裡，表示有另一個 git repo 放在這個 repo 裡面。 */
+/** 掃一批檔案，回傳「檔案：問題」。有另一個 git repo 放在這個 repo 裡面時，git 只會列出那個資料夾。 */
 export function scanMaterial(files: readonly string[]): { file: string; problem: string }[] {
   const out: { file: string; problem: string }[] = [];
   for (const file of [...files].sort()) {
     if (!existsSync(file)) continue;
     if (statSync(file).isDirectory()) {
-      out.push({ file, problem: '是另一個 git repo；不公開的教材要放在這個資料夾外面' });
+      if (existsSync(join(file, '.git'))) out.push({ file, problem: '是另一個 git repo；不公開的教材要放在這個資料夾外面' });
       continue;
     }
     if (!isText(file)) continue;
