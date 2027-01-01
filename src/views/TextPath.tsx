@@ -266,8 +266,11 @@ export function SayStep({ lang, text, onSpeak, onDone }: SayStepProps) {
 // ───────── 第三步：站外的那一步（去看一段）─────────
 
 export interface OutStepProps {
-  /** 去看什麼：一句話、連結（沒有就只有說明）、怎麼看。 */
-  out: { title: string; url?: string | undefined; how?: string | undefined };
+  /**
+   * 去看什麼：一句話、連結（沒有就只有說明）、怎麼看。
+   * hint 是 false：不顯示站自己照第幾次換的那一行（影片沒有字幕時那一行不適用），只顯示 how。
+   */
+  out: { title: string; url?: string | undefined; how?: string | undefined; hint?: false | undefined };
   /** 這一篇今天是第幾次：每一次的看法不一樣。 */
   stage: PathStage;
   /** 這個語言的名字（法文），提示裡用。 */
@@ -290,7 +293,7 @@ export function OutStep({ out, stage, langName, onDone }: OutStepProps) {
       <section class="card stack out-card">
         <p class="out-title">{out.title}</p>
         {out.how !== undefined && <p class="view-note">{out.how}</p>}
-        <p class="view-note">{outHint(stage, langName)}</p>
+        {out.hint !== false && <p class="view-note">{outHint(stage, langName)}</p>}
         {url !== undefined && (
           <div class="row">
             <a class={ready ? 'btn wide' : 'btn pri wide'} href={url} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)}>

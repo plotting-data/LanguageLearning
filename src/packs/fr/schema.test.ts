@@ -232,6 +232,22 @@ describe('法文內容的檢查', () => {
     expect(broken((f) => delete (f.pack as { out: { hosts?: string[] } }).out.hosts).join('\n')).toMatch(/www\.youtube\.com 不在 pack\.json 的 out\.hosts 裡/);
   });
 
+  it('去看的那一步可以關掉站自己那一行提示（影片沒有字幕時）：寫 "hint": false，而且要自己寫怎麼看', () => {
+    type Out = { out: { title: string; url?: string; how?: string; hint?: unknown } };
+    // 原本的假資料沒有寫 how：只關掉提示的話，畫面上就沒有任何一句怎麼看。
+    expect(broken((f) => void (first<Out>(f.texts).out.hint = false)).join('\n')).toMatch(/out\.how：寫了 "hint": false，站的那一行提示不會顯示，所以要自己寫 how/);
+    expect(
+      broken((f) => {
+        const out = first<Out>(f.texts).out;
+        out.hint = false;
+        out.how = '這一支沒有字幕，看畫面就好。';
+      }),
+    ).toEqual([]);
+    // 只收 false：要顯示就不要寫這一欄。
+    expect(broken((f) => void (first<Out>(f.texts).out.hint = true)).join('\n')).toMatch(/out\.hint/);
+    expect(broken((f) => void (first<Out>(f.texts).out.hint = 'no')).join('\n')).toMatch(/out\.hint/);
+  });
+
   it('多寫了 schema 沒有的欄位會被擋（通常是打錯欄位名）', () => {
     expect(broken((f) => void ((first<Record<string, unknown>>(f.phrases)).spokn = 'x')).length).toBeGreaterThan(0);
   });

@@ -8,7 +8,7 @@
   "labels": {},
   "core": {
     "limit": 60,
-    "ids": ["ph001", "ph002", "ph003", "ph004", "ph005", "ph006", "ph007", "ph008", "ph009", "ph010", "ph011", "ph012", "ph013", "ph014", "ph015", "ph016", "ph017", "ph018", "ph019", "ph020", "ph021", "ph022", "ph023", "ph024"]
+    "ids": ["ph001", "ph002", "ph003", "ph004", "ph005", "ph006", "ph007", "ph008", "ph009", "ph010", "ph011", "ph012", "ph025", "ph026", "ph027", "ph028", "ph029", "ph030", "ph031", "ph032", "ph033", "ph034", "ph035", "ph036", "ph037", "ph038", "ph039", "ph040", "ph041", "ph042", "ph043", "ph044", "ph013", "ph014", "ph015", "ph016", "ph017", "ph018", "ph019", "ph020", "ph021", "ph022", "ph023", "ph024"]
   },
   "review": {
     "size": 12,
@@ -20,12 +20,13 @@
     "hosts": ["www.youtube.com"]
   },
   "resources": {
-    "hosts": ["www.youtube.com", "francaisfacile.rfi.fr"],
+    "hosts": ["www.youtube.com", "francaisfacile.rfi.fr", "theatre-chaillot.fr"],
     "items": [
-      {"title": "Super Easy French（播放清單）", "url": "https://www.youtube.com/playlist?list=PLA5UIoabheFMChKPAUUNNEOd7BobVJVoQ", "note": "Easy French 頻道給初學者的整個系列；每個單元配的影片都是從這裡挑的。"},
+      {"title": "Super Easy French（播放清單）", "url": "https://www.youtube.com/playlist?list=PLA5UIoabheFMChKPAUUNNEOd7BobVJVoQ", "note": "Easy Languages 做的法文初學者系列，影片多半在它的 Easy French 頻道；第一批六個單元配的影片是從這裡挑的。"},
       {"title": "Easy French（YouTube 頻道）", "url": "https://www.youtube.com/@EasyFrench", "note": "在巴黎街上訪問路人的真實對話。"},
       {"title": "alice ayel（YouTube 頻道）", "url": "https://www.youtube.com/@aliceayel", "note": "頻道自己的說明是：幫你自然地學會法文。"},
-      {"title": "Journal en français facile（法國國際廣播電台）", "url": "https://francaisfacile.rfi.fr/fr/podcasts/journal-en-fran%C3%A7ais-facile/", "note": "週一到週五的新聞節目，網站上有逐字稿。是真的新聞，比較難。"}
+      {"title": "Journal en français facile（法國國際廣播電台）", "url": "https://francaisfacile.rfi.fr/fr/podcasts/journal-en-fran%C3%A7ais-facile/", "note": "週一到週五的新聞節目，網站上有逐字稿。是真的新聞，比較難。"},
+      {"title": "夏佑國家舞蹈劇院：《Contre-nature》的介紹", "url": "https://theatre-chaillot.fr/fr/archive/2024-2025/contre-nature-rachid-ouramdane-compagnie-de-chaillot", "note": "劇院官網介紹這個作品的那一頁，是寫給法國觀眾看的，比站上的單元難。五個準備單元走完再讀。"}
     ]
   }
 }

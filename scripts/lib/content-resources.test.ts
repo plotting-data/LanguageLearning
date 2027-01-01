@@ -28,7 +28,7 @@ describe.each(['de', 'fr'])('content/%s 的網路資源', (lang) => {
   it('只連這幾個官方的主機；要連新的網站，先確認是製作的人自己的，再加進來', () => {
     const allowed: Record<string, string[]> = {
       de: ['learngerman.dw.com', 'www.tagesschau.de', 'www.youtube.com'],
-      fr: ['francaisfacile.rfi.fr', 'www.youtube.com'],
+      fr: ['francaisfacile.rfi.fr', 'theatre-chaillot.fr', 'www.youtube.com'],
     };
     expect([...(pack.resources?.hosts ?? [])].sort()).toEqual(allowed[lang]);
   });

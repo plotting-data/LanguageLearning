@@ -239,7 +239,7 @@ npm run validate:content
 
 ```json
 {
-  "id": "tx007", "type": "text", "title": "電話和訊息", "kind": "dialogue", "level": 1,
+  "id": "tx012", "type": "text", "title": "電話和訊息", "kind": "dialogue", "level": 1,
   "intro": [
     {"text": "Léa appelle Hugo.", "zh": "Léa 打電話給 Hugo。"}
   ],
@@ -248,7 +248,7 @@ npm run validate:content
   ],
   "keywords": ["Allô", "T'es où ?"],
   "out": {"title": "要看的是什麼", "url": "https://www.youtube.com/watch?v=…", "how": "一句怎麼看"},
-  "order": 7, "addedOn": "2027-02-01", "rev": 1
+  "order": 12, "addedOn": "2027-02-01", "rev": 1
 }
 ```
 
@@ -265,7 +265,11 @@ npm run validate:content
   - 其他的說明（固定說法、文化上的用法）寫在那一行的 `note`。
 - **`keywords`**：五到八個，這一段的重點說法。
 - **標點**：`?`、`!`、`;`、`:` 前面是一個不換行的空白（U+00A0），不是一般的空白；撇號用直的 `'`。`validate:content` 會擋寫錯的。
-- **`order`** 就是今天的路開新單元的順序。
+- **`order`** 就是今天的路開新單元的順序；文章清單和語言首頁列影片也照它排。
+  - 檔案裡照 id 排（新的接在最後面），`order` 可以和檔案的順序不一樣：後來才寫、但要先用到的單元，給它小一點的號碼，排在它後面的往後挪。每個號碼剛好用一次（1 到篇數）。
+  - 挪了 `order` 的舊單元 `rev` 加 1。已經在路上開始過的篇不受影響：紀錄是照 id 記的。
+  - 動了順序之後，`pack.json` 的 `core.ids` 要跟著重排（見下面「小句子」），`scripts/lib/content-fr.test.ts` 裡寫明順序的那一條也要跟著改。
+  - 法文一週只排到一兩天，一個單元要走一到兩週（同一篇要隔天以後「只聽」過，才開下一篇）。有期限的內容要算一下輪不輪得到。
 - 校對過才填 `checkedOn`：找沒看過草稿的人或另一個 agent 逐行看法文、中文、`spoken`、`note`、`say`、字表。改過之後再看一輪。
 
 ### 語音會念錯的字（`say`）
@@ -282,6 +286,9 @@ npm run validate:content
 - **`est-ce qu'` 後面接母音**（`Est-ce qu'il y a…`）：兩個聲音念錯（一個把句首的 Est 念成「este」，一個多念一個音節）。沒縮寫的 `Est-ce que…` 都念對。有 `est-ce qu'` 的行寫 `say`，把 est-ce 寫成 `Esse`。
 - **拼出來的 `dix-neuf`**：兩個聲音念成「disse-neuf」。`say` 裡把它寫成數字 `19` 就念對（`say` 可以把拼出來的數字寫成阿拉伯數字）。其他拼出來的數字（dix-huit、dix-sept…）還沒查過，用到的時候先查。
 - **單獨念一個字**和放在句子裡不一樣：`bus` 單獨念時兩個聲音少掉 s。標了 `alike` 的字，註解旁邊有一顆單獨念它的按鈕，所以每加一個 `alike`，要查文章裡出現的那個字形單獨念對不對；不對的就不標 `alike`，改在 `note` 說明。
+
+- **人名和外來的字**：`am`、`an`、`om` 後面接子音，語音會照法文的規則念成鼻音。編舞家的姓 Ouramdane，兩個聲音都念成和「Ourandane」一模一樣；這個姓的 m 是要念出來的。`say` 把它寫成 `Ourammdane`。名字沒有「對的拼法」可以比，但可以量它靠近哪一邊：拿一個確定不是鼻音的寫法（`Ourame dane`）和一個確定是鼻音的（`Ouran dane`）當尺，幾種改拼各量一次，挑最靠近對的那一邊的。念得像不像本人的念法，還是要在手機上聽。
+- **拿來對照的拼法，自己要是語音念得準的字。** 2027-01-02 第一輪有十幾處看起來念錯，查下去都是對照的拼法選得不好：`è` 單獨一個字會被念成字母的名字（要代表 est 用 `ait`）；`jan`、`dan`、`von` 會被當成名字或外來字，不是鼻音（用 `gent`、`dans`、`vons`）。一整排同一種字都「錯」，先懷疑對照的拼法。
 
 句尾的 plus、`est-ce qu'`、`dix-neuf` 這三種，漏寫 `say` 的 `scripts/lib/content-fr.test.ts` 會擋。
 
@@ -306,11 +313,13 @@ npm run validate:content
 - 放之前查過才放：影片在不在、標題、是誰上傳的。YouTube 的可以用它公開的查詢網址（`https://www.youtube.com/oembed?url=…&format=json`）看標題和頻道。查不到、打不開的不放，`url` 先不寫：畫面會只顯示說明。
 - 整個單元都不寫 `out` 的話，用 `pack.json` 的 `out`（一句通用的說明）。
 - 同一支影片會跟著那個單元去看三次，站自己會換提示（先靠字幕看懂、再只看法文字幕、最後不看字幕），所以 `how` 不用寫這些。
+- 影片沒有字幕（預告、歌），或這一步要照自己寫的看法時，那三句提示就不適用：在 `out` 寫 `"hint": false`，站的那一行不顯示，只顯示 `how`。這時候 `how` 一定要寫清楚怎麼看，沒寫 `validate:content` 會擋。
+- 配之前看一下影片有哪幾條字幕：上傳的人放的，還是自動產生的。`how` 可以提一句有哪幾種語言的字幕。
 
 ### 小句子（`phrases.json`）
 
 ```json
-{"id": "ph025", "type": "phrase", "text": "Ça dépend.", "zh": "看情況。", "from": "tx007", "order": 25, "addedOn": "2027-02-01", "rev": 1}
+{"id": "ph045", "type": "phrase", "text": "Ça dépend.", "zh": "看情況。", "from": "tx012", "order": 45, "addedOn": "2027-02-01", "rev": 1}
 ```
 
 - 口語裡最常聽到的說法，一個單元三四個，從那一段對話裡挑。今天的複習會先念出來，按了才看得到字。
@@ -320,13 +329,13 @@ npm run validate:content
 - `spoken` 加 `note` 合起來不要超過 80 個字：看答案的那一塊是固定高度的，再長就要在裡面捲。
 - 同一句只收一次。
 - `from`：出自哪一篇。那一句要原樣出現在那一篇的對話裡。
-- **每一個都要把 id 加進 `pack.json` 的 `core.ids`**，接在最後面：新題是照這張名單的順序進來的，一次最多 2 個。沒列的 `validate:content` 會擋。
+- **每一個都要把 id 加進 `pack.json` 的 `core.ids`**：新題是照這張名單的順序進來的，一次最多 2 個。沒列的 `validate:content` 會擋。名單跟著單元開的順序排（文章的 `order`），同一個單元的照檔案的順序；這樣一個單元的小句子會在那個單元輪到的前後進來。順序不對測試會擋。
 
 ### 字表（`words.json`）
 
 ```json
-{"id": "wd192", "type": "word", "text": "appeler", "zh": "打電話給；叫", "pos": "verb", "forms": ["appelle", "appelles", "appelons", "appelez", "appellent", "appelé"], "order": 192, "addedOn": "2027-02-01", "rev": 1}
-{"id": "wd193", "type": "word", "text": "message", "zh": "訊息", "pos": "noun", "lemma": "le message", "alike": "message", "order": 193, "addedOn": "2027-02-01", "rev": 1}
+{"id": "wd289", "type": "word", "text": "appeler", "zh": "打電話給；叫", "pos": "verb", "forms": ["appelle", "appelles", "appelons", "appelez", "appellent", "appelé"], "order": 289, "addedOn": "2027-02-01", "rev": 1}
+{"id": "wd290", "type": "word", "text": "message", "zh": "訊息", "pos": "noun", "lemma": "le message", "alike": "message", "order": 290, "addedOn": "2027-02-01", "rev": 1}
 ```
 
 法文的字表和德文的不一樣：**名詞和動詞都收**，因為法文沒有名詞、動詞的題庫。它是「點得到註解的字」的清單，所以對話和大意裡的每一個字都應該在裡面。
