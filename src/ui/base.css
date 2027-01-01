@@ -277,6 +277,30 @@ details.scopes > a.list-row {
   padding-left: 28px;
 }
 
+/* 收著的一段說明（設定頁：怎麼下載更自然的聲音）。平常只有一行，點了才展開。 */
+details.tip > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--acc);
+  font-size: 14px;
+  cursor: pointer;
+  list-style: none;
+}
+
+details.tip > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.tip > summary::after {
+  content: ' ▸';
+  white-space: pre;
+}
+
+details.tip[open] > summary::after {
+  content: ' ▾';
+}
+
 /* ───────── 輸入 ───────── */
 
 .field {

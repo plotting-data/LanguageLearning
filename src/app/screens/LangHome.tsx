@@ -26,8 +26,9 @@ export function LangHome({ lang }: { lang: LangId }) {
       const pack = await content.load(lang);
       // 文章是為了最下面「網路上的資源」裡每個單元配的影片：只有第三步是「去看一段」的語言才有配，
       // 其他語言（德文）不用為這個多載一個檔。
+      // 載不到就當成沒有影片：這一頁主要是「複習一輪」和各個入口，不能因為最下面那一區整頁開不起來。
       const withVideos = pack.def.files.text !== undefined && pathPlan(pack.def.mainMode).third === 'out';
-      const texts = withVideos ? ((await content.loadItems(lang, 'text')) as readonly TextItem[]) : [];
+      const texts = withVideos ? await content.loadItems(lang, 'text').then((items) => items as readonly TextItem[], () => []) : [];
       return { pack, texts, summary: await summarizeLang(storage, pack, toDay(clock.now())) };
     },
     [storage, content, clock, lang],

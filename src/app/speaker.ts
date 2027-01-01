@@ -38,7 +38,7 @@ export function useSpeaker(lang: LangId, hints: SpeechHints | undefined): Speake
   // 每次開始念或停止就加一。舊的那一輪連播之後才到的事件靠它認出來、不理會。
   const run = useRef(0);
 
-  // 預設 voice 用名字猜一次並記住。voice 清單是非同步來的，來了再猜。
+  // 每次要念之前替這個語言決定預設的聲音（services/speech.ts）。voice 清單是非同步來的，來了再看一次。
   useEffect(() => {
     if (!hints) return;
     const guess = () => void ensureDefaultVoice(storage, tts, lang, hints).catch(() => undefined);

@@ -1,31 +1,70 @@
 import type { LangId, Settings } from '../../core/types';
 import type { SpeechHints } from '../../packs/types';
-import { guessVoice, isRoboticVoice, type SpeakOptions, type Tts } from '../../speech/tts';
+import { guessVoice, isRoboticVoice, sameLocale, voiceGrade, type SpeakOptions, type Tts, type VoiceInfo } from '../../speech/tts';
 import type { StorageAdapter } from '../../storage/adapter';
 
-// 語音和設定的接點：預設 voice 用名字猜一次並記住，之後只用存下來的。
+// 語音和設定的接點：每個語言用哪個聲音。
+//
+// 設定裡存的聲音有兩種來源，站對它們不一樣：
+// - 使用者在這台裝置的設定頁自己選的：站不動它。
+// - 站照名字挑的預設：站只會把它換成更好的（機械聲換成人聲、別的地區換成對的地區、
+//   一般的換成下載的高品質版本）。
+//
+// 哪一個是自己選的，記在只屬於這台裝置的一筆紀錄（不進匯出檔，匯入也不動）：聲音的識別碼每台裝置
+// 不一樣，從別台匯入的設定裡選的那一個，在這台不算數。
+//
+// 兩件事是為了聲音的清單不可靠的時候（手機上清單有時晚到、有時不完整）：
+// - 站挑的時候只存人聲。這個語言一時只看得到機械聲，這一次照樣念，但不存：清單完整之後才不會卡在它上面。
+// - 存著的聲音一時不在清單上，不蓋掉它：這一次用挑到的念，等它回來。
 
 /**
- * 猜預設 voice 是「讀設定、改其中一個語言、整份寫回去」，所以一個一個排著做。
- * 設定頁同時替每個語言猜一次；不排隊的話，後寫的那一個會把先寫的蓋掉。
+ * 「讀設定、改其中一個語言、整份寫回去」要一個一個排著做。
+ * 設定頁同時替每個語言挑一次；不排隊的話，後寫的那一個會把先寫的蓋掉。
  */
-const guessQueue = new WeakMap<StorageAdapter, Promise<unknown>>();
+const writeQueue = new WeakMap<StorageAdapter, Promise<unknown>>();
 
-/** 只屬於這台裝置的一筆紀錄：哪些語言「存成機械聲的預設」已經處理過了。 */
-const VOICE_REPAIR_KEY = 'voiceRepair';
+function queued<T>(storage: StorageAdapter, run: () => Promise<T>): Promise<T> {
+  const next = (writeQueue.get(storage) ?? Promise.resolve()).then(run, run);
+  // 這一次失敗不擋後面的。
+  writeQueue.set(
+    storage,
+    next.catch(() => undefined),
+  );
+  return next;
+}
 
-async function repairedLangs(storage: StorageAdapter): Promise<Partial<Record<LangId, true>>> {
-  const value = await storage.getLocal(VOICE_REPAIR_KEY);
-  return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Partial<Record<LangId, true>>) : {};
+/** 只屬於這台裝置的一筆紀錄：每個語言，使用者在這台的設定頁自己選的是哪一個聲音。 */
+const VOICE_CHOSEN_KEY = 'voiceChosen';
+
+async function chosenHere(storage: StorageAdapter): Promise<Partial<Record<LangId, string>>> {
+  const value = await storage.getLocal(VOICE_CHOSEN_KEY);
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return {};
+  const out: Partial<Record<LangId, string>> = {};
+  for (const [lang, uri] of Object.entries(value)) if (typeof uri === 'string') out[lang as LangId] = uri;
+  return out;
+}
+
+/** 越小越好：先看是不是人聲，再看地區對不對，再看品質。和 guessVoice 挑的先後一致。 */
+function rank(voice: VoiceInfo, locale: string): number {
+  return (isRoboticVoice(voice) ? 100 : 0) + (sameLocale(voice.lang, locale) ? 0 : 10) + voiceGrade(voice);
 }
 
 /**
- * 這個語言要用哪個 voice。
- * - 設定裡有、裝置上也有：就用它。
- * - 設定裡沒有（或那個 voice 不在這台裝置上）：用名字猜一個，存進設定。
- * - voice 清單還沒載入：先回設定裡的（可能是 undefined），等清單來了再呼叫一次。
- * - 存著的是機械聲、而這台裝置上有人聲：重挑一次並存下來。每台裝置每個語言只做這一次，
- *   之後使用者在設定頁選什麼都不動。這台裝置還沒有人聲時不算做過：下載了之後再來會換。
+ * 現在會用哪個聲音念：存著的那個在這台裝置上就用它，不然照線索挑。
+ * 和 tts 念的時候自己挑的是同一套；設定頁用它顯示現在選的是哪一個。
+ */
+export function voiceInUse(voices: readonly VoiceInfo[], saved: string | undefined, hints: SpeechHints): VoiceInfo | undefined {
+  return voices.find((v) => v.uri === saved) ?? guessVoice(voices, hints);
+}
+
+/**
+ * 替這個語言決定預設的聲音，需要的話存進設定。回傳現在會用的那一個。
+ *
+ * - voice 清單還沒載入（或這台裝置沒有這個語言的聲音）：什麼都不做，等清單來了再呼叫一次。
+ * - 還沒存過：照線索挑一個；挑到人聲才存。
+ * - 存著的那個現在不在清單上：不蓋掉，這一次用挑到的。
+ * - 存著的是使用者在這台裝置自己選的：不動。
+ * - 存著的是站挑的：現在挑得到更好的就換（見上面）。沒有更好的就留著，不會因為清單換了順序就換來換去。
  */
 export function ensureDefaultVoice(
   storage: StorageAdapter,
@@ -33,40 +72,40 @@ export function ensureDefaultVoice(
   lang: LangId,
   hints: SpeechHints,
 ): Promise<string | undefined> {
-  const run = async (): Promise<string | undefined> => {
+  return queued(storage, async () => {
     const settings = await storage.getSettings();
     const saved = settings.voices[lang];
     const voices = tts.voices(hints.locale);
     if (voices.length === 0) return saved;
-    const current = saved === undefined ? undefined : voices.find((v) => v.uri === saved);
-    if (current !== undefined) {
-      const done = await repairedLangs(storage);
-      if (done[lang] === true) return saved;
-      const humanHere = voices.some((v) => !isRoboticVoice(v));
-      if (!isRoboticVoice(current)) {
-        // 存著的本來就是人聲：記成處理過，之後不再看。
-        await storage.setLocal(VOICE_REPAIR_KEY, { ...done, [lang]: true });
-        return saved;
-      }
-      if (!humanHere) return saved;
-      const better = guessVoice(voices, hints);
-      await storage.setLocal(VOICE_REPAIR_KEY, { ...done, [lang]: true });
-      if (!better || better.uri === saved) return saved;
-      await storage.patchSettings({ voices: { ...settings.voices, [lang]: better.uri } });
-      return better.uri;
-    }
     const guess = guessVoice(voices, hints);
-    if (!guess) return saved;
-    await storage.patchSettings({ voices: { ...settings.voices, [lang]: guess.uri } });
-    return guess.uri;
-  };
-  const next = (guessQueue.get(storage) ?? Promise.resolve()).then(run, run);
-  // 這一次失敗不擋後面的。
-  guessQueue.set(
-    storage,
-    next.catch(() => undefined),
-  );
-  return next;
+    if (guess === undefined) return saved;
+    const save = async () => {
+      await storage.patchSettings({ voices: { ...settings.voices, [lang]: guess.uri } });
+      return guess.uri;
+    };
+
+    const current = saved === undefined ? undefined : voices.find((v) => v.uri === saved);
+    if (current === undefined) {
+      if (saved === undefined && !isRoboticVoice(guess)) return save();
+      return guess.uri;
+    }
+    if (guess.uri === saved || isRoboticVoice(guess)) return saved;
+    if (rank(guess, hints.locale) >= rank(current, hints.locale)) return saved;
+    if ((await chosenHere(storage))[lang] === saved) return saved;
+    return save();
+  });
+}
+
+/**
+ * 使用者在設定頁自己選了一個聲音：存進設定，並記下這是在這台裝置自己選的，站之後不會換掉它。
+ * 先寫設定、再記：設定沒寫成功就不記。
+ */
+export function chooseVoice(storage: StorageAdapter, lang: LangId, uri: string): Promise<void> {
+  return queued(storage, async () => {
+    const settings = await storage.getSettings();
+    await storage.patchSettings({ voices: { ...settings.voices, [lang]: uri } });
+    await storage.setLocal(VOICE_CHOSEN_KEY, { ...(await chosenHere(storage)), [lang]: uri });
+  });
 }
 
 /** 設定裡還沒有存這個語言的 voice（或存的那個不在這台裝置上）時，照語言包的線索挑，不是用清單的第一個。 */

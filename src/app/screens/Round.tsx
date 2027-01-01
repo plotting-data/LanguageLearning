@@ -85,7 +85,7 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
   const pack = stage.kind === 'active' || stage.kind === 'empty' ? stage.pack : undefined;
   const phase = session?.state.phase;
 
-  // 預設 voice 用名字猜一次並記住。voice 清單是非同步來的，來了再猜。
+  // 每次要念之前替這個語言決定預設的聲音（services/speech.ts）。voice 清單是非同步來的，來了再看一次。
   useEffect(() => {
     if (!pack) return;
     const guess = () => void ensureDefaultVoice(storage, tts, lang, pack.def.speech).catch(() => undefined);

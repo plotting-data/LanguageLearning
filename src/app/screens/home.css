@@ -1,4 +1,5 @@
-/* 首頁：今天、這週、週表。手機優先；每一顆可以按的東西至少 44px 高。 */
+/* 首頁：今天、這週（同一張也是週表）、語言。手機優先；每一顆可以按的東西至少 44px 高。
+   點了什麼都不會讓別的東西移位：會換字的地方，換的都是一樣高的東西（docs/ARCHITECTURE.md 第 21 節）。 */
 
 /* ───────── 今天 ───────── */
 
@@ -13,6 +14,47 @@
   text-align: center;
 }
 
+/* 正在改週表：這張卡停在進入修改前的樣子，不能按（inert；舊一點的瀏覽器靠 pointer-events）。 */
+.today.held {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* 還沒有語言包的語言：「記成今天碰過」按了之後換成這一行，和那顆按鈕一樣高。 */
+.today .notice.touched {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+
+/* 有語言包的語言：今天在別的地方練過，記一筆。安靜的一行字，不搶「開始」；
+   按之前（按鈕）和按之後（一行字）一樣高。
+   - 只有字那麼寬（align-self）：記了沒有辦法取消，所以旁邊空白的地方不能按得到；
+     和上面的「開始」之間留著一般的間隔，手指偏低一點不會按到它。
+   - 下面往外多吃一點，卡片的底才不會空一大塊。 */
+.touch-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  min-height: var(--tap);
+  margin: 0 0 -10px;
+  text-align: center;
+}
+
+.touch-btn {
+  border: 0;
+  background: none;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
 /* 三步：固定一排三格，不折行。做完的那一格塗色。 */
 .steps {
   list-style: none;
@@ -23,18 +65,25 @@
   gap: 6px;
 }
 
-/* 只有一步的日子（彈性日）：那一格不用拉成整排。 */
-.steps:has(.step:only-child) {
+/* 只有一步的日子（彈性日）：那一格拉成整排。用 class，不用 :has()（iOS 15.4 之前不認得）。 */
+.steps.one {
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* 內容還沒載入：三步那一排的位置先留著，載入之後補上去時下面的東西不會往下跳。 */
+.steps-hold {
+  min-height: 34px;
+  border-radius: var(--radius-s);
+  background: var(--bg);
 }
 
 .step {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 4px;
   min-height: 34px;
-  padding: 4px 6px;
+  padding: 4px 4px;
   border-radius: var(--radius-s);
   background: var(--bg);
   font-size: 13px;
@@ -43,11 +92,8 @@
   text-align: center;
 }
 
-.step .dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  border: 1.5px solid var(--ink2);
+/* 前面的號碼；做完了換成勾。 */
+.step-mark {
   flex: none;
 }
 
@@ -56,21 +102,17 @@
   color: var(--ink);
 }
 
-/* 很窄的手機（320px）：字小一點、不畫那個點，三格才不會各自折成兩行。做完沒有靠底色分。 */
+.step.done .step-mark {
+  color: var(--known);
+  font-weight: 700;
+}
+
+/* 很窄的手機（320px）：字小一點，三格才不會各自折成兩行。 */
 @media (max-width: 340px) {
   .step {
     padding: 4px 2px;
     font-size: 12px;
   }
-
-  .step .dot {
-    display: none;
-  }
-}
-
-.step.done .dot {
-  background: var(--known);
-  border-color: var(--known);
 }
 
 /* ───────── 這週（同一張也是週表）───────── */
@@ -168,13 +210,32 @@
   font-weight: 600;
 }
 
-/* 下面那一行小字留著位置：沒有字的時候格子也一樣高。 */
+/* 下面那一行小字留著位置：沒有字的時候格子也一樣高。
+   最多四個中文字；再長的（站內頁面的名字是登記表給的）不會跑到格子外面。 */
 .chip-note {
+  max-width: 100%;
   min-height: 14px;
+  overflow: hidden;
   font-size: 11px;
   line-height: 14px;
   color: var(--ink2);
   white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 很窄的手機（320px）：一格只有 45px 左右，四個字要小一號才放得下。 */
+@media (max-width: 340px) {
+  .lang-chips {
+    gap: 4px;
+  }
+
+  .lang-chip {
+    padding: 4px 0;
+  }
+
+  .chip-note {
+    font-size: 10px;
+  }
 }
 
 .lang-chip.on {

@@ -36,6 +36,19 @@ describe('網路上的資源', () => {
     expect(Array.from(group.querySelectorAll('li')).map((li) => li.textContent)).toEqual(['打招呼一支短片（測試）', '在咖啡館另一支短片（測試）']);
   });
 
+  it('兩個單元配同一支影片：兩列都在', () => {
+    const same = 'https://www.youtube.com/watch?v=test0000001';
+    render(<Resources langName="法文" videos={[{ unit: '打招呼', title: '同一支（測試）', url: same }, { unit: '道別', title: '同一支（測試）', url: same }]} links={[]} />);
+    expect(Array.from(document.querySelectorAll('details li')).map((li) => li.textContent)).toEqual(['打招呼同一支（測試）', '道別同一支（測試）']);
+  });
+
+  it('連結的字只有名字；說明和單元的名字在連結外面（整列都按得到是靠樣式，見 views.css）', () => {
+    render(<Resources langName="法文" videos={VIDEOS} links={LINKS} />);
+    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['一個課程（測試）', '一個頻道（測試）', '一支短片（測試）', '另一支短片（測試）']);
+    // 每一列一個連結，列本身是連結鋪滿的範圍。
+    for (const row of Array.from(document.querySelectorAll('.res-row'))) expect(row.querySelectorAll('a.res-link')).toHaveLength(1);
+  });
+
   it('什麼都沒有：整區不出現', () => {
     render(<Resources langName="德文" videos={[]} links={[]} />);
     expect(screen.queryByRole('region', { name: '網路上的資源' })).toBeNull();

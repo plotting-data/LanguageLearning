@@ -8,7 +8,6 @@ import {
   TextItemSchema,
   WordSchema,
   hostOf,
-  resourceIssues,
   type PackMeta,
   type Phrase,
   type TextItem,
@@ -183,7 +182,6 @@ export function validateFr(files: Record<string, unknown>): { issues: Issue[]; c
     if (pack.review !== undefined && pack.review.newPerRound > pack.review.size) {
       issues.push({ file: 'pack.json', path: 'review', message: '一輪的新題數不能比一輪的題數多' });
     }
-    issues.push(...resourceIssues(pack));
     // 法文的小句子只從今天的複習進來：新題數是 0 的話，新的永遠不會出現。
     if (pack.review !== undefined && pack.review.newPerRound < 1) {
       issues.push({ file: 'pack.json', path: 'review.newPerRound', message: '一輪至少要帶一題新的；寫 0 的話新的小句子永遠不會進來' });

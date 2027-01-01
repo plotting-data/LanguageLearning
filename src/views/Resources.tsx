@@ -5,6 +5,9 @@ import './views.css';
 //
 // 都是別人做的、放在他們自己網站上的東西：這裡只有連結，開新分頁。
 // 檢視不記錄點了沒有，也不分語言：要列什麼由 src/app/ 傳進來。
+//
+// 連結的字只有名字，但整列都按得到（views.css 的 .res-link::after 把連結鋪滿那一列）：
+// 讀螢幕的人聽到的名字短，手指按的地方夠大。
 
 export interface ResourceLink {
   title: string;
@@ -66,8 +69,9 @@ export function Resources({ langName, videos, links }: ResourcesProps) {
               <span class="muted small">{unitVideos.length} 支</span>
             </summary>
             <ul class="res-list">
-              {unitVideos.map((video) => (
-                <li key={video.url} class="list-row res-row">
+              {/* 兩個單元可以配同一支影片，所以不拿網址當 key。 */}
+              {unitVideos.map((video, i) => (
+                <li key={i} class="list-row res-row">
                   <span class="muted small">{video.unit}</span>
                   <a class="res-link" href={video.url} target="_blank" rel="noopener noreferrer">
                     {video.title}

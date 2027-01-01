@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PackSchema, hostOf, resourceIssues, type PackMeta } from './shared';
 
-// pack.json 的「網路上的資源」：每個語言的檢查都叫 resourceIssues()。
+// pack.json 的「網路上的資源」：resourceIssues() 由共用的檢查入口替每個語言叫（scripts/lib/content-fs.ts）。
 
 const base = { schemaVersion: 1, lang: 'de', name: '德文', themes: [], tags: {}, labels: {} };
 const pack = (resources: unknown): PackMeta => PackSchema.parse({ ...base, resources });
@@ -35,10 +35,34 @@ describe('pack.json 的 resources', () => {
     expect(messages({ hosts: ['www.youtube.com'], items: [item, { ...item, title: '又一次' }] })).toEqual(['resources.items.1.url：這個連結重複了']);
   });
 
-  it('帶帳號密碼的網址看不懂', () => {
-    expect(messages({ hosts: ['example.com'], items: [{ title: '怪的', url: 'https://user:pw@example.com/x' }] })).toEqual([
-      'resources.items.0.url：看不懂這個連結；要是 https:// 開頭的網址',
+  it('同一頁的不同寫法也算重複：主機的大小寫、最後多一個斜線、# 後面的', () => {
+    const urls = ['https://www.youtube.com/@channel', 'https://WWW.YouTube.com/@channel', 'https://www.youtube.com/@channel/', 'https://www.youtube.com/@channel#about'];
+    expect(messages({ hosts: ['www.youtube.com'], items: urls.map((url, i) => ({ title: `第 ${i} 個`, url })) })).toEqual([
+      'resources.items.1.url：這個連結重複了',
+      'resources.items.2.url：這個連結重複了',
+      'resources.items.3.url：這個連結重複了',
     ]);
+    // 路徑的大小寫不一樣就是不同的頁；問號後面不一樣也是。
+    const different = ['https://www.youtube.com/@channel', 'https://www.youtube.com/@Channel', 'https://www.youtube.com/watch?v=a', 'https://www.youtube.com/watch?v=b'];
+    expect(messages({ hosts: ['www.youtube.com'], items: different.map((url, i) => ({ title: `第 ${i} 個`, url })) })).toEqual([]);
+  });
+
+  it('帶帳號密碼或埠號的網址看不懂：換一個埠就是另一個網站', () => {
+    const message = '看不懂這個連結；要是 https:// 開頭的網址，不帶帳號和埠號';
+    expect(messages({ hosts: ['example.com'], items: [{ title: '怪的', url: 'https://user:pw@example.com/x' }] })).toEqual([`resources.items.0.url：${message}`]);
+    expect(messages({ hosts: ['example.com'], items: [{ title: '怪的', url: 'https://example.com:8443/x' }] })).toEqual([`resources.items.0.url：${message}`]);
+  });
+
+  it('名字和說明不能只有空白', () => {
+    expect(
+      messages({
+        hosts: ['example.com'],
+        items: [
+          { title: '   ', url: 'https://example.com/a' },
+          { title: '有名字', url: 'https://example.com/b', note: ' \u3000 ' },
+        ],
+      }),
+    ).toEqual(['resources.items.0.title：名字不能只有空白', 'resources.items.1.note：說明不能只有空白；沒有就不要寫這一欄']);
   });
 
   it('schema 本身擋的：不是 https、沒有主機清單、沒有項目、多寫的欄位', () => {
@@ -51,10 +75,14 @@ describe('pack.json 的 resources', () => {
     expect(bad({ hosts: ['example.com'], items: [{ title: 'x', url: 'https://example.com/x', how: '打錯的欄位' }] })).toBe(false);
   });
 
-  it('hostOf：只認 https；主機一律小寫，不含埠號', () => {
+  it('hostOf：只認 https；主機一律小寫；帶帳號或埠號的當成看不懂', () => {
     expect(hostOf('https://www.YouTube.com/watch?v=abc')).toBe('www.youtube.com');
-    expect(hostOf('https://example.com:8443/x')).toBe('example.com');
+    expect(hostOf('https://example.com')).toBe('example.com');
+    expect(hostOf('https://example.com?x=1')).toBe('example.com');
+    expect(hostOf('https://example.com:8443/x')).toBeUndefined();
+    expect(hostOf('https://example.com:443/x')).toBeUndefined();
     expect(hostOf('http://example.com')).toBeUndefined();
     expect(hostOf('https://user:pw@example.com/x')).toBeUndefined();
+    expect(hostOf('https://user@example.com/x')).toBeUndefined();
   });
 });

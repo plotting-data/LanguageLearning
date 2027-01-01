@@ -1,10 +1,12 @@
 import { fireEvent, screen, waitFor } from '@testing-library/preact';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { dePack } from '../../packs/de/index';
+import { GERMAN_VOICES } from '../../speech/mock';
 import { attempt, state } from '../../storage/contract';
 import { MemoryStorage } from '../../storage/memory';
 import { makeServices, renderWith, type TestServices } from '../../test/harness';
 import { App, applyTheme } from '../App';
+import { ensureDefaultVoice } from '../services/speech';
 import { Settings } from './Settings';
 
 async function shown(services: TestServices) {
@@ -40,32 +42,116 @@ describe('設定：語音', () => {
       'Eddy (Deutsch (Deutschland))（de-DE）（機械聲）',
     ]);
     expect(screen.queryByText(/現在選的是機械聲/)).toBeNull();
+    // 沒有「還沒選」那一項：選單顯示的永遠是按試聽會聽到的那一個。
+    expect(Array.from(select.options).map((o) => o.value)).not.toContain('');
   });
 
-  it('存著的是機械聲：打開設定頁就換成人聲（只換這一次）；自己再選機械聲會有一行說明', async () => {
+  const EDDY = 'uri:Eddy (Deutsch (Deutschland))';
+  /** 只屬於這台裝置的那一筆：使用者自己選的是哪一個。 */
+  const chosenHere = (services: TestServices) => services.storage.getLocal('voiceChosen');
+
+  it('存著的是機械聲（不是在這台裝置自己選的）：打開設定頁就換成人聲', async () => {
     const services = makeServices();
-    await services.storage.patchSettings({ voices: { de: 'uri:Eddy (Deutsch (Deutschland))' } });
+    await services.storage.patchSettings({ voices: { de: EDDY } });
     await shown(services);
     const select = (await screen.findByRole('combobox')) as HTMLSelectElement;
     await waitFor(() => expect(select.value).toBe('uri:Anna'));
-    fireEvent.change(select, { target: { value: 'uri:Eddy (Deutsch (Deutschland))' } });
-    expect(await screen.findByText('現在選的是機械聲。清單裡沒有標「機械聲」的是人聲，換一個再按試聽。')).toBeTruthy();
-    expect((await services.storage.getSettings()).voices.de).toBe('uri:Eddy (Deutsch (Deutschland))');
+    expect((await services.storage.getSettings()).voices.de).toBe('uri:Anna');
+    expect(await chosenHere(services)).toBeUndefined();
   });
 
-  it('這台裝置上德文只有機械聲：說明要到手機的設定下載', async () => {
-    const services = makeServices({ voices: [{ name: 'Eddy (Deutsch (Deutschland))', lang: 'de-DE' }, { name: 'Flo (Deutsch (Deutschland))', lang: 'de-DE' }] });
+  it('自己選了機械聲：有一行說明；站之後不會把它換掉（聲音的清單再來一次也一樣）', async () => {
+    const services = makeServices();
     await shown(services);
-    expect(await screen.findByText(/這台裝置上德文只有機械聲。要聽到人聲，先到手機的「設定」下載德文的聲音/)).toBeTruthy();
+    const select = (await screen.findByRole('combobox')) as HTMLSelectElement;
+    // 新的裝置：剛挑完預設（Anna），使用者當場自己選了機械聲。
+    await waitFor(async () => expect((await services.storage.getSettings()).voices.de).toBe('uri:Anna'));
+    fireEvent.change(select, { target: { value: EDDY } });
+    expect(await screen.findByText('現在選的是機械聲。清單裡沒有標「機械聲」的是人聲，換一個再按試聽。')).toBeTruthy();
+    await waitFor(async () => expect(await chosenHere(services)).toEqual({ de: EDDY }));
+    expect((await services.storage.getSettings()).voices.de).toBe(EDDY);
+
+    // 清單變了（設定頁、文章、回合都會在這時候再挑一次）：自己選的還在。
+    services.speech.setVoices([...GERMAN_VOICES, { name: 'Petra', lang: 'de-DE' }], true);
+    await waitFor(() => expect(Array.from(select.options).map((o) => o.value)).toContain('uri:Petra'));
+    // 再挑一次是排在清單變動觸發的那一次後面的：等它做完才看，才知道前面那一次真的沒有動到設定。
+    expect(await ensureDefaultVoice(services.storage, services.tts, 'de', dePack.speech)).toBe(EDDY);
+    expect((await services.storage.getSettings()).voices.de).toBe(EDDY);
+    expect(select.value).toBe(EDDY);
   });
 
-  it('自己選的會記住', async () => {
+  it('這台裝置上德文只有機械聲：選單顯示現在用的那一個，說明要到手機的設定下載；機械聲不會被存成預設', async () => {
+    const robots = [{ name: 'Eddy (Deutsch (Deutschland))', lang: 'de-DE' }, { name: 'Flo (Deutsch (Deutschland))', lang: 'de-DE' }];
+    const services = makeServices({ voices: robots });
+    await shown(services);
+    expect(
+      await screen.findByText(
+        '這台裝置上德文只有機械聲。要聽到人聲，先到手機的「設定」>「輔助使用」>「閱讀與朗讀」（舊一點的系統叫「語音內容」）>「聲音」下載德文的聲音，再回來選。',
+      ),
+    ).toBeTruthy();
+    const select = screen.getByRole('combobox') as HTMLSelectElement;
+    expect(select.value).toBe(EDDY);
+    expect((await services.storage.getSettings()).voices).toEqual({});
+
+    // 下載了人聲之後回來：站自己換過去並存下來。
+    services.speech.setVoices([...robots, { name: 'Anna', lang: 'de-DE' }], true);
+    await waitFor(async () => expect((await services.storage.getSettings()).voices.de).toBe('uri:Anna'));
+    await waitFor(() => expect(select.value).toBe('uri:Anna'));
+    expect(screen.queryByText(/只有機械聲/)).toBeNull();
+  });
+
+  it('有語言用的是裝置內建的一般版本：語音那一塊多一行收著的說明，寫明是哪幾個語言、到哪裡下載', async () => {
+    const compact = { name: 'Anna', lang: 'de-DE', voiceURI: 'com.apple.voice.compact.de-DE.Anna' };
+    const enhanced = { name: 'Anna（比較好的）', lang: 'de-DE', voiceURI: 'com.apple.voice.enhanced.de-DE.Anna' };
+    const thomas = { name: 'Thomas', lang: 'fr-FR', voiceURI: 'com.apple.voice.compact.fr-FR.Thomas' };
+    const services = makeServices({ voices: [compact, thomas] });
+    await shown(services);
+    const tip = () => document.querySelector('details.tip') as HTMLDetailsElement | null;
+    await waitFor(() => expect(tip()).not.toBeNull());
+    // 平常收著：設定頁只多一行。兩個語言共用一段，不是每個語言各寫一次。
+    expect(document.querySelectorAll('details.tip')).toHaveLength(1);
+    expect(tip()?.open).toBe(false);
+    expect(tip()?.querySelector('summary')?.textContent).toBe('想要更自然的聲音？');
+    expect(tip()?.querySelector('p')?.textContent).toBe(
+      '德文、法文現在用的是手機內建的一般版本。到手機的「設定」>「輔助使用」>「閱讀與朗讀」（舊一點的系統叫「語音內容」）>「聲音」，可以下載品質比較高的版本；下載好之後回到這裡，清單裡就會有。',
+    );
+
+    // 德文下載好了：站挑的預設自己換過去，那一段只剩法文。
+    services.speech.setVoices([compact, enhanced, thomas], true);
+    await waitFor(async () => expect((await services.storage.getSettings()).voices.de).toBe(enhanced.voiceURI));
+    await waitFor(() => expect(tip()?.querySelector('p')?.textContent).toMatch(/^法文現在用的是手機內建的一般版本。/));
+
+    // 法文也下載好了：那一行不見了。
+    services.speech.setVoices([compact, enhanced, thomas, { name: 'Thomas（比較好的）', lang: 'fr-FR', voiceURI: 'com.apple.voice.premium.fr-FR.Thomas' }], true);
+    await waitFor(() => expect(tip()).toBeNull());
+  });
+
+  it('這個語言只有機械聲的時候，不說「內建的一般版本」：那是另一行說明', async () => {
+    const services = makeServices({ voices: [{ name: 'Eddy (Deutsch (Deutschland))', lang: 'de-DE' }] });
+    await shown(services);
+    expect(await screen.findByText(/只有機械聲/)).toBeTruthy();
+    expect(document.querySelector('details.tip')).toBeNull();
+  });
+
+  it('存著的聲音現在不在這台裝置上：選單顯示站先用的那一個，存著的不蓋掉', async () => {
+    const services = makeServices();
+    await services.storage.patchSettings({ voices: { de: 'uri:別台的' } });
+    await shown(services);
+    const select = (await screen.findByRole('combobox')) as HTMLSelectElement;
+    await waitFor(() => expect(select.value).toBe('uri:Anna'));
+    fireEvent.click(screen.getByRole('button', { name: /試聽/ }));
+    expect(services.speech.spoken.at(-1)).toMatchObject({ voice: 'Anna' });
+    expect((await services.storage.getSettings()).voices.de).toBe('uri:別台的');
+  });
+
+  it('自己選的會記住，也記下是在這台裝置選的', async () => {
     const services = makeServices();
     await shown(services);
     const select = (await screen.findByRole('combobox')) as HTMLSelectElement;
     await waitFor(() => expect(select.value).toBe('uri:Anna'));
     fireEvent.change(select, { target: { value: 'uri:Markus' } });
     await waitFor(async () => expect((await services.storage.getSettings()).voices.de).toBe('uri:Markus'));
+    await waitFor(async () => expect(await chosenHere(services)).toEqual({ de: 'uri:Markus' }));
   });
 
   it('試聽：用選定的 voice 和語速念一句', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FRENCH_VOICES, GERMAN_VOICES, createMockSpeech } from './mock';
-import { ROBOTIC_VOICES, createTts, guessVoice, isRoboticVoice, voiceGrade, voicesFor, type VoiceInfo } from './tts';
+import { ROBOTIC_VOICES, createTts, guessVoice, isRoboticVoice, sameLocale, voiceGrade, voicesFor, type VoiceInfo } from './tts';
 
 const DE = { locale: 'de-DE', rate: 1 };
 const HINTS = { locale: 'de-DE', prefer: ['Anna', 'Petra', 'Helena'], avoid: ['Markus', 'Eddy', 'Grandpa'] };
@@ -133,7 +133,52 @@ describe('機械聲和高品質的聲音', () => {
     expect(voiceGrade('Petra（高級）')).toBe(0);
     expect(voiceGrade('Anna (Enhanced)')).toBe(1);
     expect(voiceGrade('Anna（優化）')).toBe(1);
+    // 蘋果繁體中文的說明把這一級叫「提高品質」。
+    expect(voiceGrade('Anna（提高品質）')).toBe(1);
     expect(voiceGrade('Anna')).toBe(2);
+  });
+
+  it('voiceGrade：給整個 voice 的話先看識別碼中間那一段，看不出來才看名字', () => {
+    // 這四種是 2027-01-01 在開發的 Mac 上用 Safari 的引擎看到的樣子（上面兩級照蘋果文件的寫法）。
+    expect(voiceGrade({ name: 'Anna', uri: 'com.apple.voice.premium.de-DE.Anna' })).toBe(0);
+    expect(voiceGrade({ name: 'Anna', uri: 'com.apple.voice.enhanced.de-DE.Anna' })).toBe(1);
+    expect(voiceGrade({ name: 'Anna', uri: 'com.apple.voice.compact.de-DE.Anna' })).toBe(2);
+    expect(voiceGrade({ name: 'Meijia', uri: 'com.apple.voice.super-compact.zh-TW.Meijia' })).toBe(3);
+    // 舊一點的系統是另一種寫法。
+    expect(voiceGrade({ name: 'Anna', uri: 'com.apple.ttsbundle.Anna-premium' })).toBe(0);
+    expect(voiceGrade({ name: 'Anna', uri: 'com.apple.ttsbundle.Anna-compact' })).toBe(2);
+    // 識別碼說是一般的，就不管名字裡有什麼字。
+    expect(voiceGrade({ name: 'Anna (Enhanced)', uri: 'com.apple.voice.compact.de-DE.Anna' })).toBe(2);
+    // 識別碼就是名字的瀏覽器（Chrome）：照名字。
+    expect(voiceGrade({ name: 'Anna (Enhanced)', uri: 'Anna (Enhanced)' })).toBe(1);
+    expect(voiceGrade({ name: 'Anna', uri: 'Anna' })).toBe(2);
+    expect(voiceGrade({ name: 'Anna' })).toBe(2);
+  });
+
+  it('下載的高品質聲音：偏好名單沒列到、名字也認不出來是哪一級，還是比內建的先', () => {
+    const anna = { uri: 'com.apple.voice.compact.de-DE.Anna', name: 'Anna', lang: 'de-DE', local: true };
+    const petra = { uri: 'com.apple.voice.enhanced.de-DE.Petra', name: 'Petra（某一種寫法）', lang: 'de-DE', local: true };
+    const viktor = { uri: 'com.apple.voice.premium.de-DE.Viktor', name: 'Viktor（另一種寫法）', lang: 'de-DE', local: true };
+    const hints = { locale: 'de-DE', prefer: ['Anna'], avoid: ['Markus'] };
+    expect(guessVoice([anna, petra], hints)?.name).toBe('Petra（某一種寫法）');
+    // 最高的那一級比提高品質的那一級先。
+    expect(guessVoice([anna, petra, viktor], hints)?.name).toBe('Viktor（另一種寫法）');
+    // 同一級裡，偏好名單上的先。
+    const annaBetter = { ...anna, uri: 'com.apple.voice.enhanced.de-DE.Anna' };
+    expect(guessVoice([petra, annaBetter], hints)?.uri).toBe('com.apple.voice.enhanced.de-DE.Anna');
+    // 在迴避名單上的，下載了也不會自己挑它。
+    expect(guessVoice([anna, petra], { ...hints, avoid: ['Petra'] })?.name).toBe('Anna');
+    // 別的地區下載的，不會贏過對的地區內建的。
+    expect(guessVoice(voicesFor([{ ...petra, lang: 'de-AT' }, anna], 'de-DE'), hints)?.name).toBe('Anna');
+    // 機械聲不管哪一級都不挑。
+    const eddy = { uri: 'com.apple.eloquence.de-DE.Eddy', name: 'Eddy', lang: 'de-DE', local: true };
+    expect(guessVoice([eddy, anna], hints)?.name).toBe('Anna');
+  });
+
+  it('sameLocale：地區代碼不分大小寫和底線；同語言不同地區不算', () => {
+    expect(sameLocale('de-DE', 'de_de')).toBe(true);
+    expect(sameLocale('fr-FR', 'fr-CA')).toBe(false);
+    expect(sameLocale('de', 'de-DE')).toBe(false);
   });
 
   it('沒列在語言包迴避名單上的機械聲也不會被挑到', () => {

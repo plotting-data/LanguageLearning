@@ -406,7 +406,12 @@ describe('首頁：排到法文的那一天', () => {
     await screen.findByRole('heading', { name: /^今天：/ });
     await waitFor(() => expect(document.querySelector('.today-pending')).toBeNull());
   }
-  const steps = () => Array.from(document.querySelectorAll('.steps .step')).map((li) => `${li.textContent ?? ''}`.replace(/\s+/g, ' ').trim());
+  /** 三步每一格：前面的記號（號碼，做完了是勾）、名字、給讀螢幕的人聽的那一句。 */
+  const steps = () =>
+    Array.from(document.querySelectorAll('.steps .step')).map((li) => {
+      const [mark, label, heard] = Array.from(li.children).map((el) => el.textContent ?? '');
+      return `${mark} ${label}${heard}`;
+    });
 
   it('寫「今天：法文」；一顆「開始」；三步是複習、聽讀、去看', async () => {
     const s = services();
@@ -526,7 +531,19 @@ describe('法文的語言首頁、文章、設定', () => {
     expect(intro.querySelector('summary')?.textContent).toBe('大意3 句');
     expect(intro.open).toBe(false);
     expect(within(intro).getByText(/Une/)).toBeTruthy();
-    // 每一篇最下面原本有一塊「這一篇配的站外影片」：拿掉了，四種模式都沒有。
+    // 每一篇最下面原本有一塊「這一篇配的站外影片」：拿掉了。
+    expect(screen.queryByRole('region', { name: '去看' })).toBeNull();
+    expect(screen.queryByText(/配的站外影片/)).toBeNull();
+    expect(document.querySelector('a[href*="youtube.com"]')).toBeNull();
+  });
+
+  it.each(['read', 'listen', 'retell', 'speak'])('文章頁的 %s 模式：都沒有配的站外影片那一塊', async (mode) => {
+    const s = services();
+    renderWith(s, <TextScreen lang="fr" id="tx001" query={{ mode }} />);
+    expect(await screen.findByRole('heading', { name: '在咖啡館' })).toBeTruthy();
+    // 真的換到那個模式了（法文沒有角色扮演，speak 會退回「讀」）。
+    const current = document.querySelector('.chip-link[aria-current="true"]')?.getAttribute('href') ?? '';
+    expect(current).toContain(mode === 'speak' || mode === 'read' ? 'tx001' : `mode=${mode}`);
     expect(screen.queryByRole('region', { name: '去看' })).toBeNull();
     expect(screen.queryByText(/配的站外影片/)).toBeNull();
     expect(document.querySelector('a[href*="youtube.com"]')).toBeNull();
@@ -550,6 +567,24 @@ describe('法文的語言首頁、文章、設定', () => {
     // 它排在最下面：練習的範圍之後。
     const main = document.querySelector('main') as HTMLElement;
     expect(main.lastElementChild).toBe(region);
+  });
+
+  it('語言首頁：文章載不到的時候照樣開得起來，只是少了每個單元配的影片', async () => {
+    const real = bothContent();
+    const broken: ContentService = {
+      load: (lang) => real.load(lang),
+      loadItems: (lang, type) => (lang === 'fr' && type === 'text' ? Promise.reject(new Error('載不到 content/fr/texts.json')) : real.loadItems(lang, type)),
+    };
+    const s = services({ overrides: { content: broken } });
+    renderWith(s, <LangHome lang="fr" />);
+    expect(await screen.findByRole('heading', { name: '法文' })).toBeTruthy();
+    expect(screen.queryByText(/載不到/)).toBeNull();
+    // 這一頁主要的東西都在：複習一輪的入口。
+    expect(document.querySelector('a[href^="#/fr/round"]')).not.toBeNull();
+    // 網站和頻道照樣列；每個單元配的影片那一組沒有。
+    const region = await screen.findByRole('region', { name: '網路上的資源' });
+    expect(within(region).getByRole('link', { name: '一個給初學者的頻道（測試）' })).toBeTruthy();
+    expect(region.querySelector('details')).toBeNull();
   });
 
   it('德文的語言首頁：測試用的那一包沒有寫資源，就沒有那一區；也不會為了它去載文章', async () => {

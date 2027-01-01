@@ -14,8 +14,11 @@ import './home.css';
 
 // 首頁：今天是哪個語言，一顆按鈕，進去是固定的三步（LEARNING.md 第三節）。
 //
-// 由上到下三塊：今天、這週（同一張也是週表）、語言。每一塊的高度都不會因為點了什麼而改變
-// （docs/ARCHITECTURE.md 第 21 節）。
+// 由上到下三塊：今天、這週（同一張也是週表）、語言。點了什麼都不會讓別的東西移位
+// （docs/ARCHITECTURE.md 第 21 節）：
+// - 改週表的時候，今天那張卡停在進入修改前的樣子，按「改好了」才換。今天是哪個語言一換，
+//   那張卡的高度就不一樣；不停住的話，正在點的那七格會跟著往上或往下跑。
+// - 會換字的地方（三步、週表下面那一行、語言小格下面那一行）換的都是一樣高的東西。
 // 不放練習的目錄、大的分數、累計的到期數；想自己挑練習從語言首頁進去。
 //
 // - 今天做到哪一步是從紀錄推導的（services/today.ts）。這個畫面只寫兩種東西：「今天碰過」和週表。
@@ -38,24 +41,31 @@ function slotShort(slot: ScheduleSlot): string {
  * 三步的名字。第一步寫今天幾題：到一輪的上限就寫上限（德文 10），不到就寫實際的數字。
  * 不寫累計的到期數。今天沒有題可出時，第一步直接算做完，寫明原因。
  * 第三步看這個語言的主模式：說一句，或去看一段。
+ *
+ * 每一個都要短：三格排成一排，320 寬的手機上一格只放得下六個字左右，再長就折成兩行，
+ * 那一排變高，下面的東西跟著跳。
  */
 function stepLabel(step: DayStep, path: LangToday): string {
   if (step.id === 'text') return '聽讀一篇';
   if (step.id === 'say') return '說一句';
   if (step.id === 'out') return '去看一段';
   if (!step.done) return `複習 ${Math.min(path.reviewCount, roundLimits(path.pack).size)} 題`;
-  return path.reviewedToday ? '複習' : '今天沒有到期的題';
+  return path.reviewedToday ? '複習' : '沒有到期';
 }
 
+const STEP_NUMBER = ['①', '②', '③'] as const;
+
+/** 做完的那一格，前面的號碼換成勾：不只靠底色分。 */
 function Steps({ path }: { path: LangToday }) {
+  const steps = path.path.steps;
   return (
-    <ol class="steps" aria-label="今天的步驟">
-      {path.path.steps.map((step, i) => (
+    <ol class={`steps${steps.length === 1 ? ' one' : ''}`} aria-label="今天的步驟">
+      {steps.map((step, i) => (
         <li key={step.id} class={`step${step.done ? ' done' : ''}`}>
-          <span class="dot" aria-hidden="true" />
-          <span>
-            {['①', '②', '③'][i]} {stepLabel(step, path)}
+          <span class="step-mark" aria-hidden="true">
+            {step.done ? '✓' : STEP_NUMBER[i]}
           </span>
+          <span>{stepLabel(step, path)}</span>
           <span class="sr-only">{step.done ? '（做完了）' : '（還沒做）'}</span>
         </li>
       ))}
@@ -80,6 +90,8 @@ function PathBody({ model, foreground }: { model: HomeModel; foreground: number 
     // 內容還沒載入（或載不到）：先用使用者的資料就知道的事決定按鈕，不讓人等。
     return (
       <div class="stack today-pending">
+        {/* 三步那一排的位置先留著：載入之後補上去的時候，下面的東西不會往下跳。 */}
+        <div class="steps-hold" aria-hidden="true" />
         {loaded.status === 'error' && <p class="notice bad">內容沒有載入：{loaded.error.message}</p>}
         {!model.reviewedToday && (
           <a class="btn pri big" href={review}>
@@ -139,15 +151,58 @@ function sitePageHref(page: SitePage): string {
   return `${import.meta.env.BASE_URL}${page.path}`;
 }
 
-function TodayCard({ model, foreground, onTouch }: { model: HomeModel; foreground: number; onTouch(lang: LangId): void }) {
+/** 今天這個語言今天碰過了沒（作答、讀聽紀錄、「今天碰過」，任何一個）。 */
+function touchedToday(model: HomeModel): boolean {
+  return model.rows.find((row) => row.lang === model.suggestion.lang)?.daysSince === 0;
+}
+
+/**
+ * 有語言包的語言：今天在別的地方練過（上課、對話），也可以記成今天碰過。
+ * 是安靜的一行字，不是另一顆按鈕，不搶「開始」；按了之後換成一樣高的一行，下面的東西不會動。
+ * 今天的複習做完了就不用：那時已經寫「今天算數了」。
+ */
+function TouchLine({ model, onTouch }: { model: HomeModel; onTouch(lang: LangId): void }) {
+  if (model.reviewedToday) return null;
+  if (touchedToday(model)) return <p class="muted small touch-line">今天碰過了。</p>;
+  return (
+    <button type="button" class="touch-line touch-btn" onClick={() => onTouch(model.suggestion.lang)}>
+      在別的地方練過了？記成今天碰過
+    </button>
+  );
+}
+
+/**
+ * 還沒有語言包的語言：練的地方不在站裡，回來記一筆就是這一天的紀錄，所以是一顆看得到的按鈕。
+ * 不等按過「開」才出現：離開站再回來時畫面是重新載入的，記不得剛剛按過。
+ */
+function TouchButton({ model, onTouch }: { model: HomeModel; onTouch(lang: LangId): void }) {
+  if (touchedToday(model)) return <p class="notice good touched">今天碰過了。</p>;
+  return (
+    <button type="button" class="btn" onClick={() => onTouch(model.suggestion.lang)}>
+      記成今天碰過
+    </button>
+  );
+}
+
+/**
+ * held：正在改週表。這張卡停在進入修改前的樣子（model 是那時候的那一份），不能按，顏色淡一點；
+ * 按「改好了」才換成新的。
+ */
+function TodayCard({
+  model,
+  held,
+  foreground,
+  onTouch,
+}: {
+  model: HomeModel;
+  held: boolean;
+  foreground: number;
+  onTouch(lang: LangId): void;
+}) {
   const { suggestion, sitePage } = model;
-  const lang = suggestion.lang;
-  // 還沒有語言包的語言：按了「開舊頁面」之後，多一顆「記成今天碰過」。
-  const [opened, setOpened] = useState(false);
-  const touchedToday = model.rows.find((row) => row.lang === lang)?.daysSince === 0;
 
   return (
-    <section class="card stack today" aria-label="今天">
+    <section class={`card stack today${held ? ' held' : ''}`} aria-label="今天" inert={held}>
       <div class="row">
         <h2 class="card-title grow">今天：{model.name}</h2>
         {suggestion.flex && <span class="pill">彈性日</span>}
@@ -163,13 +218,7 @@ function TodayCard({ model, foreground, onTouch }: { model: HomeModel; foregroun
           <a class="btn pri big" href={sitePageHref(sitePage)}>
             開{sitePage.label}
           </a>
-          {touchedToday && <p class="notice good">今天碰過了。</p>}
-          {/* 不等按過「開」：離開站再回來時畫面是重新載入的，記不得剛剛按過。 */}
-          {!touchedToday && (
-            <button type="button" class="btn" onClick={() => onTouch(lang)}>
-              記成今天碰過
-            </button>
-          )}
+          <TouchButton model={model} onTouch={onTouch} />
         </>
       )}
 
@@ -177,7 +226,7 @@ function TodayCard({ model, foreground, onTouch }: { model: HomeModel; foregroun
         <>
           <p class="muted small">{model.name}還在舊頁面練。練完回來，可以記成今天碰過。</p>
           {model.oldPage !== undefined ? (
-            <a class="btn pri big" href={model.oldPage} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)}>
+            <a class="btn pri big" href={model.oldPage} target="_blank" rel="noopener noreferrer">
               開舊頁面
             </a>
           ) : (
@@ -185,16 +234,12 @@ function TodayCard({ model, foreground, onTouch }: { model: HomeModel; foregroun
               到設定貼上舊頁面的網址
             </a>
           )}
-          {touchedToday && <p class="notice good">今天碰過了。</p>}
-          {opened && !touchedToday && (
-            <button type="button" class="btn" onClick={() => onTouch(lang)}>
-              記成今天碰過
-            </button>
-          )}
+          <TouchButton model={model} onTouch={onTouch} />
         </>
       )}
 
       {model.anchor !== '' && <p class="muted small anchor">{model.anchor}</p>}
+      {model.hasPack && <TouchLine model={model} onTouch={onTouch} />}
     </section>
   );
 }
@@ -203,22 +248,34 @@ function TodayCard({ model, foreground, onTouch }: { model: HomeModel; foregroun
  * 這週，同一張也是週表：七格，每一格寫星期幾和那天排的語言，碰過的那一天塗色。
  * 平常這七格不能按；按了「改週表」才變成按鈕，點一下換成下一個語言。
  * 這樣滑過去不會誤改，修改的時候別的東西也不會跟著移位。
+ *
+ * 七格下面永遠是一行字，換的只是內容：平常是這週的數字，修改時是怎麼改。
+ * 週表整張還沒設定、這週也還沒有任何紀錄（剛開始用的裝置）時，那一行請使用者按「改週表」；
+ * 已經有紀錄就照樣寫數字。三句都短到 320 寬的手機上也只有一行。
  */
-function WeekCard({ model, onCycle }: { model: HomeModel; onCycle(weekday: number): void }) {
-  const [editing, setEditing] = useState(false);
+function WeekCard({
+  model,
+  editing,
+  onEdit,
+  onCycle,
+}: {
+  model: HomeModel;
+  editing: boolean;
+  onEdit(editing: boolean): void;
+  onCycle(weekday: number): void;
+}) {
   const activeDays = model.week.filter((cell) => cell.active).length;
+  const nothingYet = activeDays === 0 && model.weekTexts === 0 && model.weakToKnown === 0;
   const todayWeekday = weekdayOf(model.today);
   return (
     <section class="card stack week-card" aria-label="這週">
       <div class="row">
         <h2 class="card-title grow">這週</h2>
-        <button type="button" class="btn small-btn" aria-pressed={editing} onClick={() => setEditing(!editing)}>
+        {/* 按鈕上的字已經寫了現在是哪一種，不另外加「已按下」的狀態。 */}
+        <button type="button" class="btn small-btn" onClick={() => onEdit(!editing)}>
           {editing ? '改好了' : '改週表'}
         </button>
       </div>
-      {model.scheduleUnset && !editing && (
-        <p class="notice">週表還是空的。按「改週表」設定星期幾練哪個語言；還沒設定的日子是彈性日，只做德文複習。</p>
-      )}
       {!editing && (
         <ol class="week" aria-label={`這週碰了 ${activeDays} 天`}>
           {model.week.map((cell) => {
@@ -260,22 +317,33 @@ function WeekCard({ model, onCycle }: { model: HomeModel; onCycle(weekday: numbe
           })}
         </div>
       )}
-      {editing ? (
-        <p class="muted small">點一格就換成下一個語言；最後一個是彈性日。</p>
-      ) : (
-        <p class="muted small">
-          這週碰了 {activeDays} 天 · 聽讀 {model.weekTexts} 篇 · 弱變會 {model.weakToKnown} 個
-        </p>
-      )}
+      <p class="muted small week-foot">
+        {editing
+          ? '點一格換成下一個語言，最後是彈性日。'
+          : model.scheduleUnset && nothingYet
+            ? '週表還是空的，按「改週表」設定。'
+            : `這週碰了 ${activeDays} 天 · 聽讀 ${model.weekTexts} 篇 · 弱變會 ${model.weakToKnown} 個`}
+      </p>
     </section>
   );
 }
 
-/** 語言小格下面那一行小字：有語言包的寫幾天沒碰，沒有的寫它開的是什麼。 */
+/**
+ * 語言小格下面那一行小字：有語言包的寫上次碰是幾天前，沒有的寫它開的是什麼。
+ * 最多四個中文字的寬度：一格在 320 寬的手機上只有 45px 左右。
+ */
 function chipNote(row: LangRow): string {
   if (row.daysSince === 0) return '今天碰過';
-  if (row.hasPack) return row.daysSince === undefined ? '' : `${row.daysSince} 天沒碰`;
+  if (row.hasPack) return row.daysSince === undefined ? '' : `${row.daysSince} 天前`;
   return row.sitePage !== undefined ? row.sitePage.label : '舊頁面';
+}
+
+/** 讀螢幕的人聽到的：語言、碰過沒有、按了會開什麼。 */
+function chipLabel(row: LangRow): string {
+  const touched = row.daysSince === 0 ? '，今天碰過' : '';
+  if (row.hasPack) return row.daysSince === undefined || row.daysSince === 0 ? `${row.name}${touched}` : `${row.name}，上次是 ${row.daysSince} 天前`;
+  if (row.sitePage !== undefined) return `${row.name}${touched}，開${row.sitePage.label}`;
+  return row.oldPage !== undefined ? `${row.name}${touched}，開舊頁面` : `${row.name}${touched}，到設定貼上舊頁面的網址`;
 }
 
 /**
@@ -289,30 +357,30 @@ function LangChips({ rows }: { rows: readonly LangRow[] }) {
       <h2 class="card-title">語言</h2>
       <ul class="lang-chips">
         {rows.map((row) => {
-          const note = chipNote(row);
           const body = (
             <>
               <span class="chip-name">{row.name}</span>
-              <span class="chip-note">{note}</span>
+              <span class="chip-note">{chipNote(row)}</span>
             </>
           );
           const cls = `lang-chip${row.daysSince === 0 ? ' on' : ''}`;
+          const label = chipLabel(row);
           return (
             <li key={row.lang}>
               {row.hasPack ? (
-                <a class={cls} href={hashFor([row.lang])} aria-label={note === '' ? row.name : `${row.name}，${note}`}>
+                <a class={cls} href={hashFor([row.lang])} aria-label={label}>
                   {body}
                 </a>
               ) : row.sitePage !== undefined ? (
-                <a class={cls} href={sitePageHref(row.sitePage)} aria-label={`${row.name}，開${row.sitePage.label}`}>
+                <a class={cls} href={sitePageHref(row.sitePage)} aria-label={label}>
                   {body}
                 </a>
               ) : row.oldPage !== undefined ? (
-                <a class={cls} href={row.oldPage} target="_blank" rel="noopener noreferrer" aria-label={`${row.name}，開舊頁面`}>
+                <a class={cls} href={row.oldPage} target="_blank" rel="noopener noreferrer" aria-label={label}>
                   {body}
                 </a>
               ) : (
-                <a class={cls} href={hashFor(['settings'])} aria-label={`${row.name}，到設定貼上舊頁面的網址`}>
+                <a class={cls} href={hashFor(['settings'])} aria-label={label}>
                   {body}
                 </a>
               )}
@@ -349,6 +417,9 @@ export function Home() {
   );
   const [saveError, setSaveError] = useState<string>();
   const fail = (error: unknown) => setSaveError(error instanceof Error ? error.message : String(error));
+  // 正在改週表：今天那張卡用的是進入修改前的那一份，按「改好了」才換成新的。
+  const [editing, setEditing] = useState(false);
+  const heldToday = useRef<HomeModel | undefined>(undefined);
 
   // 記在按下去的那一天，不是畫面上次算的那一天（畫面可能是昨天留下來的）。
   const onTouch = (lang: LangId) => {
@@ -384,8 +455,16 @@ export function Home() {
         {saveError !== undefined && <p class="notice bad">沒有存成功：{saveError}</p>}
         {loaded.status === 'ready' && (
           <>
-            <TodayCard model={loaded.value} foreground={foreground} onTouch={onTouch} />
-            <WeekCard model={loaded.value} onCycle={onCycle} />
+            <TodayCard model={(editing ? heldToday.current : undefined) ?? loaded.value} held={editing} foreground={foreground} onTouch={onTouch} />
+            <WeekCard
+              model={loaded.value}
+              editing={editing}
+              onEdit={(next) => {
+                heldToday.current = next ? loaded.value : undefined;
+                setEditing(next);
+              }}
+              onCycle={onCycle}
+            />
             <LangChips rows={loaded.value.rows} />
           </>
         )}
