@@ -573,13 +573,13 @@ describe('法文的語言首頁、文章、設定', () => {
     await waitFor(() => expect(french.value).toBe('uri:Thomas'));
     // 清單裡人聲排在前面，那一組機械聲排到後面並標出來。
     expect(Array.from(french.options).map((o) => o.textContent)).toEqual([
-      'Jacques（fr-FR）',
       'Thomas（fr-FR）',
       'Amélie（fr-CA）',
       'Eddy (French (France))（fr-FR）（機械聲）',
       'Flo (French (France))（fr-FR）（機械聲）',
       'Grandma (French (France))（fr-FR）（機械聲）',
       'Grandpa (French (France))（fr-FR）（機械聲）',
+      'Jacques（fr-FR）（機械聲）',
       'Rocko (French (France))（fr-FR）（機械聲）',
       'Sandy (French (France))（fr-FR）（機械聲）',
       'Shelley (French (France))（fr-FR）（機械聲）',

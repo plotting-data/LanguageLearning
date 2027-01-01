@@ -44,7 +44,7 @@
 
 ### 4 語音
 - 瀏覽器 speechSynthesis。不做性別切換；依語言列出裝置可用的 voice（處理 voiceschanged 非同步），使用者自選並記住；語速 0.75／1／1.25。
-- 預設 voice 用名字猜一次（es-ES：Mónica、Jorge；en-GB 女聲；de-DE 女聲；fr-FR：Thomas、Jacques 或下載的高品質聲音），猜不到用該語言第一個不在迴避名單裡的。蘋果裝置上 Eddy、Flo、Grandma、Grandpa、Reed、Rocko、Sandy、Shelley 這一組是機械聲，每個語言都避開；每個語言都要是自然的人聲，下載過的高品質聲音優先（ja 原本寫的 Flo、Eddy 就是這一組；日文進站時改成 Kyoko、O-ren、Otoya）。
+- 預設 voice 用名字猜一次（es-ES：Mónica、Jorge；en-GB 女聲；de-DE 女聲；fr-FR：Thomas 或下載的高品質聲音），猜不到用該語言第一個不在迴避名單裡的。蘋果裝置上 Eddy、Flo、Grandma、Grandpa、Reed、Rocko、Sandy、Shelley 這一組是機械聲（法文（法國）的那一組裡叫 Jacques 的也是），每個語言都避開；每個語言都要是自然的人聲，下載過的高品質聲音優先（ja 原本寫的 Flo、Eddy 就是這一組；日文進站時改成 Kyoko、O-ren、Otoya）。
 - iOS：每次載入後的第一次發聲必須在點擊的同步呼叫裡；之後的「看答案自動念」「連播」可以接著排隊。沒有該語言的 voice 時顯示提示，不報錯。
 - 設定：「答完念一次正解」開關。
 

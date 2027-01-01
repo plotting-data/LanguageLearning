@@ -532,7 +532,7 @@ reduceRound(state: RoundState, event: RoundEvent): RoundState;   // 作答 → �
 
 - `voices(locale)`：依語言列出裝置的 voice，完全相符的地區在前。處理 `voiceschanged`，並在開頭三秒輪詢補抓。
 - 預設 voice 用名字猜一次，存進設定；之後只用存下來的。存的 voice 不在這台裝置上就重猜。線索在語言包的 `speech`（`guessVoice`）：先找偏好的名字（照順序），同樣在偏好名單上的，下載過的高品質版本（名字裡有 Premium、Enhanced、高級、優化）排在一般的前面；再找不在迴避名單裡的；都沒有才用第一個人聲。
-  - **機械聲是共用的名單**（`ROBOTIC_VOICES`）：蘋果裝置的清單照字母排，每個語言最前面都是 Eddy、Flo、Grandma、Grandpa、Reed、Rocko、Sandy、Shelley 這一組。每個語言挑聲音時都排除它們，語言包不用各自再列；這個語言只剩機械聲時才用。
+  - **機械聲是共用的名單**（`ROBOTIC_VOICES`）：蘋果裝置的清單照字母排，每個語言最前面都是 Eddy、Flo、Grandma、Grandpa、Reed、Rocko、Sandy、Shelley 這一組（法文（法國）的那一組裡是 Jacques，不是 Reed）；英文（美國）另外有 19 個舊的合成聲音和搞笑的聲音。每個語言挑聲音時都排除它們，語言包不用各自再列；這個語言只剩機械聲時才用。名單怎麼對出來的在 21.3。
   - **存成機械聲的預設自動換掉，只做一次**（`ensureDefaultVoice`）：設定裡存的是機械聲、而這台裝置上有人聲，就照線索重挑並存下來。做過之後記在只屬於這台裝置的一筆紀錄（`getLocal('voiceRepair')`，不進匯出檔），之後使用者在設定頁選什麼都不動。這台裝置還沒有人聲時不算做過。
   - **設定頁**把機械聲排到清單後面、名字後面標「（機械聲）」；現在選的是機械聲時多一行說明。這個語言只有機械聲時，說明要到手機的設定下載聲音：站沒辦法替使用者下載。
   - **還沒存就要念的時候也照線索挑。** `SpeakOptions.hints`：指定的 voice 不能用時（設定裡還沒有、或不在這台裝置上），用同一套線索挑，不是用清單的第一個。`services/speech.ts` 的 `speakOptions` 會帶上語言包的線索。
@@ -1781,12 +1781,12 @@ hash 路由（GitHub Pages 沒有 SPA fallback，這樣 deep link 不會 404）�
 
 - 法文的語系是 `fr-FR`。
 - 預設的聲音照名字挑。蘋果裝置的清單照字母排，法文最前面是 Eddy、Flo、Grandma、Grandpa、Rocko、Sandy、Shelley 這一組很機械的聲音（2027-01-01 在開發的 Mac 上列出來看的；站外那一頁日文一開始就是因此選錯）。
-  - 偏好：下載過的高品質聲音（名字裡有 Premium、Enhanced）先，再來 Audrey、Aurélie、Marie、Thomas、Jacques，其他平台的 Denise、Google français。
+  - 偏好：下載過的高品質聲音（名字裡有 Premium、Enhanced）先，再來 Audrey、Aurélie、Marie、Thomas，其他平台的 Denise、Google français。（一開始把 Jacques 也列進來，以為它是人聲；它其實是法文（法國）那一組機械聲裡的一個，見 21.3，已經拿掉。）
   - 迴避：上面那一組，加上 Reed。偏好的都沒有時，挑第一個不在迴避名單裡的。
 - 聲音可以在設定頁自己換：設定頁會多一列法文的聲音和試聽。
 - 合成語音念的是字面上的樣子，口語的省略它念不出來。所以省略寫在註解裡（`spoken`），真人的聲音靠第三步去聽。
 - 德文的語音線索不動。
-- **語音把字念成什麼，寫內容時逐行查過**（2027-01-01）。我們聽不到聲音，做法是用開發的 Mac 上的 `say` 把那一行和幾個「故意照念法拼的版本」各合成一次，比聲音檔：取樣完全一樣就是同一個念法，不一樣的再比距離。用的是三個聲音：Thomas、Jacques（法國）和 Amélie（加拿大）。蘋果的手機上也有這幾個名字的聲音，但同名的聲音念出來是不是和電腦上完全一樣，這裡沒辦法確認。
+- **語音把字念成什麼，寫內容時逐行查過**（2027-01-01）。我們聽不到聲音，做法是用開發的 Mac 上的 `say` 把那一行和幾個「故意照念法拼的版本」各合成一次，比聲音檔：取樣完全一樣就是同一個念法，不一樣的再比距離。用的是三個聲音：Thomas（法國）、Amélie（加拿大）這兩個人聲，加上 Jacques（法國；後來才知道它是那一組機械聲裡的一個，使用者不會聽到它，多查一個沒有壞處）。蘋果的手機上也有這幾個名字的聲音，但同名的聲音念出來是不是和電腦上完全一樣，這裡沒辦法確認。
   - **句尾的 plus 靠不住。** `Y en a plus.`（沒有了）三個聲音都念出 s，聽起來是「還有更多」，意思相反。寫成完整的 `Il n'y en a plus.` 放在句尾，Thomas 和 Amélie 還是念出 s，所以補 ne 躲不掉；`J'en veux plus.`、`Je travaille plus.` 也各有聲音念成另一個意思。做法是那一行另外寫念法：`say` 把 plus 寫成 plu，三個聲音都念對。之後句尾有 plus 的行一律寫 `say`（內容的測試會擋漏掉的）。
   - `Mon chef était pas content.` 的 content，Jacques 念成動詞的念法。加一個字變成 `pas très content` 之後三個聲音都念對，所以改的是句子，沒有另外寫念法。
   - **`Est-ce qu'il y a un bus ?`**（est-ce qu' 後面接母音）：Thomas 把句首的 Est 念成「este」，Jacques 多念一個音節，只有 Amélie 念對。沒縮寫的 `Est-ce que…` 三個聲音都對。那一行和它的小句子另外寫念法：`Esse qu'il…`，三個聲音都念對。
@@ -1929,7 +1929,7 @@ hash 路由（GitHub Pages 沒有 SPA fallback，這樣 deep link 不會 404）�
 **部署之後請使用者在手機上看的**（內建瀏覽器驗不了的）：
 
 1. 設定頁最下面的版本換成新的；原本的進度都還在：德文到期的題、讀過的文章、週表、登入的課堂對話。
-2. **法文的聲音。** 設定頁「法文的聲音」按試聽：是不是自然的人聲。不是的話在那一格換一個（清單裡 Thomas、Jacques 是自然的；Eddy、Flo、Grandma 那一組是機械聲）。
+2. **法文的聲音。** 設定頁「法文的聲音」按試聽：是不是自然的人聲。不是的話在那一格換一個（清單裡 Thomas 是人聲；Eddy、Flo、Grandma 那一組是機械聲，Jacques 也是那一組的。這一項原本寫 Jacques 是自然的，寫錯了，見 21.3）。
 3. 首頁把某一天點成法文：寫「今天：法文」，語言只列週表排到的，其他的在「其他語言」裡。
 4. 複習：第一題按「▶ 聽」有聲音、畫面上沒有字；看答案時再念一次；按完「聽懂了」，下一題的聲音自己出來。答案還在念的時候就按「聽懂了」，下一題有沒有照樣出聲。
 5. 聽讀：大意和對話每一行播得出來；「聽一遍」連播時標出念到哪一行；點字有註解。
@@ -1985,7 +1985,11 @@ hash 路由（GitHub Pages 沒有 SPA fallback，這樣 deep link 不會 404）�
 
 ### 21.3 聲音
 
-- **機械聲的名單是共用的**（`src/speech/tts.ts` 的 `ROBOTIC_VOICES`）：蘋果裝置上每個語言都有的那一組（Eddy、Flo、Grandma、Grandpa、Reed、Rocko、Sandy、Shelley）。每個語言挑聲音時都避開，不用各自在語言包再列一次。
+- **機械聲的名單是共用的**（`src/speech/tts.ts` 的 `ROBOTIC_VOICES`），每個語言挑聲音時都避開，不用各自在語言包再列一次。名單是用開發的 Mac 上每個聲音的系統識別碼對出來的（`AVSpeechSynthesisVoice.speechVoices()`；識別碼的前段就是它屬於哪一家）：
+  - 每個語言都有的那一組（`com.apple.eloquence.…`）：Eddy、Flo、Grandma、Grandpa、Reed、Rocko、Sandy、Shelley。**法文（法國）沒有 Reed，那個位置是 Jacques**，所以 Jacques 也是機械聲。法文進站時把它當成人聲、放進偏好名單（有 Thomas 的裝置不會選到它），是英文進站那個 session 查識別碼時發現的；已經從偏好名單拿掉、放進這一份。
+  - 英文（美國）另外有 19 個（`com.apple.speech.synthesis.voice.…`）：舊的合成聲音 Fred、Junior、Kathy、Ralph，和 15 個搞笑的聲音（Albert、Bad News、Bahh、Bells…）。只避開那八個的話，美式英文照字母排第一個挑到的是 Albert。英文還沒進站，先放進共用的名單。
+  - 人聲（`com.apple.voice.compact.…`）在這台 Mac 上：德文只有 Anna，法文只有 Thomas（法國）和 Amélie（加拿大），日文只有 Kyoko。
+  - 照名字的開頭比，後面不能再接字母（Florence、Morgan 不算）。另外，Safari 給的識別碼裡有 `com.apple.eloquence` 的也算，名字沒列到的也擋得到；識別碼就是名字的瀏覽器照名字判斷。舊一點的系統上人聲的識別碼也是 `com.apple.speech.synthesis.voice` 開頭，所以不拿那一段來判斷。Safari 的識別碼是不是真的長這樣，沒有在手機上實測。
 - **高品質的優先**：同樣是偏好名單上的名字，下載過的高品質版本（名字裡有 Premium、Enhanced、高級、優化）排在一般的前面。德文原本不看這個。
 - **存成機械聲的預設自動換掉，只做一次**：每台裝置第一次跑到這一版時，設定裡存的聲音如果是機械聲、而這台裝置上有不是機械聲的，就照線索重挑一次並存下來。之後使用者自己在設定頁選什麼都不再動。
 - **設定頁**：聲音的清單把機械聲排到後面，名字後面標「（機械聲）」。現在選的是機械聲時多一行說明：清單裡沒標的是人聲；一個都沒有的話，要到手機的設定裡下載這個語言的聲音，站沒辦法替使用者下載。

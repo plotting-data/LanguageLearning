@@ -54,8 +54,10 @@ describe('語言的登記', () => {
   it('法文的聲音照名字挑：避開蘋果裝置上那一組機械聲', async () => {
     const { speech } = await loadLangPack('fr');
     expect(speech.locale).toBe('fr-FR');
-    for (const name of ['Eddy', 'Flo', 'Grandma', 'Grandpa', 'Reed', 'Rocko', 'Sandy', 'Shelley']) expect(speech.avoid).toContain(name);
-    expect(speech.prefer).toEqual(expect.arrayContaining(['Thomas', 'Jacques']));
+    // Jacques 是法文（法國）那一組機械聲裡的一個（識別碼是 com.apple.eloquence.fr-FR.Jacques），不能在偏好名單上。
+    for (const name of ['Eddy', 'Flo', 'Grandma', 'Grandpa', 'Jacques', 'Reed', 'Rocko', 'Sandy', 'Shelley']) expect(speech.avoid).toContain(name);
+    expect(speech.prefer).toEqual(expect.arrayContaining(['Thomas', 'Amélie']));
+    expect(speech.prefer).not.toContain('Jacques');
     // 迴避的名字不會同時在偏好的名單上。
     expect(speech.prefer.filter((name) => speech.avoid?.includes(name))).toEqual([]);
   });

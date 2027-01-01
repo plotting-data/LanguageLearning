@@ -58,7 +58,7 @@ describe('guessVoice', () => {
 });
 
 describe('guessVoice：法文（蘋果裝置的清單照字母排，最前面是那一組機械聲）', () => {
-  const FR = { locale: 'fr-FR', prefer: ['Premium', 'Enhanced', 'Audrey', 'Thomas', 'Jacques', 'Amélie'], avoid: ['Eddy', 'Flo', 'Grandma', 'Grandpa', 'Reed', 'Rocko', 'Sandy', 'Shelley'] };
+  const FR = { locale: 'fr-FR', prefer: ['Premium', 'Enhanced', 'Audrey', 'Thomas', 'Amélie'], avoid: ['Eddy', 'Flo', 'Grandma', 'Grandpa', 'Reed', 'Rocko', 'Sandy', 'Shelley'] };
   const french = (names: [string, string][]) => voicesFor(names.map(([n, l]) => info(n, l)), 'fr-FR');
   const apple = voicesFor(FRENCH_VOICES.map((v) => info(v.name, v.lang)), 'fr-FR');
 
@@ -77,7 +77,9 @@ describe('guessVoice：法文（蘋果裝置的清單照字母排，最前面是
   });
 
   it('法國的聲音優先於加拿大的；只有加拿大的也能用', () => {
-    expect(guessVoice(french([['Amélie', 'fr-CA'], ['Jacques', 'fr-FR']]), FR)?.name).toBe('Jacques');
+    expect(guessVoice(french([['Amélie', 'fr-CA'], ['Thomas', 'fr-FR']]), FR)?.name).toBe('Thomas');
+    // Jacques 是法文（法國）那一組機械聲裡的一個：法國只剩它的時候，用加拿大的人聲。
+    expect(guessVoice(french([['Amélie', 'fr-CA'], ['Jacques', 'fr-FR']]), FR)?.name).toBe('Amélie');
     expect(guessVoice(french([['Amélie', 'fr-CA'], ['Eddy (French (Canada))', 'fr-CA']]), FR)?.name).toBe('Amélie');
   });
 });
@@ -94,6 +96,36 @@ describe('機械聲和高品質的聲音', () => {
       expect(isRoboticVoice(`${name}（德文（德國））`), name).toBe(true);
     }
     for (const name of ['Anna', 'Florence', 'Sandra', 'Reeda', 'Shelleyne', 'Thomas', 'Google Deutsch', 'Grandmaster']) expect(isRoboticVoice(name), name).toBe(false);
+    // 名單是照名字的開頭比的：名字裡面剛好有那幾個字的人聲不算。
+    for (const name of ['Morgan', 'Organist', 'Frederik', 'Kathya', 'Alberto', 'Samantha', 'Daniel', 'Kyoko', 'Amélie', 'Mónica']) expect(isRoboticVoice(name), name).toBe(false);
+  });
+
+  it('名單有三種：每個語言都有的那一組（法文（法國）的是 Jacques，不是 Reed）、英文舊的合成聲音、英文搞笑的聲音', () => {
+    for (const name of ['Jacques', 'Reed', 'Fred', 'Junior', 'Kathy', 'Ralph', 'Albert', 'Bad News', 'Good News', 'Zarvox', 'Whisper']) expect(isRoboticVoice(name), name).toBe(true);
+    expect(ROBOTIC_VOICES).toHaveLength(28);
+    expect(new Set(ROBOTIC_VOICES).size).toBe(28);
+  });
+
+  it('給整個 voice 的話也看識別碼：是那一組的就算，名字沒列到也擋得到；人聲的識別碼不受影響', () => {
+    expect(isRoboticVoice({ name: '新的名字', uri: 'com.apple.eloquence.de-DE.Neu' })).toBe(true);
+    expect(isRoboticVoice({ name: 'Anna', uri: 'com.apple.voice.compact.de-DE.Anna' })).toBe(false);
+    expect(isRoboticVoice({ name: 'Thomas', uri: 'com.apple.voice.compact.fr-FR.Thomas' })).toBe(false);
+    // 有些瀏覽器的識別碼就是名字：照名字判斷。
+    expect(isRoboticVoice({ name: 'Jacques', uri: 'Jacques' })).toBe(true);
+    expect(isRoboticVoice({ name: 'Anna', uri: 'Anna' })).toBe(false);
+    // 舊一點的系統上人聲的識別碼也是 com.apple.speech.synthesis.voice 開頭，所以不拿它來判斷。
+    expect(isRoboticVoice({ name: 'Samantha', uri: 'com.apple.speech.synthesis.voice.samantha' })).toBe(false);
+  });
+
+  it('法文（法國）沒有 Thomas 的裝置：不會因為偏好名單挑到 Jacques', () => {
+    const fr = { locale: 'fr-FR', prefer: ['Thomas', 'Amélie'], avoid: [] };
+    const only = voicesFor([info('Eddy (French (France))', 'fr-FR'), info('Jacques', 'fr-FR'), info('Amélie', 'fr-CA')], 'fr-FR');
+    expect(guessVoice(only, fr)?.name).toBe('Amélie');
+  });
+
+  it('美式英文：清單照字母排第一個是 Albert，挑到的是人聲', () => {
+    const en = voicesFor(['Albert', 'Bad News', 'Bahh', 'Eddy (English (US))', 'Fred', 'Junior', 'Kathy', 'Ralph', 'Samantha', 'Zarvox'].map((name) => info(name, 'en-US')), 'en-US');
+    expect(guessVoice(en, { locale: 'en-US', prefer: [], avoid: [] })?.name).toBe('Samantha');
   });
 
   it('voiceGrade：下載的高品質聲音，名字照系統的語言顯示', () => {

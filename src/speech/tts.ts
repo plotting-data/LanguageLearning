@@ -95,15 +95,32 @@ export function voicesFor(all: readonly VoiceInfo[], locale: string): VoiceInfo[
 }
 
 /**
- * 蘋果裝置上每個語言都有的那一組機械聲。清單照字母排，它們常常排在最前面；
+ * 蘋果裝置上不是人聲的聲音。清單照字母排，它們常常排在最前面；
  * 名字在清單裡是「Eddy (德文（德國）)」這種樣子。每個語言挑聲音時都避開，語言包不用各自再列。
+ *
+ * 2027-01-01 用系統的識別碼對過（docs/ARCHITECTURE.md 第 21 節）：
+ * - 每個語言都有的那一組（識別碼是 com.apple.eloquence.…）：八個名字。法文（法國）沒有 Reed，
+ *   那個位置是 Jacques，所以 Jacques 也是這一組的，不是人聲。
+ * - 英文（美國）另外有的：舊的合成聲音（Fred、Junior、Kathy、Ralph）和十五個搞笑的聲音。
+ *   只避開那八個的話，美式英文第一個挑到的會是 Albert。
  */
-export const ROBOTIC_VOICES = ['Eddy', 'Flo', 'Grandma', 'Grandpa', 'Reed', 'Rocko', 'Sandy', 'Shelley'] as const;
+export const ROBOTIC_VOICES = [
+  'Eddy', 'Flo', 'Grandma', 'Grandpa', 'Jacques', 'Reed', 'Rocko', 'Sandy', 'Shelley',
+  'Fred', 'Junior', 'Kathy', 'Ralph',
+  'Albert', 'Bad News', 'Bahh', 'Bells', 'Boing', 'Bubbles', 'Cellos', 'Good News', 'Jester', 'Organ', 'Superstar', 'Trinoids', 'Whisper', 'Wobble', 'Zarvox',
+] as const;
 
+// 照名字的開頭比，後面不能再接字母：Florence、Morgan、Frederik 不算。
 const ROBOTIC = new RegExp(`^(${ROBOTIC_VOICES.join('|')})(?![\\p{L}\\p{N}])`, 'iu');
 
-/** 這個名字是不是那一組機械聲。 */
-export function isRoboticVoice(name: string): boolean {
+/**
+ * 這個聲音是不是機械聲。給名字就只看名字；給整個 voice 的話，識別碼（Safari 給的 voiceURI）
+ * 裡看得出是那一組的也算，名字沒列到的也擋得到。
+ */
+export function isRoboticVoice(voice: string | { name: string; uri?: string | undefined }): boolean {
+  const name = typeof voice === 'string' ? voice : voice.name;
+  const uri = typeof voice === 'string' ? '' : (voice.uri ?? '');
+  if (/com\.apple\.eloquence\./i.test(uri)) return true;
   return ROBOTIC.test(name.trim());
 }
 
@@ -128,7 +145,7 @@ export function guessVoice(voices: readonly VoiceInfo[], hints: VoiceHints): Voi
   const exact = voices.filter((v) => normalizeLang(v.lang) === want);
   const avoid = (hints.avoid ?? []).map((a) => a.toLowerCase());
   for (const group of [exact, voices]) {
-    const human = group.filter((v) => !isRoboticVoice(v.name));
+    const human = group.filter((v) => !isRoboticVoice(v));
     if (human.length === 0) continue;
     for (const grade of [0, 1, 2] as const) {
       for (const name of hints.prefer) {

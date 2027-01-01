@@ -42,8 +42,8 @@ export function ensureDefaultVoice(
     if (current !== undefined) {
       const done = await repairedLangs(storage);
       if (done[lang] === true) return saved;
-      const humanHere = voices.some((v) => !isRoboticVoice(v.name));
-      if (!isRoboticVoice(current.name)) {
+      const humanHere = voices.some((v) => !isRoboticVoice(v));
+      if (!isRoboticVoice(current)) {
         // 存著的本來就是人聲：記成處理過，之後不再看。
         await storage.setLocal(VOICE_REPAIR_KEY, { ...done, [lang]: true });
         return saved;

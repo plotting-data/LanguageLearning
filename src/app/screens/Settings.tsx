@@ -157,10 +157,10 @@ function VoiceSetting({ lang, pack, settings }: { lang: LangId; pack: LangPack; 
 
   // 機械聲排到後面，名字後面標出來；其他的照裝置給的順序。
   const listed = tts.voices(pack.speech.locale);
-  const voices = [...listed.filter((v) => !isRoboticVoice(v.name)), ...listed.filter((v) => isRoboticVoice(v.name))];
+  const voices = [...listed.filter((v) => !isRoboticVoice(v)), ...listed.filter((v) => isRoboticVoice(v))];
   const chosen = settings.voices[lang];
   const chosenVoice = voices.find((v) => v.uri === chosen);
-  const hasHuman = voices.some((v) => !isRoboticVoice(v.name));
+  const hasHuman = voices.some((v) => !isRoboticVoice(v));
 
   if (!tts.supported) return <p class="notice">這個瀏覽器不支援語音。</p>;
   if (voices.length === 0) {
@@ -185,13 +185,13 @@ function VoiceSetting({ lang, pack, settings }: { lang: LangId; pack: LangPack; 
           {chosen === undefined && <option value="">（還沒選）</option>}
           {voices.map((voice) => (
             <option key={voice.uri} value={voice.uri}>
-              {voice.name}（{voice.lang}）{isRoboticVoice(voice.name) ? '（機械聲）' : ''}
+              {voice.name}（{voice.lang}）{isRoboticVoice(voice) ? '（機械聲）' : ''}
             </option>
           ))}
         </select>
       </label>
       {/* 現在選的是機械聲：說明怎麼換成人聲。站沒辦法替使用者下載聲音。 */}
-      {chosenVoice !== undefined && isRoboticVoice(chosenVoice.name) && (
+      {chosenVoice !== undefined && isRoboticVoice(chosenVoice) && (
         <p class="notice">
           {hasHuman
             ? '現在選的是機械聲。清單裡沒有標「機械聲」的是人聲，換一個再按試聽。'
