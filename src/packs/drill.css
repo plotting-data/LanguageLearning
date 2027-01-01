@@ -105,3 +105,18 @@
   font-size: 12px;
   color: var(--ink2);
 }
+
+/* 自評的練習：看了答案之後自己按的兩顆（句子的對／錯、聽懂的聽懂了／沒聽懂）。 */
+.btn.rate-bad {
+  border-color: var(--weak);
+  color: var(--weak);
+  background: var(--weak-soft);
+  font-weight: 600;
+}
+
+.btn.rate-ok {
+  border-color: var(--known);
+  color: var(--known);
+  background: var(--known-soft);
+  font-weight: 600;
+}

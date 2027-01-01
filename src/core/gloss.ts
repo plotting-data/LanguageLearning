@@ -35,6 +35,10 @@ export interface LexEntry {
   forms: readonly LexForm[];
   /** 人名、地名。查得到註解，但不算進可理解度。 */
   proper?: true;
+  /** 和哪個英文字長得像（念法不一樣）。 */
+  alike?: string;
+  /** 這個字的補充說明。 */
+  note?: string;
 }
 
 export interface GlossHit {
@@ -45,16 +49,31 @@ export interface GlossHit {
   info?: string;
   /** 人名、地名。 */
   proper?: true;
+  /** 和哪個英文字長得像。 */
+  alike?: string;
+  /** 這個字的補充說明。 */
+  note?: string;
+  /** 拆開查的字：這一筆說的是哪一段（j'ai 的 j'）。整個字就查到的沒有這個欄位。 */
+  part?: string;
 }
 
-export type GlossIndex = ReadonlyMap<string, readonly { entry: LexEntry; form: LexForm }[]>;
+/** 這個語言查字的規則。由語言包給（LangPack.glossRules）；沒給就是只查整個字。 */
+export interface GlossRules {
+  /**
+   * 整個字對不到詞條時，在撇號和連字號的地方拆開，一段一段查（法文的 j'ai、est-ce、dis-moi）。
+   * 撇號留在前面那一段（j'），所以縮寫的字形要在詞條裡：由語言包的 lexicon 加。
+   */
+  split?: boolean;
+}
+
+export type GlossIndex = ReadonlyMap<string, readonly { entry: LexEntry; form: LexForm }[]> & { readonly rules?: GlossRules };
 
 /** 比對用的鍵：不分大小寫，變音符統一成 NFC。 */
 export function glossKey(word: string): string {
   return word.normalize('NFC').toLowerCase();
 }
 
-export function buildGlossIndex(entries: readonly LexEntry[]): GlossIndex {
+export function buildGlossIndex(entries: readonly LexEntry[], rules?: GlossRules): GlossIndex {
   const index = new Map<string, { entry: LexEntry; form: LexForm }[]>();
   for (const entry of entries) {
     for (const form of entry.forms) {
@@ -65,7 +84,7 @@ export function buildGlossIndex(entries: readonly LexEntry[]): GlossIndex {
       else index.set(key, [{ entry, form }]);
     }
   }
-  return index;
+  return rules ? Object.assign(index, { rules }) : index;
 }
 
 export interface TextToken {
@@ -225,8 +244,86 @@ function fits(index: GlossIndex, tokens: readonly TextToken[], at: number, c: Ca
  * - 後面通常還接著別的字的字形（冠詞、所有格），落在子句最後時排到後面。
  * - 不在句首的字，大小寫一樣的字形排前面（句中的 Essen 先列名詞）。
  * - 其他照詞條的順序；同一個項目只回一次。
+ * - 整個字對不到、而這個語言開了「拆開查」：照順序回每一段查到的（見 lookupParts）。
  */
 export function lookupAt(index: GlossIndex, tokens: readonly TextToken[], at: number): GlossHit[] {
+  const parts = lookupParts(index, tokens, at);
+  if (parts === undefined) return lookupWhole(index, straightenAt(index, tokens, at), at);
+  return parts.flatMap((part) => part.hits.map((hit) => ({ ...hit, part: part.text })));
+}
+
+/**
+ * 開了「拆開查」的語言：把這個字裡彎的撇號（’）換成直的再查，詞條裡縮寫的字形寫的是直的。
+ * 沒開的語言、沒有彎撇號的字，回傳原本那一份。
+ */
+function straightenAt(index: GlossIndex, tokens: readonly TextToken[], at: number): readonly TextToken[] {
+  const token = tokens[at];
+  if (index.rules?.split !== true || token === undefined || !token.text.includes('’')) return tokens;
+  return [...tokens.slice(0, at), { ...token, text: token.text.replace(/’/g, "'") }, ...tokens.slice(at + 1)];
+}
+
+/** 拆開查的字的一段。 */
+export interface GlossPart {
+  /** 這一段在文章裡的寫法：j'、ai。撇號一律是直的。 */
+  text: string;
+  /** 帶著撇號的那一段（縮寫：j'、l'、qu'）。 */
+  elided: boolean;
+  hits: GlossHit[];
+}
+
+/**
+ * 把一個字在撇號和連字號的地方拆開。撇號留在前面那一段（j' 和 ai）；連字號不留（dis 和 moi）。
+ * 連字號連著的那一串先整個試（keep 說它是不是一個字），是的話不拆：l'après-midi 是 l' 和 après-midi。
+ */
+export function splitWord(word: string, keep: (piece: string) => boolean = () => false): { text: string; elided: boolean }[] {
+  const out: { text: string; elided: boolean }[] = [];
+  // 先在撇號後面切：j'ai → j'、ai；qu'est-ce → qu'、est-ce。
+  // 一個字一個字走，不用 regex 的 lookbehind：舊一點的 iPhone 不認得那種寫法，整個站會載不起來。
+  const chunks: string[] = [];
+  let current = '';
+  for (const ch of word) {
+    current += ch;
+    if (ch === "'" || ch === '’') {
+      chunks.push(current);
+      current = '';
+    }
+  }
+  if (current !== '') chunks.push(current);
+  for (const chunk of chunks) {
+    if (chunk === '') continue;
+    if (/['’]$/.test(chunk)) {
+      out.push({ text: chunk, elided: true });
+      continue;
+    }
+    if (!chunk.includes('-') || keep(chunk)) {
+      out.push({ text: chunk, elided: false });
+      continue;
+    }
+    for (const piece of chunk.split('-')) if (piece !== '') out.push({ text: piece, elided: false });
+  }
+  return out;
+}
+
+/**
+ * 整個字對不到詞條時，拆開來一段一段查（GlossRules.split）。
+ * 回 undefined 表示不用拆：這個語言沒開、不是字、整個字就查得到、或沒有地方可以拆。
+ * 有一段查不到，那一段的 hits 就是空的；算不算對到由呼叫端決定（src/core/coverage.ts 的 wordRefAt）。
+ */
+export function lookupParts(index: GlossIndex, tokens: readonly TextToken[], at: number): GlossPart[] | undefined {
+  if (index.rules?.split !== true || !isWordToken(tokens[at]) || !/['’-]/.test(tokens[at].text)) return undefined;
+  // 彎的撇號當成直的查：整個字、每一段都一樣。
+  const fixed = straightenAt(index, tokens, at);
+  const word = (fixed[at] as TextToken).text;
+  if (lookupWhole(index, fixed, at).length > 0) return undefined;
+  const pieces = splitWord(word, (piece) => index.has(glossKey(piece)));
+  if (pieces.length < 2) return undefined;
+  // 把這個字換成它的每一段，再照一般的規則查：大小寫、順序都和整個字一樣算。
+  const expanded: TextToken[] = [...fixed.slice(0, at), ...pieces.map((piece) => ({ text: piece.text, word: true })), ...fixed.slice(at + 1)];
+  return pieces.map((piece, i) => ({ ...piece, hits: lookupWhole(index, expanded, at + i) }));
+}
+
+/** 整個字去查，不拆。 */
+function lookupWhole(index: GlossIndex, tokens: readonly TextToken[], at: number): GlossHit[] {
   const token = tokens[at];
   if (!isWordToken(token)) return [];
   const candidates = index.get(glossKey(token.text));
@@ -250,6 +347,8 @@ export function lookupAt(index: GlossIndex, tokens: readonly TextToken[], at: nu
     const hit: GlossHit = { itemId: entry.itemId, type: entry.type, lemma: entry.lemma, zh: entry.zh };
     if (form.info !== undefined) hit.info = form.info;
     if (entry.proper) hit.proper = true;
+    if (entry.alike !== undefined) hit.alike = entry.alike;
+    if (entry.note !== undefined) hit.note = entry.note;
     hits.push(hit);
   }
   return hits;

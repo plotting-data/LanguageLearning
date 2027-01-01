@@ -131,3 +131,20 @@ export const GERMAN_VOICES: MockVoice[] = [
   { name: 'Leonie', lang: 'de-AT' },
   { name: 'Mónica', lang: 'es-ES' },
 ];
+
+/**
+ * 法文的假清單，順序照蘋果裝置實際列的樣子：照字母排，最前面是那一組很機械的聲音，
+ * 自然的（Jacques、Thomas）排在後面。加拿大腔的 Amélie 是另一個地區。
+ */
+export const FRENCH_VOICES: MockVoice[] = [
+  { name: 'Amélie', lang: 'fr-CA' },
+  { name: 'Eddy (French (France))', lang: 'fr-FR' },
+  { name: 'Flo (French (France))', lang: 'fr-FR' },
+  { name: 'Grandma (French (France))', lang: 'fr-FR' },
+  { name: 'Grandpa (French (France))', lang: 'fr-FR' },
+  { name: 'Jacques', lang: 'fr-FR' },
+  { name: 'Rocko (French (France))', lang: 'fr-FR' },
+  { name: 'Sandy (French (France))', lang: 'fr-FR' },
+  { name: 'Shelley (French (France))', lang: 'fr-FR' },
+  { name: 'Thomas', lang: 'fr-FR' },
+];

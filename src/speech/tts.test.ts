@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { GERMAN_VOICES, createMockSpeech } from './mock';
+import { FRENCH_VOICES, GERMAN_VOICES, createMockSpeech } from './mock';
 import { createTts, guessVoice, voicesFor, type VoiceInfo } from './tts';
 
 const DE = { locale: 'de-DE', rate: 1 };
@@ -57,6 +57,31 @@ describe('guessVoice', () => {
   });
 });
 
+describe('guessVoice：法文（蘋果裝置的清單照字母排，最前面是那一組機械聲）', () => {
+  const FR = { locale: 'fr-FR', prefer: ['Premium', 'Enhanced', 'Audrey', 'Thomas', 'Jacques', 'Amélie'], avoid: ['Eddy', 'Flo', 'Grandma', 'Grandpa', 'Reed', 'Rocko', 'Sandy', 'Shelley'] };
+  const french = (names: [string, string][]) => voicesFor(names.map(([n, l]) => info(n, l)), 'fr-FR');
+  const apple = voicesFor(FRENCH_VOICES.map((v) => info(v.name, v.lang)), 'fr-FR');
+
+  it('清單的第一個是機械聲，照名字挑到的是自然的那一個', () => {
+    expect(apple[0]?.name).toBe('Eddy (French (France))');
+    expect(guessVoice(apple, FR)?.name).toBe('Thomas');
+  });
+
+  it('下載過高品質的聲音：先用它', () => {
+    expect(guessVoice(french([['Eddy (French (France))', 'fr-FR'], ['Thomas', 'fr-FR'], ['Audrey (Enhanced)', 'fr-FR']]), FR)?.name).toBe('Audrey (Enhanced)');
+    expect(guessVoice(french([['Thomas', 'fr-FR'], ['Thomas (Premium)', 'fr-FR']]), FR)?.name).toBe('Thomas (Premium)');
+  });
+
+  it('偏好的都沒有：挑第一個不在迴避名單裡的', () => {
+    expect(guessVoice(french([['Eddy (French (France))', 'fr-FR'], ['Flo (French (France))', 'fr-FR'], ['Google français', 'fr-FR'], ['Sandy (French (France))', 'fr-FR']]), { ...FR, prefer: [] })?.name).toBe('Google français');
+  });
+
+  it('法國的聲音優先於加拿大的；只有加拿大的也能用', () => {
+    expect(guessVoice(french([['Amélie', 'fr-CA'], ['Jacques', 'fr-FR']]), FR)?.name).toBe('Jacques');
+    expect(guessVoice(french([['Amélie', 'fr-CA'], ['Eddy (French (Canada))', 'fr-CA']]), FR)?.name).toBe('Amélie');
+  });
+});
+
 describe('createTts', () => {
   it('列出這個語言的 voice', () => {
     const tts = createTts(createMockSpeech(GERMAN_VOICES).env);
@@ -79,6 +104,17 @@ describe('createTts', () => {
     tts.speakNow('eins', DE);
     tts.speakNow('zwei', { ...DE, voiceUri: 'uri:不存在' });
     expect(mock.spoken.map((s) => s.voice)).toEqual(['Eddy (Deutsch (Deutschland))', 'Eddy (Deutsch (Deutschland))']);
+  });
+
+  it('有給名字的線索：指定的 voice 不能用時照線索挑，不是用第一個', () => {
+    const mock = createMockSpeech(GERMAN_VOICES);
+    const tts = createTts(mock.env);
+    const hints = { prefer: ['Anna'], avoid: ['Eddy', 'Markus'] };
+    tts.speakNow('eins', { ...DE, hints });
+    tts.speakNow('zwei', { ...DE, voiceUri: 'uri:不存在', hints });
+    // 指定的能用就用指定的，線索不蓋過它。
+    tts.speakNow('drei', { ...DE, voiceUri: 'uri:Markus', hints });
+    expect(mock.spoken.map((s) => s.voice)).toEqual(['Anna', 'Anna', 'Markus']);
   });
 
   it('指定的 voice 是別的語言：不用它', () => {

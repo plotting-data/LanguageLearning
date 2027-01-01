@@ -17,6 +17,12 @@ import './round.css';
 // 這一題怎麼問、怎麼顯示正解，交給 drill 的 render。
 // 沒有計時器、倒數、速度分數。
 //
+// 先播音再作答的練習（drill.say(q, 'prompt') 回的不是 null）：題目的聲音由這裡播。
+// - 練習的「▶ 聽」按了通知這裡（onListen），在同一個點擊裡念。
+// - 換到下一題的那一下（上一題按完對錯、或按「下一題」），在同一個點擊裡接著念下一題。
+//   所以一輪的第一題要自己按「▶ 聽」（iOS 每次載入後的第一句一定要在點擊裡），之後聲音先出來。
+// - 題目的聲音不看「答完念一次正解」那個開關：它是題目。
+//
 // 網址帶 path=1 的是「今天的路」的第一步：結算頁主要的按鈕是接第二步（聽今天這一篇），
 // 「只重測錯題」放在旁邊。彈性日只有第一步，所以主要的按鈕是「今天先到這裡」。
 
@@ -39,10 +45,13 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
 
   const [stage, setStage] = useState<Stage>({ kind: 'loading' });
   const [, rerender] = useReducer((n: number, _action: number) => n + 1, 0);
-  const [noVoice, setNoVoice] = useState(false);
+  // 沒念出去的原因：這台裝置沒有這個語言的語音（no-voice），或瀏覽器根本不能念（unsupported）。
+  const [silent, setSilent] = useState<'no-voice' | 'unsupported'>();
   const [saveError, setSaveError] = useState<string>();
   // 自評的練習：答案開在哪一題（qid）。開著的時候這裡放「再念一次」。
   const [revealed, setRevealed] = useState<string>();
+  // 先播音再作答：題目的聲音已經由這裡自己播過的是哪一題（qid）。一輪的第一題不會有。
+  const [prompted, setPrompted] = useState<string>();
   const keeperRef = useRef<HTMLInputElement>(null);
   const startToken = useRef(0);
   const queryKey = JSON.stringify(query);
@@ -54,6 +63,7 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
       setSaveError(undefined);
       // 新的一輪從「答案都還蓋著」開始（重測時會再出同一題）。
       setRevealed(undefined);
+      setPrompted(undefined);
       try {
         if (!request) throw new Error('看不懂網址裡指定的範圍。');
         const pack = await content.load(lang);
@@ -89,12 +99,14 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
     return () => update.setBusy(false);
   }, [update, phase]);
 
+  /** 念一句。回傳有沒有真的送出去念。 */
   const speak = useCallback(
-    (text: string | null) => {
+    (text: string | null): boolean => {
       const current = settingsRef.current;
-      if (!text || !current || !pack) return;
+      if (!text || !current || !pack) return false;
       const result = tts.speakNow(text, speakOptions(current, lang, pack.def.speech));
-      if (result === 'no-voice') setNoVoice(true);
+      if (result === 'no-voice' || result === 'unsupported') setSilent(result);
+      return result === 'spoken';
     },
     [tts, lang, pack],
   );
@@ -107,11 +119,23 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
   const holdKeyboard = useCallback(
     (before: RoundItem) => {
       const next = session?.current;
-      if (!next || next.drill.id === before.drill.id || next.drill.input === 'arrange') return;
+      if (!next || next.drill.id === before.drill.id || next.drill.input === 'arrange' || next.drill.input === 'tap') return;
       keeperRef.current?.focus({ preventScroll: true });
     },
     [session],
   );
+
+  /**
+   * 剛換到下一題：它的題目是聲音的話，接著念。
+   * 只在點擊（或按鍵）的同步呼叫裡叫：上一題按完對錯、或按「下一題」的那一下。
+   */
+  const playNextPrompt = useCallback(() => {
+    const next = session?.current;
+    const text = next ? next.drill.say(next.question, 'prompt') : null;
+    if (!next || !text) return;
+    // 沒念出去（沒有語音）就不算播過：畫面不會寫「聽到了什麼？」。
+    if (speak(text)) setPrompted(next.question.qid);
+  }, [session, speak]);
 
   /**
    * 使用者送出答案。這個函式是在點擊（或按鍵）的同步呼叫裡跑的：
@@ -125,13 +149,26 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
       if (!session || !item || session.state.phase !== 'ask') return;
       const { saved } = session.answer(response);
       setRevealed(undefined);
-      if (item.drill.selfRated) holdKeyboard(item);
-      else if (settingsRef.current?.speakAnswer) speak(item.drill.say(item.question, 'answer'));
+      if (item.drill.selfRated) {
+        // 自評的練習判完就已經到下一題了。
+        holdKeyboard(item);
+        playNextPrompt();
+      } else if (settingsRef.current?.speakAnswer) speak(item.drill.say(item.question, 'answer'));
       saved.catch((error: unknown) => setSaveError(messageOf(error)));
       rerender(0);
     },
-    [session, speak, holdKeyboard],
+    [session, speak, holdKeyboard, playNextPrompt],
   );
+
+  /**
+   * 先播音再作答的練習按了「▶ 聽」。在點擊的同步呼叫裡：在這裡念題目。
+   * 練習自己不碰語音，只通知一聲。
+   */
+  const onListen = useCallback((): boolean => {
+    const item = session?.current;
+    if (!session || !item || session.state.phase !== 'ask') return false;
+    return speak(item.drill.say(item.question, 'prompt'));
+  }, [session, speak]);
 
   /**
    * 自評的練習按了「看答案」。同樣是在點擊的同步呼叫裡：在這裡念出正解。
@@ -149,8 +186,9 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
     if (!session || !item || session.state.phase !== 'feedback') return;
     session.next();
     holdKeyboard(item);
+    playNextPrompt();
     rerender(0);
-  }, [session, holdKeyboard]);
+  }, [session, holdKeyboard, playNextPrompt]);
 
   const onMark = useCallback(
     (index: number, mark: Status) => {
@@ -256,6 +294,8 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
   const verdict = state.phase === 'feedback' ? active.answers[state.index]?.verdict : undefined;
   const last = isRoundComplete(state);
   const answerShown = state.phase === 'ask' && revealed === item.question.qid;
+  // 這一題的題目是聲音：沒有語音的時候要另外說明怎麼辦。
+  const audioPrompt = item.drill.say(item.question, 'prompt') !== null;
   // 新題第一次答錯：不算弱，這一輪最後再問一次。再問的那幾題排在原本的題目後面。
   const freshMiss = state.phase === 'feedback' && state.results[state.index]?.fresh === true;
   const askingAgain = state.index >= state.base;
@@ -281,7 +321,16 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
         {previousFreshMiss && <p class="notice">上一題是新題，第一次不算。這一輪的最後會再問一次。</p>}
         {askingAgain && <p class="muted small round-again">剛剛的新題，再問一次。</p>}
         {/* key 用 drill：同一種練習連著出時沿用同一個畫面（輸入框不重建），換練習才重建。 */}
-        <View key={item.drill.id} q={item.question} phase={state.phase} verdict={verdict} onAnswer={onAnswer} onReveal={onReveal} />
+        <View
+          key={item.drill.id}
+          q={item.question}
+          phase={state.phase}
+          verdict={verdict}
+          onAnswer={onAnswer}
+          onReveal={onReveal}
+          onListen={onListen}
+          promptPlayed={prompted === item.question.qid}
+        />
         {answerShown && (
           <div class="row">
             <button type="button" class="btn icon" aria-label="再念一次" onClick={() => speak(item.drill.say(item.question, 'answer'))}>
@@ -305,12 +354,19 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
           </div>
         )}
         {freshMiss && <p class="notice">這是新題，第一次不算。這一輪的最後會再問一次。</p>}
-        {noVoice && (
+        {silent === 'no-voice' && !audioPrompt && (
           <p class="notice">
             這台裝置沒有{stage.pack.def.name}語音，所以沒有念出來。可以到系統設定下載語音，或在
             <a href={hashFor(['settings'])}>設定</a>關掉「答完念一次正解」。
           </p>
         )}
+        {silent === 'no-voice' && audioPrompt && (
+          <p class="notice">
+            這台裝置沒有{stage.pack.def.name}語音，所以聽不到這一題。可以到系統設定下載語音；在那之前按「看答案」用看的。
+          </p>
+        )}
+        {/* 題目是聲音的練習，瀏覽器不能念的話整題都聽不到，所以也要說；其他練習只是少念一次正解，不說。 */}
+        {silent === 'unsupported' && audioPrompt && <p class="notice">這個瀏覽器不能念出聲音，所以聽不到這一題。按「看答案」用看的。</p>}
         {saveError && <p class="notice bad">這一題沒有存成功：{saveError}</p>}
       </main>
       {/* 換練習時暫時接住焦點，手機的鍵盤才不會收起來。看不見，也不在 Tab 順序裡。 */}
@@ -375,6 +431,8 @@ function Summary({ lang, pack, session, saveError, path, onMark, onRetest, onAga
   const { correct, total } = roundScore(session.state);
   const fresh = newItemScore(session.state);
   const wrong = session.wrongItems().length;
+  // 整輪都是只用按的自評題（聽懂）：沒有「打錯字」這回事。
+  const tapOnly = session.items.every((item) => item.drill.input === 'tap');
   const headingRef = useRef<HTMLHeadingElement>(null);
   const textLang = pack.def.speech.locale.split('-')[0];
 
@@ -408,7 +466,7 @@ function Summary({ lang, pack, session, saveError, path, onMark, onRetest, onAga
               {fresh.later > 0 && `，再問一次會了 ${fresh.later} 題`}。
             </p>
           )}
-          <p class="muted small">打錯字的可以改標「會」，猜對的可以改標「弱」。</p>
+          <p class="muted small">{tapOnly ? '按錯的可以在這裡改：聽懂的標「會」，沒聽懂的標「弱」。' : '打錯字的可以改標「會」，猜對的可以改標「弱」。'}</p>
         </section>
 
         <div class="list">

@@ -2,17 +2,18 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/preact';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { attempt, state } from '../../storage/contract';
 import { deContent } from '../../test/de-pack';
+import { bothContent } from '../../test/fr-pack';
 import type { ContentService, LoadedPack } from '../services/content';
 import { makeServices, renderWith, type TestServices } from '../../test/harness';
 import { Home } from './Home';
 
-// 首頁：今天是哪個語言、一顆按鈕、三步做到哪；這週；四個語言；週表。
-// 固定的時鐘是 2026-12-30，週三。內容是七個練習都在的測試語言包（有三篇文章）。
+// 首頁：今天是哪個語言、一顆按鈕、三步做到哪；這週；語言（只列週表排到的，其他的收起來）；週表。
+// 固定的時鐘是 2026-12-30，週三。德文的內容是七個練習都在的測試語言包（有三篇文章）；法文是另一小包。
 
 const TODAY = '2026-12-30';
 
 function services(): TestServices {
-  return makeServices({ overrides: { content: deContent() } });
+  return makeServices({ overrides: { content: bothContent() } });
 }
 
 /** 畫出首頁，等到今天那一塊的三步也算好（內容載入完）。 */
@@ -234,7 +235,11 @@ describe('首頁：站裡有一頁可以開的語言（日文的行前八天）'
     await s.storage.patchSettings({ schedule: { '3': 'ja' } });
     await shown(s);
     const cells = () => Array.from(document.querySelectorAll('.week-cell')).map((cell) => cell.classList.contains('on'));
-    const jaRow = () => Array.from(document.querySelectorAll('.lang-row'))[2]?.querySelector('.muted')?.textContent;
+    // 用名字找那一列：週表排到的語言列在前面，其他的收在後面，所以不是固定第幾個。
+    const jaRow = () =>
+      Array.from(document.querySelectorAll('.lang-row'))
+        .find((row) => row.querySelector('.lang-link')?.textContent?.includes('日文'))
+        ?.querySelector('.muted')?.textContent;
     expect(cells()).toEqual([false, false, false, false, false, false, false]);
     expect(jaRow()).toBe('還沒有紀錄');
 
@@ -297,18 +302,18 @@ describe('首頁：站裡有一頁可以開的語言（日文的行前八天）'
   });
 });
 
-describe('首頁：這週與四個語言', () => {
-  it('四個語言各一列：德文連到德文首頁，日文開站裡的行前八天，英文和西文標舊頁面；不顯示它們的統計', async () => {
+describe('首頁：這週與語言', () => {
+  it('五個語言各一列：有語言包的連到語言首頁，日文開站裡的行前八天，英文和西文標舊頁面；不顯示它們的統計', async () => {
     const s = services();
     await s.storage.patchSettings({ oldPages: { es: 'https://example.com/es' } });
     await shown(s);
     const rows = Array.from(document.querySelectorAll('.lang-row'));
-    expect(rows.map((row) => row.querySelector('.lang-link')?.textContent?.replace(/›/, '').trim())).toEqual(['德文', '英文舊頁面', '日文行前八天', '西文舊頁面']);
+    expect(rows.map((row) => row.querySelector('.lang-link')?.textContent?.replace(/›/, '').trim())).toEqual(['德文', '法文', '英文舊頁面', '日文行前八天', '西文舊頁面']);
     const links = rows.map((row) => row.querySelector('.lang-link'));
-    expect(links.map((link) => link?.getAttribute('href'))).toEqual(['#/de', '#/settings', `${import.meta.env.BASE_URL}trip/ja/index.html`, 'https://example.com/es']);
+    expect(links.map((link) => link?.getAttribute('href'))).toEqual(['#/de', '#/fr', '#/settings', `${import.meta.env.BASE_URL}trip/ja/index.html`, 'https://example.com/es']);
     // 貼的舊頁面是別的站，照舊開新分頁；站裡的頁面留在同一個視窗。
-    expect(links.map((link) => link?.getAttribute('target'))).toEqual([null, null, null, '_blank']);
-    expect(links[3]?.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(links.map((link) => link?.getAttribute('target'))).toEqual([null, null, null, null, '_blank']);
+    expect(links[4]?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(rows.every((row) => (row.textContent ?? '').includes('還沒有紀錄'))).toBe(true);
     expect(document.body.textContent).not.toMatch(/尚未|還沒有語言包/);
   });
@@ -319,10 +324,10 @@ describe('首頁：這週與四個語言', () => {
     await s.storage.touch({ lang: 'ja', day: '2026-12-29', how: 'tick', at: '2026-12-29T20:00:00.000Z' });
     await shown(s);
     const text = () => Array.from(document.querySelectorAll('.lang-row')).map((row) => row.querySelector('.muted')?.textContent);
-    expect(text()).toEqual(['3 天沒碰', '還沒有紀錄', '1 天沒碰', '還沒有紀錄']);
+    expect(text()).toEqual(['3 天沒碰', '還沒有紀錄', '還沒有紀錄', '1 天沒碰', '還沒有紀錄']);
 
     fireEvent.click(screen.getByRole('button', { name: '西文：今天碰過' }));
-    await waitFor(() => expect(text()).toEqual(['3 天沒碰', '還沒有紀錄', '1 天沒碰', '今天碰過']));
+    await waitFor(() => expect(text()).toEqual(['3 天沒碰', '還沒有紀錄', '還沒有紀錄', '1 天沒碰', '今天碰過']));
     expect(screen.queryByRole('button', { name: '西文：今天碰過' })).toBeNull();
     expect(await s.storage.listTouches('es')).toMatchObject([{ day: TODAY, how: 'tick' }]);
   });
@@ -365,7 +370,11 @@ describe('首頁：週表', () => {
     await waitFor(() => expect(steps()).toHaveLength(3));
     expect(screen.queryByText(/週表還是空的/)).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: '週三：德文。點一下換成英文' }));
+    // 德文的下一個是法文（有語言包的在前），再下一個是英文（還在舊頁面）。
+    fireEvent.click(screen.getByRole('button', { name: '週三：德文。點一下換成法文' }));
+    expect(await screen.findByRole('heading', { name: '今天：法文' })).toBeTruthy();
+    expect((await s.storage.getSettings()).schedule).toEqual({ '3': 'fr' });
+    fireEvent.click(await screen.findByRole('button', { name: '週三：法文。點一下換成英文' }));
     expect(await screen.findByRole('heading', { name: '今天：英文' })).toBeTruthy();
     expect((await s.storage.getSettings()).schedule).toEqual({ '3': 'en' });
   });
@@ -444,8 +453,8 @@ describe('首頁：按鈕不等內容', () => {
     expect(await screen.findByRole('heading', { name: '今天：德文' })).toBeTruthy();
     expect(screen.getByRole('link', { name: '開始' }).getAttribute('href')).toBe('#/de/round?src=due&path=1');
     expect(document.querySelector('.steps')).toBeNull();
-    // 這週、四個語言、週表都不用等內容。
-    expect(document.querySelectorAll('.lang-row')).toHaveLength(4);
+    // 這週、五個語言、週表都不用等內容。
+    expect(document.querySelectorAll('.lang-row')).toHaveLength(5);
     expect(document.querySelectorAll('.schedule-cell')).toHaveLength(7);
 
     slow.open();
@@ -484,7 +493,7 @@ describe('首頁：按鈕不等內容', () => {
     slow.fail(new Error('載不到 content/de/pack.json'));
     expect(await screen.findByText(/內容沒有載入：載不到 content\/de\/pack\.json/)).toBeTruthy();
     expect(screen.getByRole('link', { name: '開始' })).toBeTruthy();
-    expect(document.querySelectorAll('.lang-row')).toHaveLength(4);
+    expect(document.querySelectorAll('.lang-row')).toHaveLength(5);
     expect(document.querySelectorAll('.schedule-cell')).toHaveLength(7);
   });
 });
@@ -507,7 +516,7 @@ describe('首頁：週表連點', () => {
     fireEvent.click(cell);
     fireEvent.click(cell);
     fireEvent.click(cell);
-    await waitFor(async () => expect((await s.storage.getSettings()).schedule).toEqual({ '5': 'ja' }));
+    await waitFor(async () => expect((await s.storage.getSettings()).schedule).toEqual({ '5': 'en' }));
   });
 });
 

@@ -2,6 +2,7 @@ import type { Issue } from '../content/schema/base';
 import type { LangId } from '../core/types';
 import { DE_LEGACY_PRIVATE_IDS } from './de/consts';
 import { validateDe, validateDePrivate, type PrivateReport } from './de/schema';
+import { validateFr } from './fr/schema';
 
 // 每個語言包的驗證入口。scripts/validate-content.ts 和測試都走這裡。
 // 加新語言時在這裡登記。
@@ -10,6 +11,7 @@ export type PackValidator = (files: Record<string, unknown>) => Issue[];
 
 export const VALIDATORS: Partial<Record<LangId, PackValidator>> = {
   de: (files) => validateDe(files).issues,
+  fr: (files) => validateFr(files).issues,
 };
 
 /**

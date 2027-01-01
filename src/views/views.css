@@ -535,3 +535,33 @@ details.more[open] > summary::after {
   display: block;
   margin-top: 2px;
 }
+
+/* ───────── 拆開查的字、和英文長得像的字 ───────── */
+
+/* j'ai 這種字拆成兩段查：每一筆前面標出它說的是哪一段。 */
+.tgloss .hit .tpart {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  color: var(--ink2);
+  font-family: var(--serif);
+  font-size: 14px;
+}
+
+.tgloss .hit .talike {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 6px;
+  color: var(--ink2);
+  font-size: 13px;
+}
+
+/* ───────── 站外的那一步 ───────── */
+
+.out-card .out-title {
+  font-size: 17px;
+  line-height: 1.45;
+}

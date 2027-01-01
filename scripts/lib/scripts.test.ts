@@ -423,10 +423,10 @@ describe('content/ 的驗證', () => {
 
   it('還沒登記驗證器的語言資料夾會被擋', () => {
     const root = tempDir();
-    mkdirSync(join(root, 'fr'));
+    mkdirSync(join(root, 'ja'));
     mkdirSync(join(root, 'es'));
     const results = validateContentDir(root);
-    expect(results.map((r) => r.lang).sort()).toEqual(['es', 'fr']);
+    expect(results.map((r) => r.lang).sort()).toEqual(['es', 'ja']);
     expect(countIssues(results)).toBe(2);
   });
 

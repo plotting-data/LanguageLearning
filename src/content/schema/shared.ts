@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { ROUND_MAX } from '../../core/round';
 import { LANG_IDS } from '../../core/types';
 import { CONTENT_SCHEMA_VERSION } from '../version';
 import { DaySchema, IdSchema, TextSchema, itemSchema } from './base';
 import { DrillLinkSchema, LinkSchema } from './link';
 
-// 跨語言共用的型態：句子、文法卡、錯誤模式、文章、週計畫、語言包設定。
+// 跨語言共用的型態：句子、小句子、文法卡、錯誤模式、文章、基礎字表、週計畫、語言包設定。
 // 欄位名用語言中立的（text），不用 de／es。
 //
 // 這個檔和其他 schema 檔在執行期不載入（app 只 import type）。
@@ -33,6 +34,30 @@ export const SentenceSchema = itemSchema('sentence', {
   cue: TextSchema.optional(),
 });
 export type Sentence = z.infer<typeof SentenceSchema>;
+
+// ───────── 小句子（phrase）─────────
+//
+// 聽得懂就好的說法：先播音再作答的練習用（src/packs/shared/listen.logic.ts）。
+// 聲音先出來，按了才看到字和意思，自己判斷聽懂了沒。
+
+export const PhraseSchema = itemSchema('phrase', {
+  /**
+   * 念出來、也是看答案時顯示的那一句。
+   * 只是一個說法、單獨聽不出意思的（il y a、est-ce que），寫成一句很短的話，用 note 指出要認的是哪一段。
+   */
+  text: TextSchema,
+  zh: TextSchema,
+  /** 合成語音照 text 念不好時，另外寫要念的字。 */
+  say: TextSchema.optional(),
+  /** 口語裡實際聽到的樣子，一句說明：「常常只剩 y a」。 */
+  spoken: TextSchema.optional(),
+  /** 出自哪一篇文章。 */
+  from: IdSchema.optional(),
+});
+export type Phrase = z.infer<typeof PhraseSchema>;
+
+/** 一個小句子最多幾個字。再長就不是「一聽就要認得」的說法了。 */
+export const PHRASE_MAX_WORDS = 8;
 
 // ───────── 文法卡 ─────────
 
@@ -84,6 +109,38 @@ export const TextLineSchema = z.strictObject({
   from: IdSchema.optional(),
   /** 點開這一行時顯示的備註。 */
   note: TextSchema.optional(),
+  /** 口語裡實際聽到的樣子，一句說明：完整的寫法、講快時怎麼黏在一起。點這一行的字時顯示在整句中文下面。 */
+  spoken: TextSchema.optional(),
+  /**
+   * 合成語音照 text 念不對時，另外寫要念的字（整行）。畫面上顯示的、查字用的還是 text。
+   * 只在聽得出差別的時候寫：念錯會變成另一個意思的字（法文句尾的 plus）。
+   */
+  say: TextSchema.optional(),
+});
+
+/** 大意的一行：沒有說話者。 */
+export const TextIntroLineSchema = z.strictObject({
+  text: TextSchema,
+  zh: TextSchema,
+  note: TextSchema.optional(),
+  /** 合成語音照 text 念不對時，另外寫要念的字（整行）。 */
+  say: TextSchema.optional(),
+});
+
+/** 大意最多幾行。 */
+export const TEXT_MAX_INTRO = 5;
+
+/** 站外的連結：只收 https，中間不能有空白。 */
+const HttpsUrl = z.string().regex(/^https:\/\/[^\s/?#]+\.[^\s/?#]+(?:[/?#]\S*)?$/, '連結要以 https:// 開頭，中間不能有空白');
+
+/** 站外的那一步：去看什麼。 */
+export const TextOutSchema = z.strictObject({
+  /** 要看的是什麼，一句話。 */
+  title: TextSchema,
+  /** 連結。沒有就只顯示說明。主機要列在 pack.json 的 out.hosts。 */
+  url: HttpsUrl.optional(),
+  /** 怎麼看，一句話。 */
+  how: TextSchema.optional(),
 });
 
 export const TextItemSchema = itemSchema('text', {
@@ -105,9 +162,18 @@ export const TextItemSchema = itemSchema('text', {
    * 不公開的那一包裡，被列成「這週的對話」的那一篇照樣會開（src/core/reading.ts 的 pickToday）。
    */
   listOnly: z.literal(true).optional(),
+  /**
+   * 那一段前面先讀的大意：幾句很簡單的話，照順序講接下來在發生什麼。
+   * 有寫的話，第一次聽讀這一篇時先讀它（今天的路）。
+   */
+  intro: z.array(TextIntroLineSchema).min(1).max(TEXT_MAX_INTRO).optional(),
+  /** 站外的那一步：這一篇配的是去看什麼。第三步是「去看一段」的語言才用得到。 */
+  out: TextOutSchema.optional(),
 });
 export type TextItem = z.infer<typeof TextItemSchema>;
 export type TextLine = z.infer<typeof TextLineSchema>;
+export type TextIntroLine = z.infer<typeof TextIntroLineSchema>;
+export type TextOut = z.infer<typeof TextOutSchema>;
 
 /** 一篇文章最多幾個字（每出現一次算一次，數字不算）。超過就拆成兩篇。 */
 export const TEXT_MAX_WORDS = 120;
@@ -138,6 +204,10 @@ export const WordSchema = itemSchema('word', {
   forms: z.array(OneWord).min(1).optional(),
   /** 例句。精簡版先不寫。 */
   example: z.strictObject({ text: TextSchema, zh: TextSchema }).optional(),
+  /** 註解上顯示的原形：le café、s'appeler。沒寫就用 text。 */
+  lemma: TextSchema.optional(),
+  /** 和哪個英文字長得像。註解會提醒念法不一樣。 */
+  alike: TextSchema.optional(),
 });
 export type Word = z.infer<typeof WordSchema>;
 
@@ -206,5 +276,18 @@ export const PackSchema = z.strictObject({
    * 沒寫就用程式裡的預設（95、85）。只用來標示，不當門檻。
    */
   coverage: z.strictObject({ easy: z.number().min(1).max(100), some: z.number().min(0).max(100) }).optional(),
+  /** 複習一輪最多幾題、一輪最多幾題新的。沒寫就是程式裡的預設（10 和 3）。 */
+  review: z.strictObject({ size: z.number().int().min(1).max(ROUND_MAX), newPerRound: z.number().int().min(0).max(ROUND_MAX) }).optional(),
+  /**
+   * 站外的那一步：title、how 給沒有自己寫 out 的文章用；
+   * hosts 是連結可以連到的主機（公開的內容只連官方的來源，清單寫在這裡）。
+   */
+  out: z
+    .strictObject({
+      title: TextSchema,
+      how: TextSchema.optional(),
+      hosts: z.array(z.string().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/, '只寫主機，例如 www.youtube.com')).min(1).optional(),
+    })
+    .optional(),
 });
 export type PackMeta = z.infer<typeof PackSchema>;

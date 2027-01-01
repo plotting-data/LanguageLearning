@@ -29,6 +29,8 @@ export interface TextSeen {
   mode?: 'read' | 'listen';
   /** 那一天的第三步「說一句」做了。 */
   said?: true;
+  /** 那一天的第三步是站外的那一步（去看一段），做了。 */
+  out?: true;
 }
 
 export interface TextLog {
@@ -55,6 +57,7 @@ export function readTextLog(value: unknown): TextLog {
     const clean: TextSeen = { day: e.day, stage: e.stage };
     if (e.stage === 'free' && (e.mode === 'read' || e.mode === 'listen')) clean.mode = e.mode;
     if (e.said === true) clean.said = true;
+    if (e.out === true) clean.out = true;
     seen.push(clean);
   }
   return { seen: sortSeen(seen) };
@@ -73,29 +76,42 @@ export function addSeen(log: TextLog, entry: TextSeen): TextLog {
   return mergeTextLogs(log, { seen: [entry] });
 }
 
+/** 第三步的兩種記號：said 是說了一句，out 是站外的那一步做了。 */
+export type ThirdMark = 'said' | 'out';
+
 /**
- * 把 day 那天今天的路記的那一筆標成「說了」。那天沒有就不動。
+ * 把 day 那天今天的路記的那一筆標成第三步做了（mark 是哪一種）。那天沒有就不動。
  * stage 有給就只標那一種（合併匯入之後，同一天可能有兩種）。
  */
-export function markSaid(log: TextLog, day: Day, stage?: PathStage): TextLog {
+export function markThird(log: TextLog, day: Day, mark: ThirdMark, stage?: PathStage): TextLog {
   let done = false;
   const seen = log.seen.map((entry) => {
     if (done || entry.day !== day || !isPathStage(entry.stage)) return entry;
     if (stage !== undefined && entry.stage !== stage) return entry;
     done = true;
-    return { ...entry, said: true as const };
+    return { ...entry, [mark]: true as const };
   });
   return done ? { seen } : log;
 }
 
-/** 合併兩份紀錄：聯集；同一筆只要有一邊說了就算說了。 */
+/** 把 day 那天今天的路記的那一筆標成「說了」。 */
+export function markSaid(log: TextLog, day: Day, stage?: PathStage): TextLog {
+  return markThird(log, day, 'said', stage);
+}
+
+/** 合併兩份紀錄：聯集；同一筆只要有一邊說了（或看了）就算。 */
 export function mergeTextLogs(a: TextLog, b: TextLog): TextLog {
   const map = new Map<string, TextSeen>();
   for (const entry of [...a.seen, ...b.seen]) {
     const key = seenKey(entry);
     const have = map.get(key);
-    if (!have) map.set(key, { ...entry });
-    else if (entry.said) map.set(key, { ...have, said: true });
+    if (!have) {
+      map.set(key, { ...entry });
+      continue;
+    }
+    if (entry.said || entry.out) {
+      map.set(key, { ...have, ...(entry.said ? { said: true as const } : {}), ...(entry.out ? { out: true as const } : {}) });
+    }
   }
   return { seen: sortSeen([...map.values()]) };
 }
@@ -113,8 +129,8 @@ export interface TextLike {
 }
 
 export interface TodayText {
-  /** 今天這一篇。沒有文章就沒有。 */
-  main?: { id: string; stage: PathStage; done: boolean; said: boolean };
+  /** 今天這一篇。沒有文章就沒有。said、out 是第三步的兩種：說了一句、站外的那一步做了。 */
+  main?: { id: string; stage: PathStage; done: boolean; said: boolean; out?: true };
   /** 到了該重述的另一篇，排在今天這一篇的前面先做。 */
   before?: { id: string; stage: 'retell'; done: boolean };
 }
@@ -181,9 +197,9 @@ export function pickToday(
     for (const t of ordered) {
       if (lastBefore(t.id)?.stage === 'first' && todayOf(t.id).some((entry) => entry.stage === 'again')) return { id: t.id, stage: 'again' };
     }
-    // 重述也可能是排在前面先做的那一篇；只有說了那一句的才確定是今天這一篇。
+    // 重述也可能是排在前面先做的那一篇；只有第三步也做了（說了那一句、或去看了）的才確定是今天這一篇。
     for (const t of ordered) {
-      if (lastBefore(t.id) !== undefined && todayOf(t.id).some((entry) => entry.stage === 'retell' && entry.said === true)) {
+      if (lastBefore(t.id) !== undefined && todayOf(t.id).some((entry) => entry.stage === 'retell' && (entry.said === true || entry.out === true))) {
         return { id: t.id, stage: 'retell' };
       }
     }
@@ -204,7 +220,7 @@ export function pickToday(
 
   const mainToday = todayOf(main.id).find((entry) => entry.stage === (main as { stage: PathStage }).stage);
   const out: TodayText = {
-    main: { ...main, done: mainToday !== undefined, said: mainToday?.said === true },
+    main: { ...main, done: mainToday !== undefined, said: mainToday?.said === true, ...(mainToday?.out === true ? { out: true as const } : {}) },
   };
   if (retellDue && retellDue.id !== main.id) {
     const done = todayOf(retellDue.id).some((entry) => entry.stage === 'retell');

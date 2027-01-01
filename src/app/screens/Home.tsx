@@ -1,14 +1,14 @@
 import { useRef, useState } from 'preact/hooks';
 import type { DayStep } from '../../core/daily';
 import { toDay, weekdayOf } from '../../core/day';
-import { ROUND_SIZE } from '../../core/round';
-import { WEEK_ORDER, cycleSlot, nextSlot, slotOf } from '../../core/schedule';
+import { SLOT_CYCLE, WEEK_ORDER, cycleSlot, nextSlot, slotOf } from '../../core/schedule';
 import type { LangId, ScheduleSlot } from '../../core/types';
 import { langName, type SitePage } from '../../packs/registry';
 import { useApp } from '../context';
 import { useCloudStatus, useForeground, useLoad } from '../hooks';
 import { hashFor } from '../router';
 import { needsSignIn } from '../services/cloud';
+import { roundLimits } from '../services/round';
 import { loadHome, loadLangToday, type HomeModel, type LangRow, type LangToday } from '../services/today';
 import './home.css';
 
@@ -16,6 +16,7 @@ import './home.css';
 //
 // 由上到下三塊：今天、這週（含每個語言幾天沒碰）、週表。
 // 不放練習的目錄、大的分數、累計的到期數；想自己挑練習從語言首頁進去。
+// 語言只列現在主要在練的（週表上排到的）；其他的收在「其他語言」裡，點了才展開。
 //
 // - 今天做到哪一步是從紀錄推導的（services/today.ts）。這個畫面只寫兩種東西：「今天碰過」和週表。
 // - 回到前景就重算：手機上這個站常常整晚留在記憶體裡，隔天打開不能還是昨天的畫面。
@@ -29,13 +30,15 @@ function slotName(slot: ScheduleSlot): string {
 }
 
 /**
- * 三步的名字。第一步寫今天幾題：10 題以上寫 10，不到 10 題寫實際的數字。
+ * 三步的名字。第一步寫今天幾題：到一輪的上限就寫上限（德文 10），不到就寫實際的數字。
  * 不寫累計的到期數。今天沒有題可出時，第一步直接算做完，寫明原因。
+ * 第三步看這個語言的主模式：說一句，或去看一段。
  */
 function stepLabel(step: DayStep, path: LangToday): string {
   if (step.id === 'text') return '聽讀一篇';
   if (step.id === 'say') return '說一句';
-  if (!step.done) return `複習 ${Math.min(path.reviewCount, ROUND_SIZE)} 題`;
+  if (step.id === 'out') return '去看一段';
+  if (!step.done) return `複習 ${Math.min(path.reviewCount, roundLimits(path.pack).size)} 題`;
   return path.reviewedToday ? '複習' : '今天沒有到期的題';
 }
 
@@ -110,6 +113,11 @@ function PathBody({ model, foreground }: { model: HomeModel; foreground: number 
       {path.next === 'say' && (
         <a class="btn pri big" href={text}>
           接著說一句
+        </a>
+      )}
+      {path.next === 'out' && (
+        <a class="btn pri big" href={text}>
+          接著去看一段
         </a>
       )}
     </>
@@ -232,6 +240,9 @@ function LangRowView({ row, onTouch }: { row: LangRow; onTouch(lang: LangId): vo
 
 function WeekCard({ model, onTouch }: { model: HomeModel; onTouch(lang: LangId): void }) {
   const activeDays = model.week.filter((cell) => cell.active).length;
+  // 只列現在主要在練的（週表上排到的）；其他的收起來，點了才展開。
+  const mainRows = model.rows.filter((row) => row.main);
+  const otherRows = model.rows.filter((row) => !row.main);
   return (
     <section class="stack" aria-label="這週">
       <h2 class="section-title">這週</h2>
@@ -253,9 +264,20 @@ function WeekCard({ model, onTouch }: { model: HomeModel; onTouch(lang: LangId):
         </p>
       </div>
       <div class="list">
-        {model.rows.map((row) => (
+        {mainRows.map((row) => (
           <LangRowView key={row.lang} row={row} onTouch={onTouch} />
         ))}
+        {otherRows.length > 0 && (
+          <details class="scopes other-langs">
+            <summary class="list-row">
+              <span class="grow">其他語言</span>
+              <span class="muted small">{otherRows.map((row) => row.name).join('、')}</span>
+            </summary>
+            {otherRows.map((row) => (
+              <LangRowView key={row.lang} row={row} onTouch={onTouch} />
+            ))}
+          </details>
+        )}
       </div>
     </section>
   );
@@ -286,7 +308,7 @@ function ScheduleCard({ model, onCycle }: { model: HomeModel; onCycle(weekday: n
           );
         })}
       </div>
-      <p class="muted small">點一格就換成下一個：德文、英文、日文、西文、彈性。</p>
+      <p class="muted small">點一格就換成下一個：{SLOT_CYCLE.map(slotName).join('、')}。上面只列這張表排到的語言。</p>
     </section>
   );
 }

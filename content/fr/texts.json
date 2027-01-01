@@ -1,0 +1,217 @@
+[
+  {
+    "id": "tx001",
+    "type": "text",
+    "title": "打招呼和寒暄",
+    "kind": "dialogue",
+    "level": 1,
+    "intro": [
+      {"text": "Hugo rencontre Léa dans la rue.", "zh": "Hugo 在路上遇到 Léa。"},
+      {"text": "Ils se disent bonjour.", "zh": "他們互相打招呼。"},
+      {"text": "Léa attend une copine pour aller au cinéma.", "zh": "Léa 在等一個朋友，要一起去看電影。"},
+      {"text": "Hugo travaille beaucoup, alors il est un peu fatigué.", "zh": "Hugo 工作很多，所以有點累。"},
+      {"text": "À la fin, la copine de Léa arrive et Léa doit partir.", "zh": "最後，Léa 的朋友到了，Léa 得走了。"}
+    ],
+    "lines": [
+      {"text": "Salut Léa ! Ça va ?", "zh": "嗨，Léa！妳好嗎？", "speaker": "A", "note": "A＝Hugo，B＝Léa，兩個朋友在路上遇到。Salut 是朋友之間用的，見面和道別都可以說。"},
+      {"text": "Salut Hugo ! Ça va, et toi ?", "zh": "嗨，Hugo！我很好，你呢？", "speaker": "B", "note": "Ça va 可以是問句，也可以是回答，差別只在語調。"},
+      {"text": "Ça va bien, merci. Tu fais quoi ici ?", "zh": "我很好，謝謝。妳在這裡做什麼？", "speaker": "A", "spoken": "疑問詞 quoi 放在動詞後面，是口語的問法。完整的問句是 Qu'est-ce que tu fais ici ?（這種問法也很常聽到）"},
+      {"text": "J'attends une copine. On va au cinéma.", "zh": "我在等一個朋友。我們要去看電影。", "speaker": "B", "note": "une copine＝女生朋友（口語）。on 在口語裡就是「我們」，動詞用 il 的那個形：on va。"},
+      {"text": "Ah, c'est sympa ! Vous allez voir quoi ?", "zh": "喔，真不錯！妳們要去看什麼？", "speaker": "A", "note": "sympa 是 sympathique 的口語短說法：不錯、人很好。和英文 sympathetic（有同情心的）意思不一樣。這裡的 vous 是「妳們」（Léa 和她朋友），不是客氣的「您」。"},
+      {"text": "Je sais pas encore. Et toi, quoi de neuf ?", "zh": "我還不知道。你呢，最近有什麼新鮮事？", "speaker": "B", "spoken": "完整的寫法是 Je ne sais pas encore。口語裡 ne 幾乎都不說；講快時 je sais 會黏成「chais」。", "note": "quoi de neuf ?＝有什麼新鮮事？"},
+      {"text": "Pas grand-chose. Je travaille beaucoup en ce moment.", "zh": "沒什麼特別的。我最近工作很多。", "speaker": "A", "spoken": "講快時 je 的 e 常常不念：je travaille 聽起來像「j'travaille」。", "note": "pas grand-chose＝沒什麼。en ce moment＝最近、這陣子。"},
+      {"text": "Ah bon ? T'es fatigué ?", "zh": "是喔？你累了嗎？", "speaker": "B", "spoken": "T'es 是 Tu es。口語裡 tu 在母音前面常常縮成 t'。", "note": "Ah bon ?＝是喔？真的嗎？"},
+      {"text": "Un peu, oui. Mais ça va.", "zh": "嗯，有一點。不過還好。", "speaker": "A"},
+      {"text": "Ah, voilà ma copine ! Bon, je dois y aller. À bientôt !", "zh": "啊，我朋友來了！好啦，我得走了。下次見！", "speaker": "B", "note": "voilà 在這裡是「…來了」。je dois y aller 是固定的說法：我得走了。"},
+      {"text": "À bientôt ! Bonne soirée !", "zh": "下次見！祝妳有個愉快的晚上！", "speaker": "A"}
+    ],
+    "keywords": ["Salut", "Ça va ?", "Tu fais quoi ?", "Je sais pas", "Quoi de neuf ?", "Je dois y aller", "À bientôt"],
+    "out": {
+      "title": "Easy French：French Greetings Every Beginner Should Learn（Super Easy French 199，約 11 分鐘）",
+      "url": "https://www.youtube.com/watch?v=ymPWksz-UUc",
+      "how": "給初學者的慢速法文；頻道說明寫著：影片附法文和英文字幕。不用看完，看三到五分鐘就好。"
+    },
+    "order": 1,
+    "addedOn": "2027-01-01",
+    "rev": 1,
+    "checkedOn": "2027-01-01"
+  },
+  {
+    "id": "tx002",
+    "type": "text",
+    "title": "在咖啡館",
+    "kind": "dialogue",
+    "level": 1,
+    "intro": [
+      {"text": "Une cliente entre dans un café.", "zh": "一位客人走進一家咖啡館。"},
+      {"text": "Elle veut un café et un croissant.", "zh": "她想要一杯咖啡和一個可頌。"},
+      {"text": "Mais il n'y a plus de croissants.", "zh": "可是可頌已經沒有了。"},
+      {"text": "Alors elle prend un pain au chocolat.", "zh": "所以她點了一個巧克力麵包。"},
+      {"text": "À la fin, elle paie par carte.", "zh": "最後，她刷卡付錢。"}
+    ],
+    "lines": [
+      {"text": "Bonjour ! Vous désirez ?", "zh": "您好！您要點什麼？", "speaker": "A", "note": "A＝店員，B＝客人，在櫃台點東西。對不認識的人用 vous。Vous désirez ?（您要什麼？）是店員的固定問法。"},
+      {"text": "Bonjour. Je vais prendre un café, s'il vous plaît.", "zh": "您好。我要一杯咖啡，麻煩您。", "speaker": "B", "spoken": "講快時 je 的 e 常常不念：je vais 聽起來像「j'vais」。", "note": "點東西最常聽到的說法：Je vais prendre…（我要…）。"},
+      {"text": "Un café. Et avec ça ?", "zh": "一杯咖啡。還要別的嗎？", "speaker": "A", "note": "Et avec ça ? 是店員的固定問法：還要什麼？"},
+      {"text": "Vous avez des croissants ?", "zh": "你們有可頌嗎？", "speaker": "B"},
+      {"text": "Ah non, désolé, y en a plus.", "zh": "啊，沒有，抱歉，賣完了。", "speaker": "A", "spoken": "完整的寫法是 il n'y en a plus。口語裡 il 和 ne 都不見了，只剩 y en a plus。這裡的 plus 不念 s；念出 s 的 plus 是「更多」。", "say": "Ah non, désolé, y en a plu."},
+      {"text": "Mais il y a des pains au chocolat.", "zh": "不過有巧克力麵包。", "speaker": "A", "note": "il y a＝有…。口語常常只說 y a。"},
+      {"text": "D'accord, un pain au chocolat alors.", "zh": "好，那就一個巧克力麵包。", "speaker": "B"},
+      {"text": "Ça marche. C'est tout ?", "zh": "沒問題。就這些嗎？", "speaker": "A", "note": "Ça marche＝好、沒問題（字面是「行得通」）。"},
+      {"text": "Oui, c'est tout. Ça fait combien ?", "zh": "對，就這些。總共多少錢？", "speaker": "B", "spoken": "疑問詞 combien 放在動詞後面，是口語的問法；也可以說 Combien ça fait ?"},
+      {"text": "Ça fait quatre euros cinquante.", "zh": "總共 4.50 歐元。", "speaker": "A"},
+      {"text": "D'accord. Je peux payer par carte ?", "zh": "好。我可以刷卡嗎？", "speaker": "B"},
+      {"text": "Bien sûr. Et voilà ! Merci, bonne journée !", "zh": "當然可以。好了！謝謝，祝您有個愉快的一天！", "speaker": "A", "note": "Et voilà＝好了、這是您的（把東西遞過去，或一件事做完時說）。"}
+    ],
+    "keywords": ["Je vais prendre…", "Et avec ça ?", "y en a plus", "il y a", "Ça marche", "Ça fait combien ?", "par carte"],
+    "out": {
+      "title": "Easy French：How to Order Coffee in a French Café（Super Easy French 75，約 5 分鐘）",
+      "url": "https://www.youtube.com/watch?v=MBK7K1Xw3Lc",
+      "how": "給初學者的慢速法文；頻道說明寫著：影片附法文和英文字幕。這支不長，可以整支看完。"
+    },
+    "order": 2,
+    "addedOn": "2027-01-01",
+    "rev": 1,
+    "checkedOn": "2027-01-01"
+  },
+  {
+    "id": "tx003",
+    "type": "text",
+    "title": "約時間",
+    "kind": "dialogue",
+    "level": 1,
+    "intro": [
+      {"text": "Hugo téléphone à Léa.", "zh": "Hugo 打電話給 Léa。"},
+      {"text": "Il veut boire un verre avec elle samedi.", "zh": "他想星期六和她去喝一杯。"},
+      {"text": "Léa finit le travail à dix-neuf heures trente.", "zh": "Léa 晚上七點半下班。", "say": "Léa finit le travail à 19 heures trente."},
+      {"text": "Alors ils se retrouvent à vingt heures, devant le métro.", "zh": "所以他們約晚上八點，在地鐵站前面碰面。"}
+    ],
+    "lines": [
+      {"text": "Allô, Léa ? C'est Hugo. Tu fais quoi samedi ?", "zh": "喂，Léa？我是 Hugo。妳星期六要做什麼？", "speaker": "A", "note": "A＝Hugo，B＝Léa，在講電話。Allô 只用在講電話的時候（打的人、接的人都會說）。"},
+      {"text": "Samedi ? Rien de spécial. Pourquoi ?", "zh": "星期六？沒什麼特別的事。怎麼了？", "speaker": "B", "note": "rien de spécial＝沒什麼特別的。"},
+      {"text": "On va boire un verre ? Vers dix-neuf heures ?", "zh": "我們去喝一杯好嗎？七點左右？", "speaker": "A", "say": "On va boire un verre ? Vers 19 heures ?", "note": "boire un verre＝喝一杯。vers＝大約（時間）。法國人常用二十四小時制：dix-neuf heures＝晚上七點。"},
+      {"text": "Dix-neuf heures, c'est un peu tôt. Je finis à dix-neuf heures trente.", "zh": "七點有點早。我七點半才下班。", "speaker": "B", "say": "19 heures, c'est un peu tôt. Je finis à 19 heures trente."},
+      {"text": "Pas de souci. Vingt heures, ça te va ?", "zh": "沒問題。八點，妳可以嗎？", "speaker": "A", "note": "pas de souci＝沒問題、不要緊。ça te va ?＝這樣你可以嗎？"},
+      {"text": "Oui, ça me va. On se retrouve où ?", "zh": "好，我可以。我們在哪裡碰面？", "speaker": "B", "spoken": "疑問詞 où 放在句尾，是口語的問法。完整的問句是 Où est-ce qu'on se retrouve ?（這種問法也很常聽到）"},
+      {"text": "Devant le métro, comme d'habitude ?", "zh": "地鐵站前面，跟平常一樣？", "speaker": "A", "note": "comme d'habitude＝跟平常一樣。"},
+      {"text": "Ça marche. Du coup, à samedi !", "zh": "沒問題。那就星期六見！", "speaker": "B", "note": "du coup＝所以、那麼。口語裡非常常用，常常只是用來接話。"},
+      {"text": "À samedi ! Bisous.", "zh": "星期六見！掰掰。", "speaker": "A", "note": "Bisous（字面是「親親」）是朋友、家人之間道別時說的。"}
+    ],
+    "keywords": ["Tu fais quoi samedi ?", "boire un verre", "Pas de souci", "ça te va ?", "On se retrouve où ?", "comme d'habitude", "Du coup"],
+    "out": {
+      "title": "Easy French：Slow French Conversation: Making Plans（Super Easy French 175，約 6 分鐘）",
+      "url": "https://www.youtube.com/watch?v=VidF6hKAiZo",
+      "how": "給初學者的慢速法文；頻道說明寫著：影片附法文和英文字幕。不用看完，看三到五分鐘就好。"
+    },
+    "order": 3,
+    "addedOn": "2027-01-01",
+    "rev": 1,
+    "checkedOn": "2027-01-01"
+  },
+  {
+    "id": "tx004",
+    "type": "text",
+    "title": "問路",
+    "kind": "dialogue",
+    "level": 1,
+    "intro": [
+      {"text": "Une touriste cherche la gare.", "zh": "一位觀光客在找火車站。"},
+      {"text": "Elle demande à un monsieur dans la rue.", "zh": "她問路上的一位先生。"},
+      {"text": "Il faut aller tout droit, puis tourner à gauche.", "zh": "要先直走，再左轉。"},
+      {"text": "Il y a un bus, mais à pied, c'est plus rapide.", "zh": "有公車，可是走路比較快。"},
+      {"text": "La gare est à cinq minutes à pied.", "zh": "火車站走路五分鐘就到。"}
+    ],
+    "lines": [
+      {"text": "Excusez-moi, monsieur. Je cherche la gare.", "zh": "不好意思，先生。我在找火車站。", "speaker": "A", "note": "A＝觀光客，B＝路人。"},
+      {"text": "La gare ? C'est pas loin. Vous allez tout droit.", "zh": "火車站？不遠。您直直走。", "speaker": "B", "spoken": "完整的寫法是 Ce n'est pas loin。口語裡 ne 不說；講很快時 c'est pas 會縮得更短，聽起來像「spa」。", "note": "tout droit＝直走。別和 à droite（右邊）弄混。droit 的 t 不念，droite 的 t 要念。"},
+      {"text": "Tout droit, d'accord. Et après ?", "zh": "直走，好。然後呢？", "speaker": "A"},
+      {"text": "Après, vous tournez à gauche, au feu.", "zh": "然後，您在紅綠燈那裡左轉。", "speaker": "B", "note": "le feu＝紅綠燈（字面是「火」）。"},
+      {"text": "À gauche au feu. Est-ce qu'il y a un bus ?", "zh": "紅綠燈左轉。有公車嗎？", "speaker": "A", "say": "À gauche au feu. Esse qu'il y a un bus ?", "note": "est-ce que 放在句子前面，就變成問句。它本身沒有意思。est-ce 念成一個音節「ès」，後面直接接 que：est-ce qu'il 聽起來是「ès-kil」。"},
+      {"text": "Oui, mais à pied, c'est plus rapide. C'est à cinq minutes.", "zh": "有，不過走路比較快。五分鐘就到。", "speaker": "B", "note": "à pied＝走路。這裡的 plus（比較）不念 s。"},
+      {"text": "Cinq minutes à pied ? Ah, super. Merci beaucoup, monsieur !", "zh": "走路五分鐘？喔，太好了。非常謝謝您，先生！", "speaker": "A"},
+      {"text": "Je vous en prie. Bonne journée !", "zh": "不客氣。祝您有個愉快的一天！", "speaker": "B", "note": "je vous en prie＝不客氣（客氣的說法）。比較隨意的說法是 de rien（對誰都可以說）。"}
+    ],
+    "keywords": ["Je cherche…", "C'est pas loin", "tout droit", "à gauche", "au feu", "à pied", "Je vous en prie"],
+    "out": {
+      "title": "Easy French：French for Beginners: Asking & Giving Directions（Super Easy French 147，約 9 分鐘）",
+      "url": "https://www.youtube.com/watch?v=ZKnn-l4mLLQ",
+      "how": "給初學者的慢速法文；頻道說明寫著：影片附法文和英文字幕。不用看完，看三到五分鐘就好。"
+    },
+    "order": 4,
+    "addedOn": "2027-01-01",
+    "rev": 1,
+    "checkedOn": "2027-01-01"
+  },
+  {
+    "id": "tx005",
+    "type": "text",
+    "title": "在家吃什麼",
+    "kind": "dialogue",
+    "level": 1,
+    "intro": [
+      {"text": "Emma et Paul sont à la maison et ils ont faim.", "zh": "Emma 和 Paul 在家，他們餓了。"},
+      {"text": "Dans le frigo, il y a des œufs, du fromage et une tomate.", "zh": "冰箱裡有蛋、起司和一顆番茄。"},
+      {"text": "Il y a aussi des pâtes, mais ils ont mangé des pâtes hier.", "zh": "也有義大利麵，可是他們昨天才吃過。"},
+      {"text": "Alors ils commandent une pizza.", "zh": "所以他們訂了一個披薩。"}
+    ],
+    "lines": [
+      {"text": "J'ai faim. On mange quoi ce soir ?", "zh": "我餓了。今晚吃什麼？", "speaker": "A", "note": "A＝Paul，B＝Emma，在家裡。「餓」是 avoir faim：J'ai faim（字面是「我有餓」）。"},
+      {"text": "Je sais pas. Y a quoi dans le frigo ?", "zh": "我不知道。冰箱裡有什麼？", "speaker": "B", "spoken": "Je sais pas 完整的寫法是 Je ne sais pas。Y a 是 il y a 的口語說法：完整的問句是 Qu'est-ce qu'il y a dans le frigo ?", "note": "le frigo＝冰箱（口語的說法；正式是 réfrigérateur）。"},
+      {"text": "Attends, je regarde. Y a des œufs, du fromage et une tomate.", "zh": "等一下，我看看。有蛋、起司和一顆番茄。", "speaker": "A", "spoken": "Y a 是 il y a：完整的寫法是 Il y a des œufs, du fromage et une tomate。", "note": "œufs（蛋，複數）的 f 和 s 都不念，聽起來只有一個母音。"},
+      {"text": "C'est tout ? Y a pas de pâtes ?", "zh": "就這樣？沒有義大利麵嗎？", "speaker": "B", "spoken": "完整的寫法是 Il n'y a pas de pâtes ?"},
+      {"text": "Si, y a des pâtes. On fait des pâtes au fromage ?", "zh": "有啊，有義大利麵。我們煮起司義大利麵好嗎？", "speaker": "A", "spoken": "完整的寫法是 Si, il y a des pâtes。", "note": "Si 用來回答否定的問句：「有啊」「會啊」。"},
+      {"text": "Bof. On a mangé ça hier.", "zh": "嗯…不太想。我們昨天才吃過。", "speaker": "B", "note": "Bof 表示沒興趣、不怎麼樣。on a mangé＝我們吃了（過去的事）。"},
+      {"text": "Bon, alors on commande une pizza ?", "zh": "好吧，那我們訂披薩？", "speaker": "A"},
+      {"text": "Ah oui, bonne idée ! J'ai trop faim.", "zh": "喔好啊，好主意！我好餓。", "speaker": "B", "note": "trop 本來是「太…」，口語裡常常只是「很、超」。"},
+      {"text": "Tu veux quoi comme pizza ?", "zh": "妳要什麼口味的披薩？", "speaker": "A", "note": "quoi comme…＝哪一種…。"},
+      {"text": "Comme tu veux. Ça m'est égal.", "zh": "隨你。我都可以。", "speaker": "B", "note": "ça m'est égal＝我都可以、無所謂。"}
+    ],
+    "keywords": ["J'ai faim", "On mange quoi ?", "Y a quoi ?", "dans le frigo", "Bof", "bonne idée", "Ça m'est égal"],
+    "out": {
+      "title": "Easy French：Making French Pancakes in Slow French（Super Easy French 172，約 11 分鐘）",
+      "url": "https://www.youtube.com/watch?v=GgrP95Y29Cs",
+      "how": "給初學者的慢速法文；頻道說明寫著：影片附法文和英文字幕。不用看完，看三到五分鐘就好。"
+    },
+    "order": 5,
+    "addedOn": "2027-01-01",
+    "rev": 1,
+    "checkedOn": "2027-01-01"
+  },
+  {
+    "id": "tx006",
+    "type": "text",
+    "title": "抱怨和安慰",
+    "kind": "dialogue",
+    "level": 1,
+    "intro": [
+      {"text": "Léa passe une mauvaise journée.", "zh": "Léa 今天過得很不順。"},
+      {"text": "Elle a raté son train et elle est arrivée en retard au travail.", "zh": "她沒趕上火車，上班遲到了。"},
+      {"text": "Hugo lui dit que ce n'est pas grave.", "zh": "Hugo 跟她說沒關係。"},
+      {"text": "Mais elle a aussi oublié son téléphone à la maison.", "zh": "可是她還把手機忘在家裡。"},
+      {"text": "À la fin, ils vont boire un café.", "zh": "最後，他們去喝咖啡。"}
+    ],
+    "lines": [
+      {"text": "Ça va pas ? T'as l'air fatiguée.", "zh": "妳怎麼了？妳看起來很累。", "speaker": "A", "spoken": "完整的寫法是 Ça ne va pas ? Tu as l'air fatiguée。口語裡 ne 不說，tu as 縮成 t'as。", "note": "A＝Hugo，B＝Léa。avoir l'air＝看起來。fatiguée 多一個 e 是因為在說女生，念起來一樣。"},
+      {"text": "J'en ai marre. J'ai raté mon train ce matin.", "zh": "我受夠了。我今天早上沒趕上火車。", "speaker": "B", "note": "j'en ai marre＝我受夠了（口語）。rater＝錯過、沒趕上。"},
+      {"text": "Ah mince ! T'es arrivée en retard ?", "zh": "啊，糟糕！妳遲到了嗎？", "speaker": "A", "spoken": "T'es 是 Tu es。", "note": "mince 是很輕的「糟糕」。en retard＝遲到。"},
+      {"text": "Oui, une heure de retard. Mon chef était pas très content.", "zh": "對，晚了一個小時。我主管不太高興。", "speaker": "B", "spoken": "完整的寫法是 Mon chef n'était pas très content。", "note": "chef 在這裡是主管，不是廚師。content＝高興、滿意。"},
+      {"text": "C'est pas grave. Ça arrive à tout le monde.", "zh": "沒關係。每個人都會遇到。", "speaker": "A", "spoken": "完整的寫法是 Ce n'est pas grave。", "note": "tout le monde＝每個人、大家。"},
+      {"text": "Et en plus, j'ai oublié mon téléphone à la maison.", "zh": "而且，我還把手機忘在家裡。", "speaker": "B", "note": "en plus＝而且、更糟的是。這裡的 plus 要念出 s。"},
+      {"text": "Oh là là, c'est pas ton jour !", "zh": "天啊，妳今天真倒楣！", "speaker": "A", "spoken": "完整的寫法是 Ce n'est pas ton jour。", "note": "c'est pas ton jour 字面是「今天不是你的日子」。Oh là là 表示驚訝、傻眼或同情，多半是遇到麻煩的時候說；和英文裡 ooh la la 的意思不一樣。"},
+      {"text": "Non, vraiment pas.", "zh": "對啊，真的。", "speaker": "B", "note": "Non 在這裡是同意對方的否定句（c'est pas ton jour），中文會說「對」。"},
+      {"text": "Allez, t'inquiète pas. Demain, ça ira mieux.", "zh": "好啦，別擔心。明天會好一點的。", "speaker": "A", "spoken": "完整的寫法是 Ne t'inquiète pas。口語裡常常更短，只說 T'inquiète。", "note": "ça ira mieux＝會好一點（ira 是 aller 的未來式）。"},
+      {"text": "T'es gentil. Merci.", "zh": "你人真好。謝謝。", "speaker": "B", "spoken": "T'es 是 Tu es。"},
+      {"text": "On va boire un café ? Allez, on y va !", "zh": "我們去喝杯咖啡？走吧！", "speaker": "A", "note": "on y va＝走吧、出發。"}
+    ],
+    "keywords": ["J'en ai marre", "j'ai raté", "en retard", "C'est pas grave", "Oh là là", "T'inquiète pas", "On y va"],
+    "out": {
+      "title": "Easy Languages：Feeling bad and recovering（Super Easy French 59，約 3 分鐘）",
+      "url": "https://www.youtube.com/watch?v=MMaaxi85n1M",
+      "how": "給初學者的慢速法文；頻道說明寫著：影片附法文和英文字幕。這支不長，可以整支看完。"
+    },
+    "order": 6,
+    "addedOn": "2027-01-01",
+    "rev": 1,
+    "checkedOn": "2027-01-01"
+  }
+]

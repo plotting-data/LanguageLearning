@@ -2,8 +2,11 @@ import { shuffle, type Rng } from './rng';
 import { isDue } from './srs';
 import { stateKey, type Axis, type Day, type DrillId, type ItemId, type ItemState, type Status } from './types';
 
-/** 一輪的題數上限，也是每日建議量。 */
+/** 一輪的題數上限，也是每日建議量。語言包沒有另外設的話就是這個。 */
 export const ROUND_SIZE = 10;
+
+/** 語言包可以另外設一輪的上限（pack.json 的 review.size），最多到這裡。 */
+export const ROUND_MAX = 20;
 
 /** 今天的複習一輪最多幾題沒練過的。 */
 export const NEW_PER_ROUND = 3;
@@ -30,7 +33,9 @@ export interface PlanRoundInput {
   states: ReadonlyMap<string, ItemState>;
   today: Day;
   rng: Rng;
-  /** 預設 10，也是上限。 */
+  /** 這個語言包一輪最多幾題（pack.json 的 review.size）。沒給就是 ROUND_SIZE。 */
+  limit?: number;
+  /** 這一輪要幾題。沒給就是上限；給得比上限多也不會超過。 */
   size?: number;
   /** 只重測錯題：把候選限制在這些項目。 */
   only?: ReadonlySet<ItemId>;
@@ -58,11 +63,12 @@ function uniqueByItem(list: readonly Candidate[]): Candidate[] {
  *   第 2 和第 4 合起來最多 newLimit 題。
  * - scope：到期的先出，再來是沒練過的，最後依「最久沒出」排。
  *   這樣排就等於「範圍內每題各出一次才重複」，跨回合也成立。
- * - 上限 10，一輪內同一題不重複。
+ * - 上限 10（語言包可以另外設），一輪內同一題不重複。
  * - 照類型輪流發，相鄰兩題盡量不同類型。
  */
 export function planRound(input: PlanRoundInput): Candidate[] {
-  const size = Math.max(0, Math.min(input.size ?? ROUND_SIZE, ROUND_SIZE));
+  const limit = Math.max(1, Math.min(input.limit ?? ROUND_SIZE, ROUND_MAX));
+  const size = Math.max(0, Math.min(input.size ?? limit, limit));
   const { states, today, rng, only } = input;
   const stateOf = (c: Candidate) => states.get(stateKey(c.itemId, c.axis));
 

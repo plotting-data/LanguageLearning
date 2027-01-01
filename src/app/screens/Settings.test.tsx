@@ -69,9 +69,12 @@ describe('設定：語音', () => {
   it('voice 清單晚一點才來：來了就出現', async () => {
     const services = makeServices({ voices: [] });
     await shown(services);
-    expect(await screen.findByText(/正在讀取這台裝置的語音/)).toBeTruthy();
+    // 有語言包的語言各一列（德文、法文），都還在等清單。
+    expect(await screen.findAllByText(/正在讀取這台裝置的語音/)).toHaveLength(2);
     services.speech.setVoices([{ name: 'Anna', lang: 'de-DE' }], true);
+    // 只有德文的語音：德文那一列出現選單，法文那一列說這台裝置沒有法文語音。
     await waitFor(() => expect(screen.getByRole('combobox')).toBeTruthy());
+    expect(await screen.findByText(/這台裝置沒有法文語音/)).toBeTruthy();
     await waitFor(async () => expect((await services.storage.getSettings()).voices.de).toBe('uri:Anna'));
   });
 

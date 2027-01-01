@@ -4,17 +4,20 @@ import type { TextItem } from '../../content/schema/shared';
 import { toDay } from '../../core/day';
 import type { PathStage } from '../../core/reading';
 import type { LangId } from '../../core/types';
-import { SayStep, TextPath } from '../../views/TextPath';
+import { OutStep, SayStep, TextPath } from '../../views/TextPath';
 import { useApp } from '../context';
 import { useForeground, useLoad } from '../hooks';
 import { hashFor } from '../router';
-import { recordSaid, recordSeen } from '../services/reading';
+import { recordOut, recordSaid, recordSeen } from '../services/reading';
 import { loadLangToday, type LangToday } from '../services/today';
 import { useSpeaker } from '../speaker';
 import { useGloss } from './Texts';
 import { ViewPending, ViewShell } from './ViewShell';
 
-// 今天的路的第二、三步：聽讀今天這一篇、說一句，然後是結束畫面。
+// 今天的路的第二、三步：聽讀今天這一篇、說一句（或去看一段），然後是結束畫面。
+//
+// 第三步是哪一種、聽讀要不要開口，看這個語言的主模式（services/today.ts 的 plan）：
+// 德文是說一句；聽和讀為主的語言（法文）是站外的那一步，聽讀也都不用開口。
 //
 // 現在該顯示哪一步，全部從讀聽紀錄推導（src/core/reading.ts 的 pickToday），
 // 所以中途離開再回來，會接在還沒做的那一步。
@@ -40,6 +43,22 @@ const NEXT_NOTE: Record<PathStage, string> = {
   again: '大約一週後，會請你重述這一篇。',
   retell: '這一篇重述過了。',
 };
+
+// 聽和讀為主的語言：不用開口，第三次是再聽一遍。
+const QUIET_STAGE_NOTE: Record<PathStage, string> = {
+  first: STAGE_NOTE.first,
+  again: STAGE_NOTE.again,
+  retell: '第三次：不看字再聽一遍，說說大意，再對照原文。',
+};
+
+const QUIET_NEXT_NOTE: Record<PathStage, string> = {
+  first: NEXT_NOTE.first,
+  again: '大約一週後，會再聽一次這一篇，看還聽得懂多少。',
+  retell: '這一篇聽過三次了。',
+};
+
+/** 文章和語言包都沒有寫要去看什麼的時候用這一句。 */
+const DEFAULT_OUT = { title: '找一段這個語言的影片，看三到五分鐘。' };
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -81,8 +100,10 @@ export function TodayScreen({ lang }: { lang: LangId }) {
   }, []);
 
   if (loaded.status !== 'ready') return <ViewPending lang={lang} title={TITLE} state={loaded} />;
-  const { texts, text } = loaded.value;
+  const { texts, text, plan } = loaded.value;
   const langName = loaded.value.pack.def.name;
+  const stageNote = plan.produce ? STAGE_NOTE : QUIET_STAGE_NOTE;
+  const nextNote = plan.produce ? NEXT_NOTE : QUIET_NEXT_NOTE;
   const find = (id: string): TextItem | undefined => texts.find((t) => t.id === id);
 
   const shell = (title: string, body: ComponentChildren) => (
@@ -114,12 +135,13 @@ export function TodayScreen({ lang }: { lang: LangId }) {
     return shell(
       before.title,
       <>
-        <p class="view-note">先把上次那一篇重述一次，再開今天這一篇。</p>
+        <p class="view-note">{plan.produce ? '先把上次那一篇重述一次，再開今天這一篇。' : '先把上次那一篇再聽一次，再開今天這一篇。'}</p>
         <TextPath
           key={`${before.id}:retell`}
           lang={lang}
           text={before}
           stage="retell"
+          produce={plan.produce}
           gloss={gloss}
           onLookup={onLookup}
           onSpeak={speaker.speak}
@@ -135,12 +157,13 @@ export function TodayScreen({ lang }: { lang: LangId }) {
     return shell(
       mainText.title,
       <>
-        <p class="view-note">{STAGE_NOTE[main.stage]}</p>
+        <p class="view-note">{main.stage === 'first' && mainText.intro !== undefined ? '第一次：先讀大意，再聽、讀、再聽。' : stageNote[main.stage]}</p>
         <TextPath
           key={`${mainText.id}:${main.stage}`}
           lang={lang}
           text={mainText}
           stage={main.stage}
+          produce={plan.produce}
           gloss={gloss}
           onLookup={onLookup}
           onSpeak={speaker.speak}
@@ -152,7 +175,7 @@ export function TodayScreen({ lang }: { lang: LangId }) {
     );
   }
 
-  if (!main.said) {
+  if (plan.third === 'say' && !main.said) {
     return shell(
       '說一句',
       <SayStep
@@ -164,15 +187,30 @@ export function TodayScreen({ lang }: { lang: LangId }) {
     );
   }
 
+  // 站外的那一步：這一篇自己配的；沒有就用語言包寫的那一句。
+  if (plan.third === 'out' && main.out !== true) {
+    return shell(
+      '去看一段',
+      <OutStep
+        out={mainText.out ?? loaded.value.pack.meta.out ?? DEFAULT_OUT}
+        stage={main.stage}
+        langName={langName}
+        onDone={() => save(recordOut(storage, clock, lang, mainText.id, today, main.stage))}
+      />,
+    );
+  }
+
   // 走完了：一個結束畫面，不再給更多選項。
   // 直接從別的地方進來、今天的複習還沒做的話，唯一的按鈕是去做複習。
   const reviewLeft = loaded.value.path.steps[0]?.done === false;
   return shell(
     reviewLeft ? '聽讀做完了' : '今天做完了',
     <>
-      <p class="notice good">{reviewLeft ? '今天這一篇聽讀完了，也說了一句。' : '今天做完了。'}</p>
+      <p class="notice good">
+        {!reviewLeft ? '今天做完了。' : plan.third === 'out' ? '今天這一篇聽讀完了，也去看了一段。' : '今天這一篇聽讀完了，也說了一句。'}
+      </p>
       <p class="view-note">
-        聽讀的是「{mainText.title}」。{NEXT_NOTE[main.stage]}
+        聽讀的是「{mainText.title}」。{nextNote[main.stage]}
       </p>
       {reviewLeft ? (
         <a class="btn pri" href={hashFor([lang, 'round'], { src: 'due', path: '1' })}>

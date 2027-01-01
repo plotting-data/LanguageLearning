@@ -51,8 +51,8 @@ export interface DrillLogic<I extends ItemBase = ItemBase, P = unknown, R = unkn
   itemType: string;
   label: string;
   axis: Axis;
-  /** type 打字；arrange 排字塊（不用鍵盤）；speak 說出來（也可以打）。 */
-  input: 'type' | 'arrange' | 'speak';
+  /** type 打字；arrange 排字塊（不用鍵盤）；speak 說出來（也可以打）；tap 只用按的（不用鍵盤）。 */
+  input: 'type' | 'arrange' | 'speak' | 'tap';
   /**
    * 自評：使用者先看答案，再自己按對或錯。
    * 答案在作答前就看過了，所以引擎寫完紀錄直接到下一題，不再停在回饋。
@@ -63,7 +63,10 @@ export interface DrillLogic<I extends ItemBase = ItemBase, P = unknown, R = unkn
   /** 把一個項目變成一題。隨機性只能來自 ctx.rng。 */
   build(item: I, ctx: BuildContext<M>): Question<P>;
   judge(q: Question<P>, response: R): Verdict;
-  /** 要念的字；null 是不念。只回字串，不發聲。 */
+  /**
+   * 要念的字；null 是不念。只回字串，不發聲。
+   * prompt 回的不是 null，就表示這一題的題目是聲音（先播音再作答）：引擎負責播，見 docs/ARCHITECTURE.md 第 7 節。
+   */
   say(q: Question<P>, when: 'prompt' | 'answer'): string | null;
   /** 結算列顯示的題目與答案。 */
   summarize(q: Question<P>): { prompt: string; answer: string };

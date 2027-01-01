@@ -1,12 +1,15 @@
 // 使用者資料與 drill 的共用型別。這個檔不依賴任何其他模組。
 
-export const LANG_IDS = ['de', 'es', 'en', 'ja'] as const;
+export const LANG_IDS = ['de', 'es', 'en', 'ja', 'fr'] as const;
 export type LangId = (typeof LANG_IDS)[number];
 
 /** 本地日期 YYYY-MM-DD。一天的分界是本地半夜。 */
 export type Day = string;
 
-/** 德文全是 say；read 留給 Phase 3 的「看懂／會說」兩軸。 */
+/**
+ * 一個項目練的是哪一邊。say：要會用（打得出來、說得出來）。read：聽得懂、看得懂就好。
+ * 德文全是 say；法文的小句子是 read。兩軸的狀態分開記。
+ */
 export type Axis = 'say' | 'read';
 
 export type ItemId = string;

@@ -1,7 +1,8 @@
 import type { ComponentType } from 'preact';
 import type { PackMeta } from '../content/schema/shared';
 import type { DrillLogic, Question, Verdict } from '../core/drill';
-import type { LexEntry } from '../core/gloss';
+import type { GlossRules, LexEntry } from '../core/gloss';
+import type { MainMode } from '../core/path';
 import type { Day, ItemBase, LangId } from '../core/types';
 
 // Drill 加上畫面的完整形狀，以及語言包的定義。
@@ -21,6 +22,17 @@ export interface DrillViewProps<P = unknown, R = unknown> {
    * 練習自己不碰語音。
    */
   onReveal?(): void;
+  /**
+   * 先播音再作答的練習用：播這一題的聲音（say(q, 'prompt') 回的那一句）。
+   * 要在點擊的同步呼叫裡叫，引擎才能在同一個呼叫裡發聲。練習自己不碰語音。
+   * 回 false 表示這一次沒有念出去（這台裝置沒有這個語言的語音）：畫面不要當成聽過了。
+   */
+  onListen?(): boolean | void;
+  /**
+   * 這一題的聲音引擎已經播過了：上一題按完的那一下，引擎接著播了這一題。
+   * 一輪的第一題不會是 true（每次載入後的第一句一定要自己按）。
+   */
+  promptPlayed?: boolean | undefined;
 }
 
 /**
@@ -47,8 +59,8 @@ export interface SpeechHints {
   sample: string;
 }
 
-/** 這個語言主要練哪種模式（LEARNING.md 的「轉移」）。 */
-export type MainMode = 'type' | 'speak' | 'listen' | 'read';
+/** 這個語言主要練哪種模式（LEARNING.md 的「轉移」）。它怎麼排三步在 src/core/path.ts。 */
+export type { MainMode };
 
 export interface LangPack {
   id: LangId;
@@ -64,6 +76,13 @@ export interface LangPack {
   lexicon?(itemsOf: (type: string) => readonly ItemBase[]): LexEntry[];
   /** lexicon 會讀哪幾種內容。沒有練習在用的型態（基礎字表）要列在這裡，app 才會先把它載進來。 */
   lexiconTypes?: readonly string[];
+  /** 查字的規則：整個字對不到時要不要拆開查（法文的 j'ai）。沒寫就只查整個字。 */
+  glossRules?: GlossRules;
+  /**
+   * 文章清單要不要標可理解度。false 是不標：詞條只是「點得到註解的字」，
+   * 不能當成「已經會的字」（法文還在初級，名詞、動詞都收在字表裡）。沒寫就是標。
+   */
+  coverage?: false;
   /** Phase 3：這個項目今天能不能出（英文「只練教過的」）。沒有就是全部能出。 */
   gate?(item: ItemBase, today: Day): boolean;
 }

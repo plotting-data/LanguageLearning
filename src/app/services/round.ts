@@ -1,7 +1,10 @@
 import { toDay, type Clock } from '../../core/day';
 import type { Question, Scope, Verdict, Where } from '../../core/drill';
+import { pathPlan } from '../../core/path';
 import { PLAN_STATE_ID, PLAN_STATE_KIND, currentSegmentIndex, readPlanProgress, segmentScopes } from '../../core/plan';
 import {
+  NEW_PER_ROUND,
+  ROUND_SIZE,
   effectiveOk,
   finalResults,
   isRoundComplete,
@@ -87,9 +90,22 @@ export function candidatesFor(pack: LoadedPack, drill: Drill, today: string, whe
     .map((item) => ({ itemId: item.id, drill: drill.id, axis: drill.axis }));
 }
 
-/** 這個語言全部可以出的題（今天的複習從這裡面挑到期的）。 */
+/**
+ * 這個語言全部可以出的題（今天的複習從這裡面挑到期的）。
+ *
+ * 主模式那一軸的練習排前面（src/core/path.ts）：同一個項目有兩種出法時（要會用的、聽得懂就好的），
+ * 取題只留第一個，所以今天的複習出的是主模式那一種。同一軸的練習維持語言包列的順序，
+ * 所以每種內容只有一個練習的語言（德文）完全不受影響。
+ */
 export function allCandidates(pack: LoadedPack, today: string): Candidate[] {
-  return pack.def.drills.flatMap((drill) => candidatesFor(pack, drill, today));
+  const main = pathPlan(pack.def.mainMode).axis;
+  const drills = [...pack.def.drills].sort((a, b) => Number(a.axis !== main) - Number(b.axis !== main));
+  return drills.flatMap((drill) => candidatesFor(pack, drill, today));
+}
+
+/** 這個語言一輪最多幾題、一輪最多幾題新的：pack.json 的 review，沒寫就是 10 和 3。 */
+export function roundLimits(pack: LoadedPack): { size: number; newPerRound: number } {
+  return { size: pack.meta.review?.size ?? ROUND_SIZE, newPerRound: pack.meta.review?.newPerRound ?? NEW_PER_ROUND };
 }
 
 /** 週計畫目前這一段的範圍：今天的複習還有位置時，從這裡挑沒練過的加進來（一輪最多 3 題新的）。 */
@@ -274,6 +290,7 @@ export async function prepareRound(deps: RoundDeps, pack: LoadedPack, request: R
   let picked: Candidate[];
   let source: RoundSource;
   let label: string;
+  const limits = roundLimits(pack);
 
   if (request.kind === 'due') {
     source = 'due';
@@ -283,6 +300,8 @@ export async function prepareRound(deps: RoundDeps, pack: LoadedPack, request: R
       candidates: allCandidates(pack, today),
       core: pack.meta.core?.ids ?? [],
       fill: await fillCandidates(deps.storage, pack, today),
+      newLimit: limits.newPerRound,
+      limit: limits.size,
       states,
       today,
       rng: deps.rng,
@@ -295,6 +314,7 @@ export async function prepareRound(deps: RoundDeps, pack: LoadedPack, request: R
     picked = planRound({
       mode: 'scope',
       candidates: candidatesFor(pack, drill, today, request.scope.where, request.scope.ids),
+      limit: limits.size,
       states,
       today,
       rng: deps.rng,
@@ -305,6 +325,7 @@ export async function prepareRound(deps: RoundDeps, pack: LoadedPack, request: R
     picked = planRound({
       mode: 'scope',
       candidates: request.items.map((i) => ({ itemId: i.question.itemId, drill: i.drill.id, axis: i.question.axis })),
+      limit: limits.size,
       states,
       today,
       rng: deps.rng,
@@ -331,11 +352,14 @@ export async function prepareRound(deps: RoundDeps, pack: LoadedPack, request: R
  */
 export async function countDueRound(storage: StorageAdapter, pack: LoadedPack, today: string): Promise<number> {
   const states = new Map((await storage.getItemStates(pack.def.id)).map((s) => [stateKey(s.itemId, s.axis), s]));
+  const limits = roundLimits(pack);
   return planRound({
     mode: 'due',
     candidates: allCandidates(pack, today),
     core: pack.meta.core?.ids ?? [],
     fill: await fillCandidates(storage, pack, today),
+    newLimit: limits.newPerRound,
+    limit: limits.size,
     states,
     today,
     rng: seededRng(1),

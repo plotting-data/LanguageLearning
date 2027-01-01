@@ -187,7 +187,7 @@ describe('模組邊界', () => {
       }
       expect(read(file), file).not.toMatch(/indexedDB|speechSynthesis|SpeechSynthesisUtterance|localStorage/);
       // 檢視不分語言：內容是哪個語言由 lang 傳進來。
-      expect(read(file), file).not.toMatch(/lang="(de|es|en|ja)"/);
+      expect(read(file), file).not.toMatch(/lang="(de|es|en|ja|fr)"/);
     }
   });
 
@@ -313,6 +313,11 @@ describe('硬規則', () => {
       if (file !== 'src/core/rng.ts') expect(text, file).not.toMatch(/Math\.random/);
       if (file !== 'src/core/day.ts') expect(text, file).not.toMatch(/new Date\(\s*\)/);
     }
+  });
+
+  // src/ 底下的程式在這裡擋；站裡獨立的靜態頁（public/ 底下）由 scripts/site-pages.test.ts 擋同一件事。
+  it('執行期的程式不用 regex 的 lookbehind：舊一點的 iPhone（iOS 16.4 之前）不認得，整個站會載不起來', () => {
+    for (const file of FILES) expect(strip(read(file)), file).not.toMatch(/\(\?<[=!]/);
   });
 
   it('沒有 streak、XP、排行這類東西', () => {

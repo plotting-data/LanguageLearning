@@ -134,17 +134,3 @@
 .sentence-answer {
   font-size: 22px;
 }
-
-.btn.rate-bad {
-  border-color: var(--weak);
-  color: var(--weak);
-  background: var(--weak-soft);
-  font-weight: 600;
-}
-
-.btn.rate-ok {
-  border-color: var(--known);
-  color: var(--known);
-  background: var(--known-soft);
-  font-weight: 600;
-}
