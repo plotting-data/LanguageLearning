@@ -53,7 +53,7 @@ export async function loadGlossIndex(content: ContentService, lang: LangId): Pro
       if (result.status === 'fulfilled') byType.set(type, result.value);
       else complete = false;
     });
-    return { index: buildGlossIndex(lexicon((type) => byType.get(type) ?? pack.itemsOf(type))), complete };
+    return { index: buildGlossIndex(lexicon((type) => byType.get(type) ?? pack.itemsOf(type)), pack.def.glossRules), complete };
   })();
   byLang.set(lang, { pack, index: pending });
   // 失敗的、不完整的不留在快取裡，下次才會重試（語言包沒有詞條的那種每次都重建，但它是空的，不花力氣）。
@@ -72,6 +72,7 @@ export async function loadGlossIndex(content: ContentService, lang: LangId): Pro
  * 這個語言每一篇文章的可理解度。鍵是文章的 id。
  * 已會字集從三樣東西推導：點字紀錄、讀聽紀錄、每題的狀態。一開始都沒有也算得出來。
  * 詞條不完整（見 LexIndex）就沒有結果：這時候算出來的會把常用字都當成新字，寧可不標。
+ * 語言包說不標（LangPack.coverage 是 false）也沒有結果：它的詞條不能當成「已經會的字」。
  */
 export async function loadCoverage(
   deps: { storage: StorageAdapter; content: ContentService },
@@ -86,7 +87,7 @@ export async function loadCoverage(
     storage.getPackState(lang, GLOSS_LOG_KIND, GLOSS_LOG_ID),
     storage.getItemStates(lang),
   ]);
-  if (!lex.complete) return undefined;
+  if (!lex.complete || pack.def.coverage === false) return undefined;
   const read = new Map<string, readonly Day[]>();
   for (const [id, log] of logs) read.set(id, readDays(log));
   return coverageOf({

@@ -51,7 +51,7 @@ describe('匯入檔的驗證', () => {
 
   it('不認得的語言會被擋', async () => {
     const file = await validFile();
-    const bad = { ...file, data: { ...file.data, attempts: [{ ...attempt('a1'), lang: 'fr' }] } };
+    const bad = { ...file, data: { ...file.data, attempts: [{ ...attempt('a1'), lang: 'xx' }] } };
     expect(parseExportFile(bad)).toMatchObject({ ok: false, reason: 'invalid' });
   });
 

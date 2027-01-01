@@ -1,8 +1,9 @@
 import type { TextItem } from '../../content/schema/shared';
 import { dayPath, type DayPath } from '../../core/daily';
 import { diffDays, toDay, weekDays, type Clock } from '../../core/day';
+import { pathPlan, type PathPlan } from '../../core/path';
 import { countSeenSince, pickToday, seenDays, type TextLog, type TodayText } from '../../core/reading';
-import { isScheduleUnset, suggestFor, type Schedule, type Suggestion } from '../../core/schedule';
+import { isScheduleUnset, scheduledLangs, suggestFor, type Schedule, type Suggestion } from '../../core/schedule';
 import type { Day, LangId } from '../../core/types';
 import { LANGS, hasLangPack, langName } from '../../packs/registry';
 import type { StorageAdapter } from '../../storage/adapter';
@@ -30,6 +31,11 @@ export interface LangRow {
   daysSince: number | undefined;
   /** 舊頁面的網址。有語言包、或還沒貼，就沒有。 */
   oldPage: string | undefined;
+  /**
+   * 現在主要在練的：週表上排到的語言（有彈性日就加上彈性日做的那個）。
+   * 首頁只列這幾個，其他的收在「其他語言」裡，點了才展開。
+   */
+  main: boolean;
 }
 
 export interface WeekCell {
@@ -111,6 +117,7 @@ export async function loadHome(deps: { storage: StorageAdapter; clock: Clock }):
 
   // 幾天沒碰：作答、今天碰過、讀聽紀錄，取最晚的那一天。
   const last = await storage.lastActivity();
+  const mainLangs = scheduledLangs(schedule);
   const rows: LangRow[] = LANGS.map(({ id, name }) => {
     const candidates = [activeToday.has(id) ? today : undefined, last[id], lastSeen[id]].filter((d): d is Day => d !== undefined);
     const lastDay = candidates.sort().at(-1);
@@ -121,6 +128,7 @@ export async function loadHome(deps: { storage: StorageAdapter; clock: Clock }):
       hasPack: packed,
       daysSince: lastDay === undefined ? undefined : Math.max(0, diffDays(lastDay, today)),
       oldPage: packed ? undefined : safeOldPage(settings.oldPages[id]),
+      main: mainLangs.has(id),
     };
   });
 
@@ -150,6 +158,8 @@ export interface LangToday {
   reviewedToday: boolean;
   /** 今天這一篇。這個語言沒有文章就沒有。 */
   text: TodayText | undefined;
+  /** 這個語言的三步怎麼排：第三步是說一句還是去看一段、聽讀要不要開口（看語言包的主模式）。 */
+  plan: PathPlan;
   path: DayPath;
 }
 
@@ -176,11 +186,13 @@ export async function loadLangToday(
   // pack.lead：這週的對話（不公開那一包帶的），要開新的一篇時先開它。
   const picked = texts.length > 0 ? pickToday(texts, logs, day, pack.lead) : {};
   const text = picked.main ? picked : undefined;
+  const plan = pathPlan(pack.def.mainMode);
   const path = dayPath({
     flex,
     reviewedToday,
     reviewCount,
-    ...(text?.main ? { text: { done: text.main.done, said: text.main.said } } : {}),
+    third: plan.third,
+    ...(text?.main ? { text: { done: text.main.done, said: text.main.said, out: text.main.out === true } } : {}),
   });
-  return { pack, texts, logs, reviewCount, reviewedToday, text, path };
+  return { pack, texts, logs, reviewCount, reviewedToday, text, plan, path };
 }

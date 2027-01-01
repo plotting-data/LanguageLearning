@@ -17,8 +17,14 @@ export interface VoiceInfo {
 export interface SpeakOptions {
   /** 例如 de-DE。 */
   locale: string;
-  /** 指定 voice（VoiceInfo.uri）。沒給或裝置上沒有，就讓瀏覽器依語言挑。 */
+  /** 指定 voice（VoiceInfo.uri）。沒給或裝置上沒有，就照 hints 挑；沒有 hints 就用這個語言的第一個。 */
   voiceUri?: string | undefined;
+  /**
+   * 指定的 voice 不能用時，照名字挑一個（和猜預設 voice 是同一套）。
+   * 預設的 voice 是清單載入之後才猜、才存進設定的；在那之前念的第一句也要挑對，
+   * 不然會落到清單的第一個，蘋果裝置上那常常是很機械的聲音。
+   */
+  hints?: Pick<VoiceHints, 'prefer' | 'avoid'> | undefined;
   /** 0.75／1／1.25。 */
   rate: number;
   /** 這一句開始念了。連播時用來標出念到哪一行。 */
@@ -171,8 +177,9 @@ export function createTts(env: SpeechEnv): Tts {
     const utterance = createUtterance(content);
     utterance.lang = options.locale;
     utterance.rate = options.rate;
-    // 指定的 voice 要是這個語言的才用；不然用這個語言的第一個。
-    const chosen = candidates.find((v) => v.uri === options.voiceUri)?.uri ?? candidates[0]?.uri;
+    // 指定的 voice 要是這個語言的才用；不然照名字的線索挑，沒有線索就用這個語言的第一個。
+    const fallback = options.hints ? guessVoice(candidates, { locale: options.locale, ...options.hints }) : candidates[0];
+    const chosen = candidates.find((v) => v.uri === options.voiceUri)?.uri ?? fallback?.uri;
     const voice = chosen === undefined ? undefined : all.find((v) => (v.voiceURI || v.name) === chosen);
     if (voice) utterance.voice = voice;
 

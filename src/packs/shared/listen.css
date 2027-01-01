@@ -1,0 +1,32 @@
+/* 先播音再作答。
+   上面一塊固定高度：還沒看答案是一行提示，看了是答案。這樣下面那兩排按鈕的位置不會跟著跳，
+   按完「聽懂了」之後連點到的是下一題的「再聽一次」，不是「看答案」；
+   在「看答案」上連點兩下，第二下也不會落在評分的按鈕上。
+   高度是寫死的，不是最小高度：答案比它長（口語的說明加備註很長、或螢幕很窄）就在這一塊裡面捲，
+   按鈕照樣不動。現在的內容在 360px 以上的寬度都放得下（最高 156px；320px 是 177px）。 */
+
+.listen-stage {
+  height: 208px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 放得下時上下置中；放不下時從最上面開始排，才捲得到第一行（用 justify-content 置中的話上面那一截會被切掉）。 */
+.listen-stage > * {
+  margin-block: auto;
+}
+
+.listen-wait {
+  text-align: center;
+  color: var(--ink2);
+  font-size: 16px;
+}
+
+.listen-answer {
+  font-family: var(--serif);
+}
+
+.listen-zh {
+  font-size: 17px;
+}

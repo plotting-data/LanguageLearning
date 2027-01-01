@@ -11,7 +11,7 @@ import { systemClock } from '../core/day';
 import { systemRng } from '../core/rng';
 import { browserSpeechEnv, createTts } from '../speech/tts';
 import type { CloudFetch } from '../cloud/types';
-import { AVAILABLE_LANGS, loadLangPack } from '../packs/registry';
+import { CLOUD_LANGS, loadLangPack } from '../packs/registry';
 import { openIdbStorage } from '../storage/idb';
 import { App } from './App';
 import { AppContext, type AppServices } from './context';
@@ -46,7 +46,8 @@ async function boot(root: HTMLElement): Promise<void> {
       storage,
       fetch: cloudFetch,
       clock: systemClock,
-      langs: AVAILABLE_LANGS.map((l) => l.id),
+      // 只有有不公開教材的語言才去問雲端（現在是德文）。
+      langs: CLOUD_LANGS,
     });
     services = {
       storage,

@@ -1,6 +1,6 @@
 import { GLOSS_LOG_ID, GLOSS_LOG_KIND, addGlossClick, readGlossLog } from '../../core/coverage';
 import { toDay, type Clock } from '../../core/day';
-import { TEXT_LOG_KIND, addSeen, markSaid, readTextLog, type PathStage, type TextLog, type TextSeen } from '../../core/reading';
+import { TEXT_LOG_KIND, addSeen, markThird, readTextLog, type PathStage, type TextLog, type TextSeen, type ThirdMark } from '../../core/reading';
 import type { Day, LangId } from '../../core/types';
 import type { StorageAdapter } from '../../storage/adapter';
 
@@ -54,16 +54,17 @@ export function recordSeen(
 }
 
 /**
- * 第三步「說一句」做了：標在那一天、那一種的那一筆上。
+ * 第三步做了：標在那一天、那一種的那一筆上。mark 是哪一種第三步：said 是說了一句，out 是站外的那一步。
  * 那一筆不存在就是出了差錯（畫面顯示的和存著的對不起來），要讓畫面知道，不能默默不動。
  */
-export async function recordSaid(
+async function recordThird(
   storage: StorageAdapter,
   clock: Clock,
   lang: LangId,
   textId: string,
   onDay: Day,
   stage: PathStage,
+  mark: ThirdMark,
 ): Promise<void> {
   let found = false;
   await update(
@@ -72,13 +73,23 @@ export async function recordSaid(
     lang,
     textId,
     (log, day) => {
-      const next = markSaid(log, day, stage);
-      found = next !== log || log.seen.some((entry) => entry.day === day && entry.stage === stage && entry.said === true);
+      const next = markThird(log, day, mark, stage);
+      found = next !== log || log.seen.some((entry) => entry.day === day && entry.stage === stage && entry[mark] === true);
       return next;
     },
     onDay,
   );
   if (!found) throw new Error('找不到今天這一篇的紀錄，請回首頁再進來一次。');
+}
+
+/** 第三步「說一句」做了。 */
+export function recordSaid(storage: StorageAdapter, clock: Clock, lang: LangId, textId: string, onDay: Day, stage: PathStage): Promise<void> {
+  return recordThird(storage, clock, lang, textId, onDay, stage, 'said');
+}
+
+/** 第三步是站外的那一步（去看一段）：按了「看了」。站不知道實際看了沒有，和「說了」一樣是自己按的。 */
+export function recordOut(storage: StorageAdapter, clock: Clock, lang: LangId, textId: string, onDay: Day, stage: PathStage): Promise<void> {
+  return recordThird(storage, clock, lang, textId, onDay, stage, 'out');
 }
 
 /** 點字紀錄一筆一筆排著寫：連點幾個字時，後一筆讀到的才會是前一筆寫完的樣子。 */

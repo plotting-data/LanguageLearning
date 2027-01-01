@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { TextLine } from '../content/schema/shared';
 import type { PathStage } from '../core/reading';
-import { LineRow, Retell, Roleplay, canRoleplay, useStopWhenRemoved, type ReaderCore } from './TextReader';
-import { STEP_TITLE, pathSteps, sayLineOf, type PathStep } from './textpath.logic';
+import { IntroLines, LineRow, Retell, Roleplay, canRoleplay, useStopWhenRemoved, type ReaderCore } from './TextReader';
+import { STEP_TITLE, outHint, pathSteps, safeOutUrl, sayLineOf, spokenText, type PathStep } from './textpath.logic';
 import './views.css';
 
 // 今天的路的第二、三步：把文章的讀、聽、重述、你來說接成一步一步。
 //
+// - 走哪幾個小步驟看兩件事（textpath.logic.ts）：這個語言要不要開口（produce），這一篇有沒有寫大意。
+// - 第三步有兩種，一個語言只會有其中一種：說一句（SayStep）、站外的那一步（OutStep）。
 // - 全程不用選：每個小步驟只有一顆主要的按鈕。
 // - 每一段聲音都由那一步的按鈕開始（iOS：每次載入後的第一句要在點擊裡）。
 // - 沒有計時，也不批改。和其他檢視一樣只拿資料和 callback：
@@ -15,6 +17,8 @@ import './views.css';
 export interface TextPathProps extends ReaderCore {
   /** 這一篇今天做第幾次：first 聽讀、again 只聽、retell 重述。 */
   stage: PathStage;
+  /** 要不要開口（你來說、重述）。聽和讀為主的語言給 false。沒給就是要。 */
+  produce?: boolean | undefined;
   /** 這一次的小步驟都走完了。 */
   onDone(): void;
 }
@@ -31,7 +35,7 @@ function ListenStep({ props, again, nextLabel, onNext }: { props: ReaderCore; ag
   const play = () => {
     setStarted(true);
     props.onPlayAll(
-      lines.map((line) => line.text),
+      lines.map(spokenText),
       { line: setPlaying, done: () => setPlaying(null) },
     );
   };
@@ -78,7 +82,7 @@ function ListenStep({ props, again, nextLabel, onNext }: { props: ReaderCore; ag
             onReveal={() => setRevealed(new Set([...revealed, index]))}
             onPlay={() => {
               setPlaying(null);
-              props.onSpeak(line.text);
+              props.onSpeak(spokenText(line));
             }}
             gloss={props.gloss}
           />
@@ -88,9 +92,34 @@ function ListenStep({ props, again, nextLabel, onNext }: { props: ReaderCore; ag
   );
 }
 
+// ───────── 先讀大意：幾句很簡單的話，知道接下來在講什麼 ─────────
+
+function IntroStep({ props, onNext }: { props: ReaderCore; onNext(): void }) {
+  const [withZh, setWithZh] = useState(false);
+  useStopWhenRemoved(props.onStop);
+
+  return (
+    <>
+      <p class="view-note">先讀這幾句，知道接下來那一段在講什麼。不懂的字點一下；每一句可以聽。</p>
+      <div class="row">
+        <button type="button" class="btn" aria-pressed={withZh} onClick={() => setWithZh(!withZh)}>
+          顯示中文
+        </button>
+      </div>
+      <IntroLines props={props} withZh={withZh} />
+      {/* 讀完才按，所以放在最下面。 */}
+      <div class="row">
+        <button type="button" class="btn pri wide" onClick={onNext}>
+          讀好了，聽那一段
+        </button>
+      </div>
+    </>
+  );
+}
+
 // ───────── 讀：看字，不懂的點一下 ─────────
 
-function ReadStep({ props, onNext }: { props: ReaderCore; onNext(): void }) {
+function ReadStep({ props, note, nextLabel, onNext }: { props: ReaderCore; note: string; nextLabel: string; onNext(): void }) {
   const lines = props.text.lines;
   const [selected, setSelected] = useState<{ line: number; token: number } | null>(null);
   const [withZh, setWithZh] = useState(false);
@@ -98,7 +127,7 @@ function ReadStep({ props, onNext }: { props: ReaderCore; onNext(): void }) {
 
   return (
     <>
-      <p class="view-note">看著字讀一遍。不懂的字點一下看註解；每一行可以再聽一次。</p>
+      <p class="view-note">{note}</p>
       <div class="row">
         <button type="button" class="btn" aria-pressed={withZh} onClick={() => setWithZh(!withZh)}>
           顯示中文
@@ -117,16 +146,17 @@ function ReadStep({ props, onNext }: { props: ReaderCore; onNext(): void }) {
             selected={selected?.line === index ? selected.token : null}
             onSelect={(token) => setSelected(token === null ? null : { line: index, token })}
             onReveal={() => undefined}
-            onPlay={() => props.onSpeak(line.text)}
+            onPlay={() => props.onSpeak(spokenText(line))}
             gloss={props.gloss}
             onLookup={props.onLookup}
+            onSay={props.onSpeak}
           />
         ))}
       </ol>
       {/* 讀完才按，所以放在最下面。 */}
       <div class="row">
         <button type="button" class="btn pri wide" onClick={onNext}>
-          讀完了，再聽一遍
+          {nextLabel}
         </button>
       </div>
     </>
@@ -136,7 +166,7 @@ function ReadStep({ props, onNext }: { props: ReaderCore; onNext(): void }) {
 // ───────── 外框：照順序走 ─────────
 
 export function TextPath(props: TextPathProps) {
-  const steps = pathSteps(props.stage, canRoleplay(props.text));
+  const steps = pathSteps(props.stage, canRoleplay(props.text), { produce: props.produce, intro: props.text.intro !== undefined });
   const [at, setAt] = useState(0);
   const step = steps[Math.min(at, steps.length - 1)] as PathStep;
   const last = at >= steps.length - 1;
@@ -160,6 +190,7 @@ export function TextPath(props: TextPathProps) {
         </span>
         {STEP_TITLE[step]}
       </p>
+      {step === 'intro' && <IntroStep props={props} onNext={next} />}
       {step === 'listen' && <ListenStep key="listen" props={props} again={false} nextLabel={last ? '聽完了' : '下一步'} onNext={next} />}
       {step === 'gist' && (
         <>
@@ -171,7 +202,12 @@ export function TextPath(props: TextPathProps) {
           </div>
         </>
       )}
-      {step === 'read' && <ReadStep props={props} onNext={next} />}
+      {step === 'read' && (
+        <ReadStep key="read" props={props} note="看著字讀一遍。不懂的字點一下看註解；每一行可以再聽一次。" nextLabel="讀完了，再聽一遍" onNext={next} />
+      )}
+      {step === 'check' && (
+        <ReadStep key="check" props={props} note="打開原文對照：剛剛哪裡沒聽出來？不懂的字點一下；每一行可以再聽一次。" nextLabel="對照完了" onNext={next} />
+      )}
       {step === 'relisten' && <ListenStep key="relisten" props={props} again nextLabel="聽完了" onNext={next} />}
       {step === 'roleplay' && <Roleplay props={props} onFinished={next} />}
       {step === 'retell' && (
@@ -213,7 +249,7 @@ export function SayStep({ lang, text, onSpeak, onDone }: SayStepProps) {
         <p class="tzh">{line.zh}</p>
         {hint !== undefined && <p class="view-note">提示：{hint}</p>}
         <div class="row">
-          <button type="button" class="btn" onClick={() => onSpeak(line.text)}>
+          <button type="button" class="btn" onClick={() => onSpeak(spokenText(line))}>
             ▶ 聽這一句
           </button>
         </div>
@@ -221,6 +257,51 @@ export function SayStep({ lang, text, onSpeak, onDone }: SayStepProps) {
       <div class="row">
         <button type="button" class="btn pri wide" onClick={onDone}>
           說了
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ───────── 第三步：站外的那一步（去看一段）─────────
+
+export interface OutStepProps {
+  /** 去看什麼：一句話、連結（沒有就只有說明）、怎麼看。 */
+  out: { title: string; url?: string | undefined; how?: string | undefined };
+  /** 這一篇今天是第幾次：每一次的看法不一樣。 */
+  stage: PathStage;
+  /** 這個語言的名字（法文），提示裡用。 */
+  langName: string;
+  /** 看了。 */
+  onDone(): void;
+}
+
+/**
+ * 開一段站外的影片，回來按「看了」。站不知道實際看了沒有，和「說了」一樣是自己按的。
+ * 兩顆按鈕的位置不變，只換哪一顆是主要的：還沒開是「開影片」，開過之後是「看了」。沒有連結就只有「看了」。
+ */
+export function OutStep({ out, stage, langName, onDone }: OutStepProps) {
+  const url = safeOutUrl(out.url);
+  const [opened, setOpened] = useState(false);
+  const ready = url === undefined || opened;
+  return (
+    <div class="stack">
+      <p class="view-note">去看一段真的{langName}。看多看少都可以，看完回來按「看了」。</p>
+      <section class="card stack out-card">
+        <p class="out-title">{out.title}</p>
+        {out.how !== undefined && <p class="view-note">{out.how}</p>}
+        <p class="view-note">{outHint(stage, langName)}</p>
+        {url !== undefined && (
+          <div class="row">
+            <a class={ready ? 'btn wide' : 'btn pri wide'} href={url} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)}>
+              開影片
+            </a>
+          </div>
+        )}
+      </section>
+      <div class="row">
+        <button type="button" class={ready ? 'btn pri wide' : 'btn wide'} onClick={onDone}>
+          看了
         </button>
       </div>
     </div>

@@ -153,9 +153,12 @@ describe('預設 voice：用名字猜一次並記住', () => {
     expect((await storage.getSettings()).voices).toEqual({});
   });
 
-  it('speakOptions 帶語言、語速、選定的 voice', () => {
+  it('speakOptions 帶語言、語速、選定的 voice，加上名字的線索（選定的不能用時照它挑）', () => {
     const settings = { ...DEFAULT_SETTINGS, rate: 0.75 as const, voices: { de: 'uri:Anna' } };
-    expect(speakOptions(settings, 'de', hints)).toEqual({ locale: 'de-DE', voiceUri: 'uri:Anna', rate: 0.75 });
+    expect(speakOptions(settings, 'de', hints)).toMatchObject({ locale: 'de-DE', voiceUri: 'uri:Anna', rate: 0.75 });
+    expect(speakOptions(settings, 'de', hints).hints).toEqual({ prefer: hints.prefer, avoid: hints.avoid });
+    // 這個語言還沒有存 voice：沒有指定的，念的時候就靠線索。
+    expect(speakOptions(DEFAULT_SETTINGS, 'de', hints).voiceUri).toBeUndefined();
   });
 });
 

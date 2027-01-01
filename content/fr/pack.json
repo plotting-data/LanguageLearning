@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "lang": "fr",
+  "name": "法文",
+  "level": "A1–A2",
+  "themes": [],
+  "tags": {},
+  "labels": {},
+  "core": {
+    "limit": 60,
+    "ids": ["ph001", "ph002", "ph003", "ph004", "ph005", "ph006", "ph007", "ph008", "ph009", "ph010", "ph011", "ph012", "ph013", "ph014", "ph015", "ph016", "ph017", "ph018", "ph019", "ph020", "ph021", "ph022", "ph023", "ph024"]
+  },
+  "review": {
+    "size": 12,
+    "newPerRound": 2
+  },
+  "out": {
+    "title": "從你正在追的那部法文劇或電影裡，挑三到五分鐘重看。",
+    "how": "看過的那一段再看一次，比看新的有用。",
+    "hosts": ["www.youtube.com"]
+  }
+}

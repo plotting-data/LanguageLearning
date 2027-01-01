@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addDays } from './day';
 import {
   NEW_PER_ROUND,
+  ROUND_MAX,
   ROUND_SIZE,
   effectiveOk,
   finalResults,
@@ -262,6 +263,18 @@ describe('planRound：共通', () => {
     const nouns = cands('n', 'de.noun', 40);
     const round = planRound({ mode: 'scope', candidates: nouns, states: new Map(), today: TODAY, rng: seededRng(9), size: 20 });
     expect(round).toHaveLength(10);
+  });
+
+  it('語言包可以另外設上限（法文的聽懂題是 12）；最多到 20', () => {
+    const nouns = cands('n', 'de.noun', 40);
+    const base = { mode: 'scope' as const, candidates: nouns, states: new Map(), today: TODAY, rng: seededRng(9) };
+    expect(planRound({ ...base, limit: 12 })).toHaveLength(12);
+    expect(planRound({ ...base, limit: 12, size: 20 })).toHaveLength(12);
+    expect(planRound({ ...base, limit: 12, size: 5 })).toHaveLength(5);
+    expect(planRound({ ...base, limit: 99 })).toHaveLength(ROUND_MAX);
+    // 今天的複習也一樣：上限 12、新題最多 2 題。
+    const due = planRound({ mode: 'due', candidates: nouns, core: nouns.map((c) => c.itemId), newLimit: 2, limit: 12, states: new Map(), today: TODAY, rng: seededRng(9) });
+    expect(due.map((c) => c.itemId)).toHaveLength(2);
   });
 
   it('可以要求比 10 少', () => {

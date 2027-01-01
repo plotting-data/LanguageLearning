@@ -1,4 +1,4 @@
-import { glossKey, lookupAt, tokenizeLine, type GlossIndex, type TextToken } from './gloss';
+import { glossKey, lookupAt, lookupParts, tokenizeLine, type GlossIndex, type TextToken } from './gloss';
 import type { Day } from './types';
 
 // 可理解度：一篇文章裡的字，有多少落在「已會字集」裡。全是純函式，日期由呼叫端傳進來。
@@ -75,6 +75,14 @@ export function wordRefAt(index: GlossIndex, tokens: readonly TextToken[], at: n
   if (token === undefined || !token.word) return undefined;
   // 沒有任何字母的是數字（7、50）。
   if (!/\p{L}/u.test(token.text)) return { key: formKey(token.text), matched: false, skip: true };
+  // 拆開查的字（法文的 j'ai、l'ami）：每一段都對得到才算對到；
+  // 它算是誰，看第一段不是縮寫的那一段（j'ai 算 avoir，l'ami 算 ami）。
+  const parts = lookupParts(index, tokens, at);
+  if (parts !== undefined) {
+    const main = (parts.find((part) => !part.elided) ?? parts[0])?.hits[0];
+    if (main === undefined || parts.some((part) => part.hits.length === 0)) return { key: formKey(token.text), matched: false, skip: false };
+    return { key: main.itemId, matched: true, skip: main.proper === true };
+  }
   const first = lookupAt(index, tokens, at)[0];
   if (first === undefined) return { key: formKey(token.text), matched: false, skip: false };
   return { key: first.itemId, matched: true, skip: first.proper === true };

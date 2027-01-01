@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import type { TextItem, TextLine } from '../content/schema/shared';
+import type { TextItem, TextLine, TextOut } from '../content/schema/shared';
 import { tokenizeLine, type GlossHit, type TextToken } from '../core/gloss';
 import { advanceRole, defaultRole, speakersOf, startRole } from './roleplay.logic';
+import { safeOutUrl, spokenText, uncoveredPart } from './textpath.logic';
 import './views.css';
 
 // 文章的讀與聽。四種模式：
@@ -13,7 +14,10 @@ import './views.css';
 // 會播音的那一塊（行列表、你來說）從畫面上拿掉時會通知外面停，所以不會有「聽得到、但畫面上找不到停止鍵」的時候。
 //
 // 讀和聽的最下面有一顆「讀完了」「聽完了」：按了才通知外面記一筆（onDone）。只是點開看一眼不算。
-// 今天的路（TextPath.tsx）把這裡的幾塊接成一步一步，所以 LineRow、Retell、Roleplay 也給它用。
+// 今天的路（TextPath.tsx）把這裡的幾塊接成一步一步，所以 LineRow、IntroLines、Retell、Roleplay 也給它用。
+//
+// 文章有寫大意（intro）的話，讀的時候最上面多一塊收著的「大意」；有配站外的那一段（out）的話，最下面多一個連結。
+// 這兩樣只是讓內容看得到，不記錄任何東西。
 
 export const TEXT_MODES = ['read', 'listen', 'retell', 'speak'] as const;
 export type TextMode = (typeof TEXT_MODES)[number];
@@ -76,10 +80,15 @@ export function useStopWhenRemoved(onStop: () => void): void {
 
 // ───────── 一行 ─────────
 
-/** 緊跟在一個字後面、還沒遇到空白之前的標點（句號、逗號、問號…）。 */
+/**
+ * 緊跟在一個字後面、還沒遇到空白之前的標點（句號、逗號、問號…）。
+ * 法文的 ? ! ; : 前面是一個不換行的空白（U+00A0、U+202F）：連那個空白一起算，
+ * 不然它留在不換行的那一組外面，而字是一顆按鈕，瀏覽器可以在按鈕和它之間換行，問號就自己掉到下一行。
+ * （\S 不含這兩種空白，所以要另外寫。）
+ */
 function trailingMarks(token: { text: string; word: boolean } | undefined): string {
   if (!token || token.word) return '';
-  return /^\S+/.exec(token.text)?.[0] ?? '';
+  return /^[\u00a0\u202f]?\S+/.exec(token.text)?.[0] ?? '';
 }
 
 interface LineRowProps {
@@ -99,12 +108,19 @@ interface LineRowProps {
   gloss: ReaderCore['gloss'];
   /** 沒給就不通知（只聽的那一步，點字沒有作用）。 */
   onLookup?: ReaderCore['onLookup'];
+  /** 單獨念一個字。有給的話，和英文長得像的字旁邊多一顆「聽這個字」。要在點擊的同步呼叫裡叫。 */
+  onSay?: ((text: string) => void) | undefined;
+  /** 播這一行的按鈕叫什麼。沒給就是「播第 N 句」。 */
+  playLabel?: string | undefined;
 }
 
-export function LineRow({ lang, line, index, shown, withZh, playing, selected, onSelect, onReveal, onPlay, gloss, onLookup }: LineRowProps) {
+export function LineRow({ lang, line, index, shown, withZh, playing, selected, onSelect, onReveal, onPlay, gloss, onLookup, onSay, playLabel }: LineRowProps) {
   const tokens = tokenizeLine(line.text);
   const word = selected !== null ? tokens[selected]?.text : undefined;
   const hits = selected !== null && word !== undefined ? gloss(tokens, selected) : [];
+  // 沒有個別註解的是哪一段：整個字都沒查到就是整個字；拆開查的字（l'addition）是沒查到的那一段。
+  const missing =
+    word === undefined ? '' : hits.length === 0 ? word : hits.every((hit) => hit.part !== undefined) ? uncoveredPart(word, hits.map((hit) => hit.part as string)) : '';
   const ref = useRef<HTMLLIElement>(null);
 
   // 連播念到這一行時，把它捲進畫面。
@@ -153,29 +169,74 @@ export function LineRow({ lang, line, index, shown, withZh, playing, selected, o
         )}
         {shown && word !== undefined && (
           <div class="tgloss" role="status">
-            {hits.length > 0 ? (
-              hits.map((hit) => (
-                <p key={hit.itemId} class="hit">
-                  <span class="lemma" lang={lang}>
-                    {hit.lemma}
+            {hits.map((hit) => (
+              <p key={`${hit.itemId}:${hit.part ?? ''}`} class="hit">
+                {hit.part !== undefined && (
+                  <span class="tpart" lang={lang}>
+                    {hit.part}
                   </span>
-                  {hit.zh}
-                  {hit.info !== undefined && <span class="view-note">（{hit.info}）</span>}
-                </p>
-              ))
-            ) : (
-              <p class="view-note">「{word}」沒有個別的註解，看整句的意思：</p>
-            )}
+                )}
+                <span class="lemma" lang={lang}>
+                  {hit.lemma}
+                </span>
+                {hit.zh}
+                {hit.info !== undefined && <span class="view-note">（{hit.info}）</span>}
+                {hit.note !== undefined && <span class="view-note"> {hit.note}</span>}
+                {hit.alike !== undefined && (
+                  <span class="talike">
+                    像英文的 {hit.alike}，念法不一樣。
+                    {onSay && (
+                      <button type="button" class="say small" aria-label={`聽 ${hit.part ?? word} 怎麼念`} onClick={() => onSay(hit.part ?? word)}>
+                        ▶
+                      </button>
+                    )}
+                  </span>
+                )}
+              </p>
+            ))}
+            {missing !== '' && <p class="view-note">「{missing}」沒有個別的註解，看整句的意思：</p>}
             <p class="tzh">{line.zh}</p>
+            {line.spoken !== undefined && <p class="tzh">口語：{line.spoken}</p>}
             {line.note !== undefined && <p class="tzh">備註：{line.note}</p>}
           </div>
         )}
         {shown && word === undefined && withZh && <p class="tzh">{line.zh}</p>}
       </div>
-      <button type="button" class="say small" aria-label={`播第 ${index + 1} 句`} onClick={onPlay}>
+      <button type="button" class="say small" aria-label={playLabel ?? `播第 ${index + 1} 句`} onClick={onPlay}>
         ▶
       </button>
     </li>
+  );
+}
+
+// ───────── 大意 ─────────
+
+/** 大意：那一段前面先讀的幾句話。每行可以聽、可以點字看註解。 */
+export function IntroLines({ props, withZh }: { props: ReaderCore; withZh: boolean }) {
+  const lines = props.text.intro ?? [];
+  const [selected, setSelected] = useState<{ line: number; token: number } | null>(null);
+  return (
+    <ol class="tlines" aria-label="大意">
+      {lines.map((line, index) => (
+        <LineRow
+          key={index}
+          lang={props.lang}
+          line={line}
+          index={index}
+          shown
+          withZh={withZh}
+          playing={false}
+          selected={selected?.line === index ? selected.token : null}
+          onSelect={(token) => setSelected(token === null ? null : { line: index, token })}
+          onReveal={() => undefined}
+          onPlay={() => props.onSpeak(spokenText(line))}
+          gloss={props.gloss}
+          onLookup={props.onLookup}
+          onSay={props.onSpeak}
+          playLabel={`播大意第 ${index + 1} 句`}
+        />
+      ))}
+    </ol>
   );
 }
 
@@ -193,7 +254,7 @@ function Lines({ props, masked }: { props: ReaderCore; masked: boolean }) {
 
   const playAll = () => {
     props.onPlayAll(
-      lines.map((line) => line.text),
+      lines.map(spokenText),
       { line: setPlaying, done: () => setPlaying(null) },
     );
   };
@@ -203,7 +264,7 @@ function Lines({ props, masked }: { props: ReaderCore; masked: boolean }) {
   };
   const playOne = (index: number) => {
     setPlaying(null);
-    props.onSpeak((lines[index] as TextLine).text);
+    props.onSpeak(spokenText(lines[index] as TextLine));
   };
 
   return (
@@ -219,6 +280,16 @@ function Lines({ props, masked }: { props: ReaderCore; masked: boolean }) {
           {masked ? '顯示原文' : '顯示中文'}
         </button>
       </div>
+      {/* 大意只在看得到原文的時候放：聽的時候原文是遮住的。收著，要看才打開。 */}
+      {!masked && props.text.intro !== undefined && (
+        <details class="scopes">
+          <summary class="list-row">
+            <span class="grow">大意</span>
+            <span class="muted small">{props.text.intro.length} 句</span>
+          </summary>
+          <IntroLines props={props} withZh={all} />
+        </details>
+      )}
       <ol class="tlines">
         {lines.map((line, index) => (
           <LineRow
@@ -235,6 +306,7 @@ function Lines({ props, masked }: { props: ReaderCore; masked: boolean }) {
             onPlay={() => playOne(index)}
             gloss={props.gloss}
             onLookup={props.onLookup}
+            onSay={masked ? undefined : props.onSpeak}
           />
         ))}
       </ol>
@@ -290,7 +362,7 @@ export function Roleplay({ props, onFinished }: { props: ReaderCore; onFinished?
 
   /** 自動播對方的台詞和旁白。 */
   const play = (from: number, to: number) => {
-    const texts = lines.slice(from, to).map((line) => line.text);
+    const texts = lines.slice(from, to).map(spokenText);
     if (texts.length === 0) return;
     props.onPlayAll(texts, { line: (i) => setPlaying(from + i), done: () => setPlaying(null) });
   };
@@ -306,7 +378,7 @@ export function Roleplay({ props, onFinished }: { props: ReaderCore; onFinished?
     if (at === null || at >= lines.length) return;
     setRevealed(true);
     setPlaying(null);
-    props.onSpeak((lines[at] as TextLine).text);
+    props.onSpeak(spokenText(lines[at] as TextLine));
   };
   const next = () => {
     if (at === null) return;
@@ -439,7 +511,27 @@ export function TextReader(props: TextReaderProps) {
       {(mode === 'read' || mode === 'listen') && props.onDone && (
         <DoneRow mode={mode} done={props.doneToday?.includes(mode) === true} onDone={props.onDone} />
       )}
+      {props.text.out !== undefined && <OutNote out={props.text.out} />}
     </div>
+  );
+}
+
+/** 這一篇配的站外那一段。從文章清單打開時放在最下面：只是連結，不記錄任何東西。 */
+function OutNote({ out }: { out: TextOut }) {
+  const url = safeOutUrl(out.url);
+  return (
+    <section class="card stack out-card" aria-label="去看">
+      <p class="view-note">這一篇配的站外影片</p>
+      <p class="out-title">{out.title}</p>
+      {out.how !== undefined && <p class="view-note">{out.how}</p>}
+      {url !== undefined && (
+        <div class="row">
+          <a class="btn" href={url} target="_blank" rel="noopener noreferrer">
+            開影片
+          </a>
+        </div>
+      )}
+    </section>
   );
 }
 

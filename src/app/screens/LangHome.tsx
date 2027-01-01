@@ -1,10 +1,9 @@
 import { toDay } from '../../core/day';
-import { NEW_PER_ROUND, ROUND_SIZE } from '../../core/round';
 import type { LangId } from '../../core/types';
 import { useApp } from '../context';
 import { useLoad } from '../hooks';
 import { hashFor } from '../router';
-import { queryFromScope } from '../services/round';
+import { queryFromScope, roundLimits } from '../services/round';
 import { scopeRows, summarizeLang, type ScopeRow } from '../services/summary';
 
 // 一個語言的首頁：今天的複習、讀與聽、各個檢視的入口，以及每個練習可以指定範圍練。
@@ -49,11 +48,14 @@ export function LangHome({ lang }: { lang: LangId }) {
   }
 
   const { pack, summary } = loaded.value;
-  // 新題一輪最多 3 題：核心集裡還沒練過的先進來，再來才是週計畫目前這一段的。
+  // 一輪幾題、幾題新的，看語言包（德文是 10 和 3）。
+  // 新題：核心集裡還沒練過的先進來，再來才是週計畫目前這一段的。
+  const limits = roundLimits(pack);
   const fillNote =
     summary.segmentTitle !== undefined
-      ? `新題一輪最多 ${NEW_PER_ROUND} 題，核心集之外的從週計畫「${summary.segmentTitle}」這一段來。`
-      : `新題一輪最多 ${NEW_PER_ROUND} 題。`;
+      ? `新題一輪最多 ${limits.newPerRound} 題，核心集之外的從週計畫「${summary.segmentTitle}」這一段來。`
+      : `新題一輪最多 ${limits.newPerRound} 題。`;
+  const views = VIEW_LINKS.filter((view) => pack.def.files[view.type] !== undefined);
 
   return (
     <div class="page">
@@ -73,7 +75,7 @@ export function LangHome({ lang }: { lang: LangId }) {
             <span class="pill due">到期 {summary.due}</span>
           </div>
           <p class="muted small">
-            到期的題目混合出，最多 {ROUND_SIZE} 題，核心集的先出。{fillNote}
+            到期的題目混合出，最多 {limits.size} 題，核心集的先出。{fillNote}
           </p>
           <a class="btn pri" href={hashFor([lang, 'round'], { src: 'due' })}>
             複習一輪
@@ -90,10 +92,12 @@ export function LangHome({ lang }: { lang: LangId }) {
           </section>
         )}
 
+        {/* 沒有任何檢視的語言（法文沒有句子庫、文法卡、週計畫）就不放這一塊。 */}
+        {(views.length > 0 || pack.plan) && (
         <section aria-label="檢視">
           <h2 class="section-title">看</h2>
           <div class="list">
-            {VIEW_LINKS.filter((view) => pack.def.files[view.type] !== undefined).map((view) => (
+            {views.map((view) => (
               <a key={view.path} class="list-row" href={hashFor([lang, view.path])}>
                 <span class="grow">{view.label}</span>
                 <span class="muted small">{view.note}</span>
@@ -113,6 +117,7 @@ export function LangHome({ lang }: { lang: LangId }) {
             )}
           </div>
         </section>
+        )}
 
         {pack.def.drills.map((drill) => {
           const [all, ...scopes] = scopeRows(pack, drill, summary.states);

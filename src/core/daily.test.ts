@@ -57,4 +57,23 @@ describe('今天的路：三步各做完了沒', () => {
     const path = dayPath({ flex: false, reviewedToday: true, reviewCount: 0, text: { done: false, said: true } });
     expect(ids(path)).toBe('review:✓ text:· say:·');
   });
+
+  it('第三步是站外的那一步（法文）：步驟叫 out，看了才算做完；說了不算', () => {
+    const before = dayPath({ flex: false, reviewedToday: true, reviewCount: 0, third: 'out', text: { done: true, said: false } });
+    expect(before.steps).toEqual([
+      { id: 'review', done: true },
+      { id: 'text', done: true },
+      { id: 'out', done: false },
+    ]);
+    expect(before.next).toBe('out');
+    // 這個語言不是用「說了」那個記號。
+    expect(dayPath({ flex: false, reviewedToday: true, reviewCount: 0, third: 'out', text: { done: true, said: true } }).next).toBe('out');
+    const after = dayPath({ flex: false, reviewedToday: true, reviewCount: 0, third: 'out', text: { done: true, said: false, out: true } });
+    expect(after.allDone).toBe(true);
+  });
+
+  it('沒說第三步是哪一種：就是說一句，看了不算', () => {
+    const path = dayPath({ flex: false, reviewedToday: true, reviewCount: 0, text: { done: true, said: false, out: true } });
+    expect(path.steps[2]).toEqual({ id: 'say', done: false });
+  });
 });

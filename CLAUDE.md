@@ -21,13 +21,14 @@ npm run validate:content && npm test && npm run build
   - 要改寫的項目記在 `scripts/seeds/de-overrides.json`，轉換時套用。
   - 不能出現的字串列在 `import/private-strings.txt`（只在本機）。`validate:content` 和 `build` 讀得到這份清單時會檢查。
 - 課本、講義、課堂對話的原句放在另一個不公開的 repo（`docs/CONTENT.md`「不公開的教材」），不要放進這個 repo，也不要貼進 commit 訊息或 PR。
+- 影片字幕、歌詞、節目單這類別人的原文也不放。站外的東西只放連結，而且只連上傳者自己的官方來源（主機要列在那個語言 `pack.json` 的 `out.hosts`）。
 - 登入用的鑰匙不進任何檔案，也不要請使用者貼在對話裡。
 - 改 repo 可見度、開 Pages、push：每次都先問使用者。放東西上那個不公開的 repo 也一樣。
 
 ## 硬規則
 
 1. **內容與程式分離。** `content/<lang>/` 是純 JSON，每個檔都有 zod schema。加內容只改 JSON。`import/` 只給 `scripts/migrate-<lang>.ts` 讀，執行期絕不讀。舊 id 原樣保留，而且只在語言內唯一：使用者資料的鍵一律帶語言。
-2. **Drill 與 View 分開。** Drill 實作 pool／build／judge／say（純函式）加 render。引擎負責抽題、到期、寫紀錄、結算、重測、標記、念答案。View 不出題、不寫作答紀錄。
+2. **Drill 與 View 分開。** Drill 實作 pool／build／judge／say（純函式）加 render。引擎負責抽題、到期、寫紀錄、結算、重測、標記、念答案；題目是聲音的練習，題目也是引擎念。View 不出題、不寫作答紀錄。
 3. **儲存只走 `StorageAdapter`。** 元件和 drill 不直接碰 IndexedDB。畫面不等雲端：讀的是這台裝置上次抓到的那一份，雲端只由 `services/cloud.ts` 在背景問。
 4. **語音只走 `speech/tts.ts`。** 每次載入後的第一句必須在點擊的同步呼叫裡（`speakNow`）。
 5. **三種時間互不引用：** 週表（`schedule`）、週計畫（`plan`）、複習到期（`srs`）。
@@ -40,6 +41,7 @@ npm run validate:content && npm test && npm run build
 | `src/core/` | 純邏輯：日期、比對、SRS、回合、匯出合併 | 無 DOM、無 IndexedDB、無 Preact |
 | `src/content/` | 共用型態的 schema、載入 | schema 是純的 |
 | `src/packs/<lang>/` | 語言專屬 schema、drill（`*.logic.ts` 加 `*.view.tsx`） | `*.logic.ts` 無 DOM |
+| `src/packs/shared/` | 跨語言共用的 drill（先播音再作答）。語言包只給 id、名字、語言代碼 | 同上；不寫死是哪個語言 |
 | `src/views/` | 檢視：句子庫、文法卡、錯誤模式、週計畫、文章 | 只依賴 core 與 content 的型別；資料和 callback（包含播音）由 `src/app/` 傳進去；不分語言 |
 | `src/storage/` | `StorageAdapter` 介面與實作 | 只依賴 core 的型別 |
 | `src/speech/` | 語音 | 不依賴其他模組 |

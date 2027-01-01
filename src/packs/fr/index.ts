@@ -1,0 +1,39 @@
+import { listenDrill } from '../shared/listen.view';
+import type { LangPack } from '../types';
+import { FR_GLOSS_RULES, frLexicon } from './lexicon.logic';
+
+// 法文語言包。目標是看懂、聽懂（影視和表演），所以整個語言沒有要打字的地方，也不要求開口：
+// - 複習是「聽一句，想意思」（共用的先播音再作答）。
+// - 聽讀那一段前面有大意；同一段之後再聽兩次，都不用開口。
+// - 第三步是站外的那一步：去看一段。
+// 三步怎麼照主模式排在 src/core/path.ts；設計在 docs/ARCHITECTURE.md 第 20 節。
+
+export const frPack: LangPack = {
+  id: 'fr',
+  name: '法文',
+  files: {
+    // 聽得懂就好的小句子：複習出的就是這些。
+    phrase: 'phrases',
+    text: 'texts',
+    // 字表：不出題，給文章的點字註解用。
+    word: 'words',
+  },
+  drills: [listenDrill({ id: 'fr.listen', label: '聽懂', lang: 'fr' })],
+  // LEARNING.md「轉移」：法文＝聽和讀。
+  mainMode: 'listen',
+  speech: {
+    locale: 'fr-FR',
+    // 預設的聲音照名字挑：下載過的高品質聲音先，再來是自然的那幾個。
+    prefer: ['Premium', 'Enhanced', '高級', '優化', 'Audrey', 'Aurélie', 'Aurelie', 'Marie', 'Thomas', 'Jacques', 'Denise', 'Google français', 'Amélie', 'Amelie'],
+    // 蘋果裝置的清單照字母排，最前面是這一組很機械的聲音；每個語言都有，要避開。
+    avoid: ['Eddy', 'Flo', 'Grandma', 'Grandpa', 'Reed', 'Rocko', 'Sandy', 'Shelley'],
+    sample: 'Bonjour ! Ça va ? On y va.',
+  },
+  lexicon: frLexicon,
+  lexiconTypes: ['word'],
+  glossRules: FR_GLOSS_RULES,
+  // 字表是點得到註解的字，不是已經會的字：先不標可理解度。
+  coverage: false,
+};
+
+export default frPack;
