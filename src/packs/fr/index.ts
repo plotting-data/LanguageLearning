@@ -23,10 +23,11 @@ export const frPack: LangPack = {
   mainMode: 'listen',
   speech: {
     locale: 'fr-FR',
-    // 預設的聲音照名字挑：下載過的高品質聲音先，再來是自然的那幾個。
-    prefer: ['Premium', 'Enhanced', '高級', '優化', 'Audrey', 'Aurélie', 'Aurelie', 'Marie', 'Thomas', 'Jacques', 'Denise', 'Google français', 'Amélie', 'Amelie'],
-    // 蘋果裝置的清單照字母排，最前面是這一組很機械的聲音；每個語言都有，要避開。
-    avoid: ['Eddy', 'Flo', 'Grandma', 'Grandpa', 'Reed', 'Rocko', 'Sandy', 'Shelley'],
+    // 預設的聲音照名字挑：下載過的高品質聲音先，再來是人聲的那幾個。
+    // Jacques 不在裡面：它是法文（法國）那一組機械聲裡的一個（其他語言叫 Reed 的那個位置），不是人聲。
+    prefer: ['Premium', 'Enhanced', '高級', '優化', 'Audrey', 'Aurélie', 'Aurelie', 'Marie', 'Thomas', 'Denise', 'Google français', 'Amélie', 'Amelie'],
+    // 機械聲有共用的名單擋（src/speech/tts.ts 的 ROBOTIC_VOICES）；這裡列出來只是讓語言包自己看得到。
+    avoid: ['Eddy', 'Flo', 'Grandma', 'Grandpa', 'Jacques', 'Reed', 'Rocko', 'Sandy', 'Shelley'],
     sample: 'Bonjour ! Ça va ? On y va.',
   },
   lexicon: frLexicon,

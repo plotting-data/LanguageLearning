@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { PRIVATE_ORDER_START, hasPrivatePrefix } from '../../src/content/private';
 import type { Issue } from '../../src/content/schema/base';
+import { ResourcesSchema, resourceIssues } from '../../src/content/schema/shared';
 import { LANG_IDS, type LangId } from '../../src/core/types';
 import { LEGACY_PRIVATE_IDS, VALIDATORS } from '../../src/packs/schema';
 
@@ -69,6 +70,19 @@ export function publicContentIssues(files: Record<string, unknown>, lang?: strin
   return issues;
 }
 
+/**
+ * pack.json 的「網路上的資源」：連結只能連清單上的官方來源。
+ *
+ * 放在這裡、每個語言都查，不放在各語言的驗證器裡：新語言的驗證器忘了叫，也不會漏掉。
+ * 這一塊的形狀不對（少欄位、多欄位、不是 https）由語言包自己的 schema 報，這裡不重複報。
+ */
+export function packResourceIssues(files: Record<string, unknown>): Issue[] {
+  const pack = files.pack;
+  if (pack === null || typeof pack !== 'object') return [];
+  const parsed = ResourcesSchema.safeParse((pack as { resources?: unknown }).resources);
+  return parsed.success ? resourceIssues({ resources: parsed.data }) : [];
+}
+
 /** 驗證整個 content/。每個語言資料夾都要有登記過的驗證器。 */
 export function validateContentDir(root: string): LangIssues[] {
   if (!existsSync(root)) return [{ lang: '(content)', issues: [{ file: root, message: '找不到 content 資料夾' }] }];
@@ -87,7 +101,7 @@ export function validateContentDir(root: string): LangIssues[] {
       continue;
     }
     const { files, issues } = readPackDir(dir);
-    out.push({ lang: name, issues: [...issues, ...validator(files), ...publicContentIssues(files, name)] });
+    out.push({ lang: name, issues: [...issues, ...validator(files), ...packResourceIssues(files), ...publicContentIssues(files, name)] });
   }
   if (out.length === 0) out.push({ lang: '(content)', issues: [{ file: root, message: 'content/ 是空的' }] });
   return out;

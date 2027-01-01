@@ -76,6 +76,11 @@ function languageOf(lang: string): string {
   return normalizeLang(lang).split('-')[0] ?? '';
 }
 
+/** 兩個地區代碼是不是同一個（de-DE 和 de_de 算同一個；de-AT 不算）。 */
+export function sameLocale(a: string, b: string): boolean {
+  return normalizeLang(a) === normalizeLang(b);
+}
+
 function toInfo(voice: SpeechSynthesisVoice): VoiceInfo {
   return {
     uri: voice.voiceURI || voice.name,
@@ -95,25 +100,99 @@ export function voicesFor(all: readonly VoiceInfo[], locale: string): VoiceInfo[
 }
 
 /**
- * 用名字猜預設 voice：先找偏好的名字（照順序），再找不在迴避名單裡的，都沒有就用第一個。
- * voices 要先用 voicesFor() 排好（完全相符的地區在前）。
+ * 蘋果裝置上不是人聲的聲音。清單照字母排，它們常常排在最前面；
+ * 名字在清單裡是「Eddy (德文（德國）)」這種樣子。每個語言挑聲音時都避開，語言包不用各自再列。
+ *
+ * 2027-01-01 用系統的識別碼對過（docs/ARCHITECTURE.md 第 21 節）：
+ * - 每個語言都有的那一組（識別碼是 com.apple.eloquence.…）：八個名字。法文（法國）沒有 Reed，
+ *   那個位置是 Jacques，所以 Jacques 也是這一組的，不是人聲。
+ * - 英文（美國）另外有的：舊的合成聲音（Fred、Junior、Kathy、Ralph）和十五個搞笑的聲音。
+ *   只避開那八個的話，美式英文第一個挑到的會是 Albert。
+ */
+export const ROBOTIC_VOICES = [
+  'Eddy', 'Flo', 'Grandma', 'Grandpa', 'Jacques', 'Reed', 'Rocko', 'Sandy', 'Shelley',
+  'Fred', 'Junior', 'Kathy', 'Ralph',
+  'Albert', 'Bad News', 'Bahh', 'Bells', 'Boing', 'Bubbles', 'Cellos', 'Good News', 'Jester', 'Organ', 'Superstar', 'Trinoids', 'Whisper', 'Wobble', 'Zarvox',
+] as const;
+
+// 照名字的開頭比，後面不能再接字母：Florence、Morgan、Frederik 不算。
+const ROBOTIC = new RegExp(`^(${ROBOTIC_VOICES.join('|')})(?![\\p{L}\\p{N}])`, 'iu');
+
+/** 一個聲音：只給名字，或連識別碼一起給（VoiceInfo 就可以）。 */
+export type VoiceLike = string | { name: string; uri?: string | undefined };
+
+const nameOf = (voice: VoiceLike): string => (typeof voice === 'string' ? voice : voice.name);
+const uriOf = (voice: VoiceLike): string => (typeof voice === 'string' ? '' : (voice.uri ?? ''));
+
+/**
+ * 這個聲音是不是機械聲。給名字就只看名字；給整個 voice 的話，識別碼（Safari 給的 voiceURI）
+ * 裡看得出是那一組的也算，名字沒列到的也擋得到。
+ */
+export function isRoboticVoice(voice: VoiceLike): boolean {
+  if (/com\.apple\.eloquence\./i.test(uriOf(voice))) return true;
+  return ROBOTIC.test(nameOf(voice).trim());
+}
+
+/**
+ * 聲音的品質，數字小的比較好：0 是下載的最高那一級（Premium），1 是提高品質的（Enhanced），
+ * 2 是一般的（裝置內建的壓縮版），3 是壓得更小的。
+ *
+ * 先看識別碼：Safari 給的 voiceURI 就是系統的識別碼，中間那一段寫的就是哪一級
+ * （com.apple.voice.compact.de-DE.Anna；2027-01-01 用這台 Mac 的 WebKit 實測過一般和更小的兩級，
+ * 上面兩級照蘋果文件的寫法）。識別碼看不出來才看名字：名字是照系統的語言顯示的，
+ * 每一版的叫法不一樣，所以這裡多列幾種。
+ */
+export function voiceGrade(voice: VoiceLike): 0 | 1 | 2 | 3 {
+  const uri = uriOf(voice);
+  if (/\.premium\.|-premium$/i.test(uri)) return 0;
+  if (/\.enhanced\.|-enhanced$/i.test(uri)) return 1;
+  if (/\.super-compact\./i.test(uri)) return 3;
+  if (/\.compact\.|-compact$/i.test(uri)) return 2;
+  const name = nameOf(voice);
+  if (/premium|高級|高级|高音質|高音质/i.test(name)) return 0;
+  if (/enhanced|優化|优化|提高品質|提高质量|增強|增强/i.test(name)) return 1;
+  return 2;
+}
+
+const GRADES = [0, 1, 2, 3] as const;
+
+/**
+ * 用名字猜預設 voice。voices 要先用 voicesFor() 排好（完全相符的地區在前）。
+ *
+ * - 機械聲（ROBOTIC_VOICES）一律排除：這個語言只剩機械聲時才用它。
+ * - 一級一級看品質（voiceGrade），同一級裡照偏好名單的順序挑。
+ * - 提高品質的那兩級是使用者自己下載的：偏好名單沒列到的也比一般的好，不在迴避名單裡就用它。
+ *   這樣不用靠名字裡的「Premium」「Enhanced」：那幾個字是照系統的語言顯示的。
+ * - 裝置內建的那兩級只認偏好名單上的名字；都沒有，就用不在迴避名單裡品質最好的那一個；
+ *   都在迴避名單裡，就用第一個不是機械聲的。
+ * - 完全相符的地區有人聲就不看其他地區。
  */
 export function guessVoice(voices: readonly VoiceInfo[], hints: VoiceHints): VoiceInfo | undefined {
   if (voices.length === 0) return undefined;
   const want = normalizeLang(hints.locale);
   const exact = voices.filter((v) => normalizeLang(v.lang) === want);
+  const avoid = (hints.avoid ?? []).map((a) => a.toLowerCase());
+  const avoided = (v: VoiceInfo) => avoid.some((a) => v.name.toLowerCase().includes(a));
   for (const group of [exact, voices]) {
-    if (group.length === 0) continue;
-    for (const name of hints.prefer) {
-      const hit = group.find((v) => v.name.toLowerCase().includes(name.toLowerCase()));
-      if (hit) return hit;
+    const human = group.filter((v) => !isRoboticVoice(v));
+    if (human.length === 0) continue;
+    for (const grade of GRADES) {
+      const pool = human.filter((v) => voiceGrade(v) === grade);
+      for (const name of hints.prefer) {
+        const hit = pool.find((v) => v.name.toLowerCase().includes(name.toLowerCase()));
+        if (hit) return hit;
+      }
+      if (grade < 2) {
+        const downloaded = pool.find((v) => !avoided(v));
+        if (downloaded) return downloaded;
+      }
     }
-    const avoid = (hints.avoid ?? []).map((a) => a.toLowerCase());
-    const neutral = group.find((v) => !avoid.some((a) => v.name.toLowerCase().includes(a)));
-    if (neutral) return neutral;
-    return group[0];
+    const neutral = human.filter((v) => !avoided(v));
+    // sort 是穩定的：同一級的照清單原本的順序。
+    return [...(neutral.length > 0 ? neutral : human)].sort((x, y) => voiceGrade(x) - voiceGrade(y))[0];
   }
-  return undefined;
+  // 這個語言只有機械聲。
+  return exact[0] ?? voices[0];
 }
 
 const POLL_MS = 250;

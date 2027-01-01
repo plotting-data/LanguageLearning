@@ -7,7 +7,8 @@ import type { LangPack } from '../../packs/types';
 import { useApp } from '../context';
 import { useLoad, useSettings } from '../hooks';
 import { hashFor } from '../router';
-import { ensureDefaultVoice, speakOptions } from '../services/speech';
+import { chooseVoice, ensureDefaultVoice, speakOptions, voiceInUse } from '../services/speech';
+import { isRoboticVoice, voiceGrade } from '../../speech/tts';
 import { safeOldPage } from '../services/today';
 import { buildExport, downloadText, readImport, shareText } from '../services/transfer';
 import { CloudSetting } from './CloudSetting';
@@ -139,12 +140,18 @@ function HomeSetting({ settings, patch }: { settings: SettingsData; patch(change
   );
 }
 
+/**
+ * 手機上下載聲音的地方。名字照蘋果的繁體中文使用手冊寫（2027-01-01 查的）：
+ * 新的系統叫「閱讀與朗讀」，iOS 18 以前叫「語音內容」。站沒辦法替使用者下載。
+ */
+const VOICE_SETTINGS_PATH = '手機的「設定」>「輔助使用」>「閱讀與朗讀」（舊一點的系統叫「語音內容」）>「聲音」';
+
 function VoiceSetting({ lang, pack, settings }: { lang: LangId; pack: LangPack; settings: SettingsData }) {
   const { storage, tts } = useApp();
   const [, refresh] = useReducer((n: number, _action: number) => n + 1, 0);
   const [note, setNote] = useState<string>();
 
-  // voice 清單是非同步來的：來了就重畫，並且猜一次預設的。
+  // voice 清單是非同步來的：來了就重畫，並且再替這個語言決定一次預設的聲音。
   useEffect(() => {
     const onVoices = () => {
       refresh(0);
@@ -154,15 +161,20 @@ function VoiceSetting({ lang, pack, settings }: { lang: LangId; pack: LangPack; 
     return tts.onVoices(onVoices);
   }, [storage, tts, lang, pack]);
 
-  const voices = tts.voices(pack.speech.locale);
-  const chosen = settings.voices[lang];
+  // 機械聲排到後面，名字後面標出來；其他的照裝置給的順序。
+  const listed = tts.voices(pack.speech.locale);
+  const voices = [...listed.filter((v) => !isRoboticVoice(v)), ...listed.filter((v) => isRoboticVoice(v))];
+  // 現在會用哪一個念：存著的那個在這台裝置上就是它；還沒存、或存的那個現在不在清單上，就是站挑的那一個。
+  // 選單顯示的是這一個，所以看到的永遠是按試聽會聽到的。
+  const inUse = voiceInUse(listed, settings.voices[lang], pack.speech);
+  const hasHuman = voices.some((v) => !isRoboticVoice(v));
 
   if (!tts.supported) return <p class="notice">這個瀏覽器不支援語音。</p>;
   if (voices.length === 0) {
     return (
       <p class="notice">
         {tts.voicesLoaded()
-          ? `這台裝置沒有${pack.name}語音。到系統設定下載${pack.name}語音之後，再回來選。`
+          ? `這台裝置沒有${pack.name}語音。到${VOICE_SETTINGS_PATH}下載${pack.name}的聲音之後，再回來選。`
           : '正在讀取這台裝置的語音…'}
       </p>
     );
@@ -174,17 +186,27 @@ function VoiceSetting({ lang, pack, settings }: { lang: LangId; pack: LangPack; 
         <span class="small muted">{pack.name}的聲音</span>
         <select
           class="select"
-          value={chosen ?? ''}
-          onChange={(event) => void storage.patchSettings({ voices: { ...settings.voices, [lang]: event.currentTarget.value } })}
+          value={inUse?.uri ?? ''}
+          onChange={(event) => {
+            // 自己選的：記下來，站之後不會換掉它。
+            void chooseVoice(storage, lang, event.currentTarget.value).catch(() => setNote('沒有存成功，再選一次。'));
+          }}
         >
-          {chosen === undefined && <option value="">（還沒選）</option>}
           {voices.map((voice) => (
             <option key={voice.uri} value={voice.uri}>
-              {voice.name}（{voice.lang}）
+              {voice.name}（{voice.lang}）{isRoboticVoice(voice) ? '（機械聲）' : ''}
             </option>
           ))}
         </select>
       </label>
+      {/* 現在用的是機械聲：說明怎麼換成人聲。站沒辦法替使用者下載聲音。 */}
+      {inUse !== undefined && isRoboticVoice(inUse) && (
+        <p class="notice">
+          {hasHuman
+            ? '現在選的是機械聲。清單裡沒有標「機械聲」的是人聲，換一個再按試聽。'
+            : `這台裝置上${pack.name}只有機械聲。要聽到人聲，先到${VOICE_SETTINGS_PATH}下載${pack.name}的聲音，再回來選。`}
+        </p>
+      )}
       <div class="row">
         <button
           type="button"
@@ -199,6 +221,30 @@ function VoiceSetting({ lang, pack, settings }: { lang: LangId; pack: LangPack; 
         {note && <span class="small muted">{note}</span>}
       </div>
     </div>
+  );
+}
+
+/**
+ * 有語言現在用的是裝置內建的一般版本時，語音那一塊多一行收著的說明：怎麼下載品質比較高的版本。
+ * 每個語言的路徑都一樣，所以只寫一次，寫明是哪幾個語言；平常收著，設定頁不會多一大段字。
+ */
+function VoiceQualityTip({ packs, settings }: { packs: readonly LangPack[]; settings: SettingsData }) {
+  const { tts } = useApp();
+  const [, refresh] = useReducer((n: number, _action: number) => n + 1, 0);
+  useEffect(() => tts.onVoices(() => refresh(0)), [tts]);
+
+  const basic = packs.filter((pack) => {
+    const inUse = voiceInUse(tts.voices(pack.speech.locale), settings.voices[pack.id], pack.speech);
+    return inUse !== undefined && !isRoboticVoice(inUse) && voiceGrade(inUse) >= 2;
+  });
+  if (basic.length === 0) return null;
+  return (
+    <details class="tip">
+      <summary>想要更自然的聲音？</summary>
+      <p class="small muted">
+        {basic.map((pack) => pack.name).join('、')}現在用的是手機內建的一般版本。到{VOICE_SETTINGS_PATH}，可以下載品質比較高的版本；下載好之後回到這裡，清單裡就會有。
+      </p>
+    </details>
   );
 }
 
@@ -389,6 +435,7 @@ export function Settings() {
               <h2 class="card-title">語音</h2>
               {packs.status === 'ready' &&
                 packs.value.map((pack) => <VoiceSetting key={pack.id} lang={pack.id} pack={pack} settings={settings} />)}
+              {packs.status === 'ready' && <VoiceQualityTip packs={packs.value} settings={settings} />}
               <div class="stack">
                 <span class="small muted">語速</span>
                 <div class="seg" role="group" aria-label="語速">

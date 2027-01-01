@@ -1,5 +1,8 @@
+import type { TextItem } from '../../content/schema/shared';
 import { toDay } from '../../core/day';
+import { pathPlan } from '../../core/path';
 import type { LangId } from '../../core/types';
+import { Resources } from '../../views/Resources';
 import { useApp } from '../context';
 import { useLoad } from '../hooks';
 import { hashFor } from '../router';
@@ -21,7 +24,12 @@ export function LangHome({ lang }: { lang: LangId }) {
   const loaded = useLoad(
     async () => {
       const pack = await content.load(lang);
-      return { pack, summary: await summarizeLang(storage, pack, toDay(clock.now())) };
+      // 文章是為了最下面「網路上的資源」裡每個單元配的影片：只有第三步是「去看一段」的語言才有配，
+      // 其他語言（德文）不用為這個多載一個檔。
+      // 載不到就當成沒有影片：這一頁主要是「複習一輪」和各個入口，不能因為最下面那一區整頁開不起來。
+      const withVideos = pack.def.files.text !== undefined && pathPlan(pack.def.mainMode).third === 'out';
+      const texts = withVideos ? await content.loadItems(lang, 'text').then((items) => items as readonly TextItem[], () => []) : [];
+      return { pack, texts, summary: await summarizeLang(storage, pack, toDay(clock.now())) };
     },
     [storage, content, clock, lang],
     ['itemState', 'packState'],
@@ -47,7 +55,11 @@ export function LangHome({ lang }: { lang: LangId }) {
     );
   }
 
-  const { pack, summary } = loaded.value;
+  const { pack, texts, summary } = loaded.value;
+  // 每個單元配的影片照單元的順序列；沒有連結的不列。
+  const videos = [...texts]
+    .sort((a, b) => a.order - b.order)
+    .flatMap((text) => (text.out?.url !== undefined ? [{ unit: text.title, title: text.out.title, url: text.out.url }] : []));
   // 一輪幾題、幾題新的，看語言包（德文是 10 和 3）。
   // 新題：核心集裡還沒練過的先進來，再來才是週計畫目前這一段的。
   const limits = roundLimits(pack);
@@ -142,6 +154,8 @@ export function LangHome({ lang }: { lang: LangId }) {
             </section>
           );
         })}
+
+        <Resources langName={pack.def.name} videos={videos} links={pack.meta.resources?.items ?? []} />
       </main>
     </div>
   );

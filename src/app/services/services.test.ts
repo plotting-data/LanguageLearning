@@ -8,7 +8,7 @@ import { TEST_DEF, TEST_META, TEST_NOUNS, TEST_PLAN, counterIds, fixedClock, rig
 import { hashFor, parseHash } from '../router';
 import { createContentService } from './content';
 import { prepareRound, type RoundSession } from './round';
-import { ensureDefaultVoice, speakOptions } from './speech';
+import { chooseVoice, ensureDefaultVoice, speakOptions, voiceInUse } from './speech';
 import { scopeRows, summarizeLang } from './summary';
 import { buildExport, readImport } from './transfer';
 import { DEFAULT_SETTINGS } from '../../core/types';
@@ -120,37 +120,193 @@ describe('首頁上的數字', () => {
   });
 });
 
-describe('預設 voice：用名字猜一次並記住', () => {
+describe('每個語言用哪個聲音：站挑的預設，和使用者自己選的', () => {
   const hints = TEST_DEF.speech;
+  const EDDY = 'uri:Eddy (Deutsch (Deutschland))';
+  const ROBOTS = [
+    { name: 'Eddy (Deutsch (Deutschland))', lang: 'de-DE' },
+    { name: 'Flo (Deutsch (Deutschland))', lang: 'de-DE' },
+  ];
+  /** 只屬於這台裝置的那一筆：使用者自己選的是哪一個。 */
+  const chosen = (storage: MemoryStorage) => storage.getLocal('voiceChosen');
 
-  it('第一次：猜一個存進設定', async () => {
+  it('第一次：挑一個存進設定；這不算使用者自己選的', async () => {
     const storage = new MemoryStorage();
+    const tts = createTts(createMockSpeech(GERMAN_VOICES).env);
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe('uri:Anna');
+    expect((await storage.getSettings()).voices).toEqual({ de: 'uri:Anna' });
+    expect(await chosen(storage)).toBeUndefined();
+  });
+
+  it('存著的是人聲、沒有更好的：留著，不會因為偏好名單上有別的名字就換', async () => {
+    const storage = new MemoryStorage();
+    await storage.patchSettings({ voices: { de: 'uri:Markus' } });
+    const tts = createTts(createMockSpeech(GERMAN_VOICES).env);
+    // Markus 在測試語言包的迴避名單上，Anna 在偏好名單上；兩個一樣是這個地區的一般聲音，所以不換。
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe('uri:Markus');
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe('uri:Markus');
+    expect((await storage.getSettings()).voices).toEqual({ de: 'uri:Markus' });
+  });
+
+  it('存的 voice 不在這台裝置上（例如從別台匯入設定）：用挑到的念，存著的不蓋掉', async () => {
+    const storage = new MemoryStorage();
+    await storage.patchSettings({ voices: { de: 'uri:別台的', ja: 'uri:Kyoko' } });
+    const tts = createTts(createMockSpeech(GERMAN_VOICES).env);
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe('uri:Anna');
+    expect((await storage.getSettings()).voices).toEqual({ de: 'uri:別台的', ja: 'uri:Kyoko' });
+  });
+
+  it('存著的是機械聲、這台裝置上有人聲：換成人聲', async () => {
+    const storage = new MemoryStorage();
+    await storage.patchSettings({ voices: { de: EDDY } });
+    const tts = createTts(createMockSpeech(GERMAN_VOICES).env);
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe('uri:Anna');
+    expect((await storage.getSettings()).voices).toEqual({ de: 'uri:Anna' });
+    expect(await chosen(storage)).toBeUndefined();
+  });
+
+  it('使用者在設定頁自己選的機械聲：站不換掉它，每次都一樣', async () => {
+    const storage = new MemoryStorage();
+    const tts = createTts(createMockSpeech(GERMAN_VOICES).env);
+    await ensureDefaultVoice(storage, tts, 'de', hints);
+    await chooseVoice(storage, 'de', EDDY);
+    expect((await storage.getSettings()).voices).toEqual({ de: EDDY });
+    expect(await chosen(storage)).toEqual({ de: EDDY });
+    for (let i = 0; i < 3; i++) expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe(EDDY);
+    expect((await storage.getSettings()).voices).toEqual({ de: EDDY });
+  });
+
+  it('剛挑完預設、使用者馬上自己選：後面那一個算數（兩個寫入排著做）', async () => {
+    const storage = new MemoryStorage();
+    const tts = createTts(createMockSpeech(GERMAN_VOICES).env);
+    const first = ensureDefaultVoice(storage, tts, 'de', hints);
+    const second = chooseVoice(storage, 'de', EDDY);
+    await Promise.all([first, second]);
+    expect((await storage.getSettings()).voices).toEqual({ de: EDDY });
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe(EDDY);
+  });
+
+  it('設定裡的機械聲不是在這台裝置選的（覆蓋匯入舊備份、或以前存下來的）：照樣換成人聲，幾次都會', async () => {
+    const storage = new MemoryStorage();
+    const tts = createTts(createMockSpeech([...GERMAN_VOICES, { name: 'Flo (Deutsch (Deutschland))', lang: 'de-DE' }]).env);
+    await chooseVoice(storage, 'de', EDDY);
+    // 匯入把設定整份換掉：裡面是另一個機械聲。這台裝置記的「自己選的」是 Eddy，不是它。
+    await storage.patchSettings({ voices: { de: 'uri:Flo (Deutsch (Deutschland))' } });
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe('uri:Anna');
+    await storage.patchSettings({ voices: { de: 'uri:Flo (Deutsch (Deutschland))' } });
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe('uri:Anna');
+    expect((await storage.getSettings()).voices).toEqual({ de: 'uri:Anna' });
+  });
+
+  it('這台裝置上這個語言只有機械聲：這一次用它念，但不存；之後有了人聲才存', async () => {
+    const storage = new MemoryStorage();
+    const mock = createMockSpeech(ROBOTS);
+    const tts = createTts(mock.env);
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe(EDDY);
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe(EDDY);
+    expect((await storage.getSettings()).voices).toEqual({});
+    mock.setVoices([...ROBOTS, { name: 'Anna', lang: 'de-DE' }]);
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe('uri:Anna');
+    expect((await storage.getSettings()).voices).toEqual({ de: 'uri:Anna' });
+  });
+
+  it('聲音的清單有一次不完整（只看得到機械聲）：存著的人聲不會被蓋掉，清單回來就照舊', async () => {
+    const storage = new MemoryStorage();
+    const mock = createMockSpeech(GERMAN_VOICES);
+    const tts = createTts(mock.env);
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe('uri:Anna');
+    mock.setVoices(ROBOTS);
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe(EDDY);
+    expect((await storage.getSettings()).voices).toEqual({ de: 'uri:Anna' });
+    mock.setVoices(GERMAN_VOICES);
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe('uri:Anna');
+    expect((await storage.getSettings()).voices).toEqual({ de: 'uri:Anna' });
+  });
+
+  it('使用者自己選的聲音一時不在清單上：先用挑到的念，選的那一個留著', async () => {
+    const storage = new MemoryStorage();
+    const mock = createMockSpeech(GERMAN_VOICES);
+    const tts = createTts(mock.env);
+    await chooseVoice(storage, 'de', 'uri:Markus');
+    mock.setVoices(GERMAN_VOICES.filter((v) => v.name !== 'Markus'));
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe('uri:Anna');
+    expect((await storage.getSettings()).voices).toEqual({ de: 'uri:Markus' });
+    expect(await chosen(storage)).toEqual({ de: 'uri:Markus' });
+    mock.setVoices(GERMAN_VOICES);
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe('uri:Markus');
+  });
+
+  it('下載了品質更好的版本：站挑的預設自己換過去；使用者自己選的不換', async () => {
+    const compact = { name: 'Anna', lang: 'de-DE', voiceURI: 'com.apple.voice.compact.de-DE.Anna' };
+    // 名字是照系統的語言顯示的，這裡故意用認不出來的寫法：靠的是識別碼中間那一段。
+    const enhanced = { name: 'Anna（比較好的）', lang: 'de-DE', voiceURI: 'com.apple.voice.enhanced.de-DE.Anna' };
+    const storage = new MemoryStorage();
+    const mock = createMockSpeech([compact]);
+    const tts = createTts(mock.env);
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe(compact.voiceURI);
+    mock.setVoices([compact, enhanced]);
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe(enhanced.voiceURI);
+    expect((await storage.getSettings()).voices).toEqual({ de: enhanced.voiceURI });
+
+    // 自己選回一般的那一個：之後不再換。
+    await chooseVoice(storage, 'de', compact.voiceURI);
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe(compact.voiceURI);
+    expect((await storage.getSettings()).voices).toEqual({ de: compact.voiceURI });
+  });
+
+  it('存著的是別的地區的聲音、現在有對的地區的人聲：換過去', async () => {
+    const storage = new MemoryStorage();
+    await storage.patchSettings({ voices: { de: 'uri:Leonie' } });
     const tts = createTts(createMockSpeech(GERMAN_VOICES).env);
     expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe('uri:Anna');
     expect((await storage.getSettings()).voices).toEqual({ de: 'uri:Anna' });
   });
 
-  it('之後只用存下來的，不再猜', async () => {
+  it('一個語言換了，不影響另一個語言', async () => {
     const storage = new MemoryStorage();
-    await storage.patchSettings({ voices: { de: 'uri:Markus' } });
-    const tts = createTts(createMockSpeech(GERMAN_VOICES).env);
-    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe('uri:Markus');
-    expect((await storage.getSettings()).voices).toEqual({ de: 'uri:Markus' });
+    await storage.patchSettings({ voices: { de: 'uri:Markus', fr: 'uri:Eddy (French (France))' } });
+    const tts = createTts(createMockSpeech([...GERMAN_VOICES, { name: 'Eddy (French (France))', lang: 'fr-FR' }, { name: 'Thomas', lang: 'fr-FR' }]).env);
+    await ensureDefaultVoice(storage, tts, 'de', hints);
+    expect(await ensureDefaultVoice(storage, tts, 'fr', { locale: 'fr-FR', prefer: ['Thomas'], sample: 'Bonjour' })).toBe('uri:Thomas');
+    expect((await storage.getSettings()).voices).toEqual({ de: 'uri:Markus', fr: 'uri:Thomas' });
+    // 自己選的也是一個語言一筆。
+    await chooseVoice(storage, 'de', 'uri:Anna');
+    await chooseVoice(storage, 'fr', 'uri:Eddy (French (France))');
+    expect(await chosen(storage)).toEqual({ de: 'uri:Anna', fr: 'uri:Eddy (French (France))' });
   });
 
-  it('存的 voice 不在這台裝置上（例如從別台匯入設定）：重猜', async () => {
+  it('自己選的那一筆：設定沒寫成功就不記；存著的是怪東西就當成沒有', async () => {
     const storage = new MemoryStorage();
-    await storage.patchSettings({ voices: { de: 'uri:別台的', ja: 'uri:Kyoko' } });
     const tts = createTts(createMockSpeech(GERMAN_VOICES).env);
+    const patch = storage.patchSettings.bind(storage);
+    storage.patchSettings = () => Promise.reject(new Error('寫不進去'));
+    await expect(chooseVoice(storage, 'de', EDDY)).rejects.toThrow('寫不進去');
+    expect(await chosen(storage)).toBeUndefined();
+    storage.patchSettings = patch;
+
+    // 前一次失敗不擋後面的。
+    await storage.patchSettings({ voices: { de: EDDY } });
+    await storage.setLocal('voiceChosen', ['不是這個形狀']);
     expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe('uri:Anna');
-    expect((await storage.getSettings()).voices).toEqual({ de: 'uri:Anna', ja: 'uri:Kyoko' });
+    await storage.patchSettings({ voices: { de: EDDY } });
+    await storage.setLocal('voiceChosen', { de: 42 });
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe('uri:Anna');
   });
 
-  it('voice 清單還沒載入：先不猜，也不亂存', async () => {
+  it('voice 清單還沒載入：先不挑，也不亂存', async () => {
     const storage = new MemoryStorage();
     const tts = createTts(createMockSpeech([]).env);
     expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBeUndefined();
     expect((await storage.getSettings()).voices).toEqual({});
+  });
+
+  it('voiceInUse：設定頁顯示的就是念的時候會用的那一個', () => {
+    const tts = createTts(createMockSpeech(GERMAN_VOICES).env);
+    const voices = tts.voices('de-DE');
+    expect(voiceInUse(voices, 'uri:Markus', hints)?.name).toBe('Markus');
+    expect(voiceInUse(voices, undefined, hints)?.name).toBe('Anna');
+    expect(voiceInUse(voices, 'uri:別台的', hints)?.name).toBe('Anna');
+    expect(voiceInUse([], 'uri:Anna', hints)).toBeUndefined();
   });
 
   it('speakOptions 帶語言、語速、選定的 voice，加上名字的線索（選定的不能用時照它挑）', () => {

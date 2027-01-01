@@ -54,8 +54,10 @@ describe('語言的登記', () => {
   it('法文的聲音照名字挑：避開蘋果裝置上那一組機械聲', async () => {
     const { speech } = await loadLangPack('fr');
     expect(speech.locale).toBe('fr-FR');
-    for (const name of ['Eddy', 'Flo', 'Grandma', 'Grandpa', 'Reed', 'Rocko', 'Sandy', 'Shelley']) expect(speech.avoid).toContain(name);
-    expect(speech.prefer).toEqual(expect.arrayContaining(['Thomas', 'Jacques']));
+    // Jacques 是法文（法國）那一組機械聲裡的一個（識別碼是 com.apple.eloquence.fr-FR.Jacques），不能在偏好名單上。
+    for (const name of ['Eddy', 'Flo', 'Grandma', 'Grandpa', 'Jacques', 'Reed', 'Rocko', 'Sandy', 'Shelley']) expect(speech.avoid).toContain(name);
+    expect(speech.prefer).toEqual(expect.arrayContaining(['Thomas', 'Amélie']));
+    expect(speech.prefer).not.toContain('Jacques');
     // 迴避的名字不會同時在偏好的名單上。
     expect(speech.prefer.filter((name) => speech.avoid?.includes(name))).toEqual([]);
   });
@@ -250,25 +252,15 @@ describe('今天的路：法文', () => {
   });
 });
 
-describe('首頁要的資料：哪些語言是現在主要在練的', () => {
-  const mainOf = async (schedule: Record<string, 'de' | 'fr' | 'en' | 'ja' | 'es' | 'flex'>) => {
-    const { storage, clock } = setup();
-    await storage.patchSettings({ schedule });
-    const home = await loadHome({ storage, clock });
-    return home.rows.filter((row) => row.main).map((row) => row.lang);
-  };
-
-  it('週表還是空的：每天都是彈性日，主要的只有德文', async () => {
-    expect(await mainOf({})).toEqual(['de']);
-  });
-
-  it('週表排到的語言就是主要的；有彈性日就加上德文', async () => {
-    expect(await mainOf({ '5': 'fr', '0': 'fr' })).toEqual(['de', 'fr']);
-    expect(await mainOf({ '1': 'en', '2': 'de', '3': 'de', '4': 'ja', '5': 'fr', '6': 'flex', '0': 'fr' })).toEqual(['de', 'fr', 'en', 'ja']);
-  });
-
-  it('七格都排了同一個語言：主要的只有它', async () => {
-    expect(await mainOf({ '0': 'ja', '1': 'ja', '2': 'ja', '3': 'ja', '4': 'ja', '5': 'ja', '6': 'ja' })).toEqual(['ja']);
+describe('首頁要的資料：語言那一排', () => {
+  it('不管週表怎麼排，五個語言都在、順序不變', async () => {
+    const tables: Record<string, 'fr' | 'ja'>[] = [{}, { '5': 'fr' }, { '0': 'ja', '1': 'ja', '2': 'ja', '3': 'ja', '4': 'ja', '5': 'ja', '6': 'ja' }];
+    for (const schedule of tables) {
+      const { storage, clock } = setup();
+      await storage.patchSettings({ schedule });
+      const home = await loadHome({ storage, clock });
+      expect(home.rows.map((row) => row.lang)).toEqual(['de', 'fr', 'en', 'ja', 'es']);
+    }
   });
 
   it('五個語言都列在資料裡，順序固定；法文有語言包', async () => {

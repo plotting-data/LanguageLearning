@@ -134,7 +134,8 @@ export const GERMAN_VOICES: MockVoice[] = [
 
 /**
  * 法文的假清單，順序照蘋果裝置實際列的樣子：照字母排，最前面是那一組很機械的聲音，
- * 自然的（Jacques、Thomas）排在後面。加拿大腔的 Amélie 是另一個地區。
+ * 人聲只有 Thomas，排在後面；Jacques 是那一組機械聲裡的一個（法文（法國）沒有 Reed，那個位置是它）。
+ * 加拿大腔的 Amélie 是另一個地區的人聲。
  */
 export const FRENCH_VOICES: MockVoice[] = [
   { name: 'Amélie', lang: 'fr-CA' },

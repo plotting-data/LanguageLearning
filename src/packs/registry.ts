@@ -25,7 +25,7 @@ export const CLOUD_LANGS: readonly LangId[] = AVAILABLE_LANGS.filter((l) => l.cl
  * 站上的五個語言，照這個順序顯示：有語言包的在前。
  * 還沒有語言包的語言也在：它們照樣進週表，按下去開舊頁面（網址存在使用者的設定裡）。
  * 語言包做好、在上面登記之後，首頁那一列就自動變成和德文一樣。
- * 首頁只列週表上排到的那幾個，其他的收起來（src/core/schedule.ts 的 scheduledLangs）。
+ * 首頁的語言那一排永遠是這五個、這個順序。
  */
 export const LANGS: readonly { id: LangId; name: string }[] = [
   { id: 'de', name: '德文' },

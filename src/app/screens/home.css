@@ -1,4 +1,5 @@
-/* 首頁：今天、這週、週表。手機優先；每一顆可以按的東西至少 44px 高。 */
+/* 首頁：今天、這週（同一張也是週表）、語言。手機優先；每一顆可以按的東西至少 44px 高。
+   點了什麼都不會讓別的東西移位：會換字的地方，換的都是一樣高的東西（docs/ARCHITECTURE.md 第 21 節）。 */
 
 /* ───────── 今天 ───────── */
 
@@ -13,69 +14,152 @@
   text-align: center;
 }
 
-/* 三步：一行字加一個點，做完的點填滿。 */
+/* 正在改週表：這張卡停在進入修改前的樣子，不能按（inert；舊一點的瀏覽器靠 pointer-events）。 */
+.today.held {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* 還沒有語言包的語言：「記成今天碰過」按了之後換成這一行，和那顆按鈕一樣高。 */
+.today .notice.touched {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+
+/* 有語言包的語言：今天在別的地方練過，記一筆。安靜的一行字，不搶「開始」；
+   按之前（按鈕）和按之後（一行字）一樣高。
+   - 只有字那麼寬（align-self）：記了沒有辦法取消，所以旁邊空白的地方不能按得到；
+     和上面的「開始」之間留著一般的間隔，手指偏低一點不會按到它。
+   - 下面往外多吃一點，卡片的底才不會空一大塊。 */
+.touch-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  min-height: var(--tap);
+  margin: 0 0 -10px;
+  text-align: center;
+}
+
+.touch-btn {
+  border: 0;
+  background: none;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* 三步：固定一排三格，不折行。做完的那一格塗色。 */
 .steps {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+/* 只有一步的日子（彈性日）：那一格拉成整排。用 class，不用 :has()（iOS 15.4 之前不認得）。 */
+.steps.one {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* 內容還沒載入：三步那一排的位置先留著，載入之後補上去時下面的東西不會往下跳。 */
+.steps-hold {
+  min-height: 34px;
+  border-radius: var(--radius-s);
+  background: var(--bg);
 }
 
 .step {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 15px;
+  justify-content: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 4px 4px;
+  border-radius: var(--radius-s);
+  background: var(--bg);
+  font-size: 13px;
+  line-height: 1.25;
   color: var(--ink2);
+  text-align: center;
 }
 
-.step .dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  border: 1.5px solid var(--ink2);
+/* 前面的號碼；做完了換成勾。 */
+.step-mark {
   flex: none;
 }
 
 .step.done {
+  background: var(--known-soft);
   color: var(--ink);
 }
 
-.step.done .dot {
-  background: var(--known);
-  border-color: var(--known);
+.step.done .step-mark {
+  color: var(--known);
+  font-weight: 700;
 }
 
-/* ───────── 這週 ───────── */
+/* 很窄的手機（320px）：字小一點，三格才不會各自折成兩行。 */
+@media (max-width: 340px) {
+  .step {
+    padding: 4px 2px;
+    font-size: 12px;
+  }
+}
+
+/* ───────── 這週（同一張也是週表）───────── */
 
 .week {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
 }
 
+/* 一格兩行：星期幾、那天排的語言。平常和修改時同樣大小，切換的時候整張不會跳。 */
 .week-cell {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  aspect-ratio: 1;
-  max-height: 44px;
+  gap: 1px;
+  min-height: 52px;
+  padding: 4px 0;
   border-radius: var(--radius-s);
   border: 1px solid var(--line);
+  background: var(--bg2);
+  color: var(--ink);
+  font: inherit;
+}
+
+.week-day {
+  font-size: 12px;
   color: var(--ink2);
-  font-size: 14px;
+}
+
+.week-slot {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.week-cell.flex .week-slot {
+  color: var(--ink2);
+  font-weight: 400;
 }
 
 .week-cell.on {
   background: var(--known-soft);
   border-color: var(--known);
-  color: var(--ink);
-  font-weight: 600;
 }
 
 .week-cell.today {
@@ -83,22 +167,11 @@
   outline-offset: 1px;
 }
 
-.lang-row {
-  gap: 10px;
-}
-
-.lang-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: var(--tap);
-  color: var(--ink);
-  text-decoration: none;
-  font-size: 17px;
-}
-
-.lang-row .touched {
-  color: var(--known);
+/* 修改的時候每一格是按鈕：虛線框，看得出來可以點。 */
+.schedule-cell {
+  border-style: dashed;
+  border-color: var(--acc);
+  touch-action: manipulation;
 }
 
 .btn.small-btn {
@@ -106,47 +179,68 @@
   font-size: 14px;
 }
 
-/* ───────── 週表 ───────── */
+/* ───────── 語言：一排五個小格 ───────── */
 
-.schedule {
+.lang-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
 }
 
-.schedule-cell {
+.lang-chip {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  min-height: 56px;
-  padding: 4px 0;
+  gap: 1px;
+  min-height: 52px;
+  padding: 4px 2px;
   border-radius: var(--radius-s);
   border: 1px solid var(--line);
-  background: var(--bg2);
   color: var(--ink);
-  touch-action: manipulation;
+  text-decoration: none;
+  text-align: center;
 }
 
-.schedule-cell.flex {
-  color: var(--ink2);
-  border-style: dashed;
-}
-
-.schedule-cell.today {
-  outline: 2px solid var(--acc);
-  outline-offset: 1px;
-}
-
-.schedule-day {
-  font-size: 12px;
-  color: var(--ink2);
-}
-
-.schedule-slot {
-  font-size: 14px;
+.chip-name {
+  font-size: 15px;
   font-weight: 600;
+}
+
+/* 下面那一行小字留著位置：沒有字的時候格子也一樣高。
+   最多四個中文字；再長的（站內頁面的名字是登記表給的）不會跑到格子外面。 */
+.chip-note {
+  max-width: 100%;
+  min-height: 14px;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--ink2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 很窄的手機（320px）：一格只有 45px 左右，四個字要小一號才放得下。 */
+@media (max-width: 340px) {
+  .lang-chips {
+    gap: 4px;
+  }
+
+  .lang-chip {
+    padding: 4px 0;
+  }
+
+  .chip-note {
+    font-size: 10px;
+  }
+}
+
+.lang-chip.on {
+  background: var(--known-soft);
+  border-color: var(--known);
 }
 
 /* 不公開的教材要重新登入時的一行小字：放在最下面，不搶「開始」。 */
