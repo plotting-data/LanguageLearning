@@ -7,7 +7,7 @@ import type { ContentService, LoadedPack } from '../services/content';
 import { makeServices, renderWith, type TestServices } from '../../test/harness';
 import { Home } from './Home';
 
-// 首頁：今天是哪個語言、一顆按鈕、三步做到哪；這週；語言（只列週表排到的，其他的收起來）；週表。
+// 首頁：今天是哪個語言、一顆按鈕、三步做到哪；這週（同一張也是週表）；語言（一排五個小格，永遠同樣五個）。
 // 固定的時鐘是 2026-12-30，週三。德文的內容是七個練習都在的測試語言包（有三篇文章）；法文是另一小包。
 
 const TODAY = '2026-12-30';
@@ -55,6 +55,16 @@ function slowContent() {
 
 const steps = () => Array.from(document.querySelectorAll('.steps .step')).map((li) => `${li.textContent ?? ''}`.replace(/\s+/g, ' ').trim());
 const doneSteps = () => Array.from(document.querySelectorAll('.steps .step')).map((li) => li.classList.contains('done'));
+
+/** 語言那一排的小格：永遠五個，順序是德文、法文、英文、日文、西文。 */
+const chips = () => Array.from(document.querySelectorAll('.lang-chip'));
+const chipNames = () => chips().map((chip) => chip.querySelector('.chip-name')?.textContent ?? '');
+/** 每一格下面那一行小字。 */
+const chipNotes = () => chips().map((chip) => chip.querySelector('.chip-note')?.textContent ?? '');
+/** 進入修改週表：平常那七格不能按。 */
+const editSchedule = () => fireEvent.click(screen.getByRole('button', { name: '改週表' }));
+/** 修改週表時那七顆按鈕上的字（星期幾加語言的第一個字）。 */
+const scheduleText = () => Array.from(document.querySelectorAll('.schedule-cell')).map((cell) => cell.textContent);
 
 /** 今天已經做完一輪今天的複習。 */
 async function reviewed(s: TestServices) {
@@ -230,18 +240,16 @@ describe('首頁：站裡有一頁可以開的語言（日文的行前八天）'
     expect(Array.from(todayCard().querySelectorAll('a')).map((a) => a.textContent)).toEqual(['開行前八天']);
   });
 
-  it('還沒按過「開」就看得到「記成今天碰過」；記了之後這週和日文那一列跟著更新', async () => {
+  it('還沒按過「開」就看得到「記成今天碰過」；記了之後這週和日文那一格跟著更新', async () => {
     const s = services();
     await s.storage.patchSettings({ schedule: { '3': 'ja' } });
     await shown(s);
     const cells = () => Array.from(document.querySelectorAll('.week-cell')).map((cell) => cell.classList.contains('on'));
-    // 用名字找那一列：週表排到的語言列在前面，其他的收在後面，所以不是固定第幾個。
-    const jaRow = () =>
-      Array.from(document.querySelectorAll('.lang-row'))
-        .find((row) => row.querySelector('.lang-link')?.textContent?.includes('日文'))
-        ?.querySelector('.muted')?.textContent;
+    // 日文是第四格。還沒碰過時，下面寫的是它開的是什麼。
+    const jaNote = () => chipNotes()[3];
+    expect(chipNames()[3]).toBe('日文');
     expect(cells()).toEqual([false, false, false, false, false, false, false]);
-    expect(jaRow()).toBe('還沒有紀錄');
+    expect(jaNote()).toBe('行前八天');
 
     // 回站之後畫面是重新載入的，所以不能等「按過才出現」。
     fireEvent.click(screen.getByRole('button', { name: '記成今天碰過' }));
@@ -249,7 +257,8 @@ describe('首頁：站裡有一頁可以開的語言（日文的行前八天）'
     expect(await s.storage.listTouches('ja')).toMatchObject([{ lang: 'ja', day: TODAY, how: 'tick' }]);
     expect(screen.queryByRole('button', { name: '記成今天碰過' })).toBeNull();
     await waitFor(() => expect(cells()).toEqual([false, false, true, false, false, false, false]));
-    expect(jaRow()).toBe('今天碰過');
+    expect(jaNote()).toBe('今天碰過');
+    expect(chips()[3]?.classList.contains('on')).toBe(true);
     // 按鈕還在：碰過了也可以再開。
     expect(screen.getByRole('link', { name: '開行前八天' }).getAttribute('href')).toBe(TRIP);
   });
@@ -283,7 +292,7 @@ describe('首頁：站裡有一頁可以開的語言（日文的行前八天）'
     expect((await s.storage.getSettings()).oldPages).toEqual({ ja: 'https://example.com/ja' });
   });
 
-  it('排到德文的日子：今天那張卡和原本一樣，日文那一列也在同一個視窗開那一頁', async () => {
+  it('排到德文的日子：今天那張卡和原本一樣，日文那一格也在同一個視窗開那一頁', async () => {
     const s = services();
     await s.storage.patchSettings({ schedule: { '3': 'de' } });
     await shown(s);
@@ -298,38 +307,59 @@ describe('首頁：站裡有一頁可以開的語言（日文的行前八天）'
     const row = screen.getByRole('link', { name: '日文，開行前八天' });
     expect(row.getAttribute('href')).toBe(TRIP);
     expect(row.hasAttribute('target')).toBe(false);
-    expect(row.querySelector('.pill')?.textContent).toBe('行前八天');
+    expect(row.querySelector('.chip-note')?.textContent).toBe('行前八天');
   });
 });
 
 describe('首頁：這週與語言', () => {
-  it('五個語言各一列：有語言包的連到語言首頁，日文開站裡的行前八天，英文和西文標舊頁面；不顯示它們的統計', async () => {
+  it('語言是一排五個小格，永遠同樣五個、同樣的順序：有語言包的到語言首頁，日文開站裡的行前八天，英文和西文是舊頁面', async () => {
     const s = services();
     await s.storage.patchSettings({ oldPages: { es: 'https://example.com/es' } });
     await shown(s);
-    const rows = Array.from(document.querySelectorAll('.lang-row'));
-    expect(rows.map((row) => row.querySelector('.lang-link')?.textContent?.replace(/›/, '').trim())).toEqual(['德文', '法文', '英文舊頁面', '日文行前八天', '西文舊頁面']);
-    const links = rows.map((row) => row.querySelector('.lang-link'));
-    expect(links.map((link) => link?.getAttribute('href'))).toEqual(['#/de', '#/fr', '#/settings', `${import.meta.env.BASE_URL}trip/ja/index.html`, 'https://example.com/es']);
+    expect(chipNames()).toEqual(['德文', '法文', '英文', '日文', '西文']);
+    // 還沒有紀錄的語言包：下面那一行是空的；沒有語言包的寫它開的是什麼。
+    expect(chipNotes()).toEqual(['', '', '舊頁面', '行前八天', '舊頁面']);
+    expect(chips().map((chip) => chip.getAttribute('href'))).toEqual(['#/de', '#/fr', '#/settings', `${import.meta.env.BASE_URL}trip/ja/index.html`, 'https://example.com/es']);
     // 貼的舊頁面是別的站，照舊開新分頁；站裡的頁面留在同一個視窗。
-    expect(links.map((link) => link?.getAttribute('target'))).toEqual([null, null, null, null, '_blank']);
-    expect(links[4]?.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(rows.every((row) => (row.textContent ?? '').includes('還沒有紀錄'))).toBe(true);
+    expect(chips().map((chip) => chip.getAttribute('target'))).toEqual([null, null, null, null, '_blank']);
+    expect(chips()[4]?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(document.body.textContent).not.toMatch(/尚未|還沒有語言包/);
   });
 
-  it('幾天沒碰：取最後一次作答或今天碰過；按「今天碰過」就記一筆', async () => {
+  it('改週表的時候，語言那一排不會變長、變短或換順序', async () => {
+    const s = services();
+    await shown(s);
+    editSchedule();
+    // 把一整週都點成日文，再點成別的：每一下之後都還是同樣五格。
+    for (const day of ['一', '二', '三', '四', '五', '六', '日']) {
+      for (let i = 0; i < 4; i++) {
+        fireEvent.click(screen.getByRole('button', { name: new RegExp(`^週${day}：`) }));
+        expect(chipNames()).toEqual(['德文', '法文', '英文', '日文', '西文']);
+      }
+    }
+    await waitFor(async () => expect(Object.values((await s.storage.getSettings()).schedule)).toEqual(['ja', 'ja', 'ja', 'ja', 'ja', 'ja', 'ja']));
+    await waitFor(() => expect(scheduleText()).toEqual(['一日', '二日', '三日', '四日', '五日', '六日', '日日']));
+    expect(chipNames()).toEqual(['德文', '法文', '英文', '日文', '西文']);
+    // 沒有收起來的那一組了。
+    expect(document.querySelector('.other-langs, details')).toBeNull();
+  });
+
+  it('幾天沒碰寫在有語言包的那一格下面；今天碰過的那一格塗色；每一格沒有自己的「今天碰過」按鈕', async () => {
     const s = services();
     await s.storage.recordAnswer({ attempt: attempt('a1', { day: '2026-12-27', at: '2026-12-27T09:00:00.000Z' }), state: state('n001') });
     await s.storage.touch({ lang: 'ja', day: '2026-12-29', how: 'tick', at: '2026-12-29T20:00:00.000Z' });
     await shown(s);
-    const text = () => Array.from(document.querySelectorAll('.lang-row')).map((row) => row.querySelector('.muted')?.textContent);
-    expect(text()).toEqual(['3 天沒碰', '還沒有紀錄', '還沒有紀錄', '1 天沒碰', '還沒有紀錄']);
+    expect(chipNotes()).toEqual(['3 天沒碰', '', '舊頁面', '行前八天', '舊頁面']);
+    expect(chips().map((chip) => chip.classList.contains('on'))).toEqual([false, false, false, false, false]);
+    expect(screen.queryByRole('button', { name: /今天碰過/ })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: '西文：今天碰過' }));
-    await waitFor(() => expect(text()).toEqual(['3 天沒碰', '還沒有紀錄', '還沒有紀錄', '1 天沒碰', '今天碰過']));
-    expect(screen.queryByRole('button', { name: '西文：今天碰過' })).toBeNull();
-    expect(await s.storage.listTouches('es')).toMatchObject([{ day: TODAY, how: 'tick' }]);
+    // 今天有紀錄（在別的地方記的）：那一格寫今天碰過、塗色。
+    await s.storage.touch({ lang: 'es', day: TODAY, how: 'tick', at: `${TODAY}T08:00:00.000Z` });
+    await waitFor(() => expect(chipNotes()).toEqual(['3 天沒碰', '', '舊頁面', '行前八天', '今天碰過']));
+    expect(chips().map((chip) => chip.classList.contains('on'))).toEqual([false, false, false, false, true]);
+    // 連結的名字帶著那一行小字，讀螢幕的人聽得到。
+    expect(screen.getByRole('link', { name: '德文，3 天沒碰' }).getAttribute('href')).toBe('#/de');
+    expect(screen.getByRole('link', { name: '法文' }).getAttribute('href')).toBe('#/fr');
   });
 
   it('這週的七格：有作答、讀聽紀錄或今天碰過的那天標起來', async () => {
@@ -344,6 +374,9 @@ describe('首頁：這週與語言', () => {
     expect(cells.map((cell) => cell.classList.contains('on'))).toEqual([true, true, true, false, false, false, false]);
     expect(cells.map((cell) => cell.classList.contains('today'))).toEqual([false, false, true, false, false, false, false]);
     expect(screen.getByText('這週碰了 3 天 · 聽讀 1 篇 · 弱變會 0 個')).toBeTruthy();
+    // 平常這七格只是看的，不是按鈕。
+    expect(document.querySelectorAll('.schedule-cell')).toHaveLength(0);
+    expect(cells.every((cell) => cell.tagName === 'LI')).toBe(true);
   });
 
   it('弱變會幾個：只數這週從弱變成會的', async () => {
@@ -356,15 +389,39 @@ describe('首頁：這週與語言', () => {
   });
 });
 
-describe('首頁：週表', () => {
-  it('一開始七格都是彈性；點一格換成下一個，存進設定，今天跟著變', async () => {
+describe('首頁：週表（和「這週」同一張）', () => {
+  it('每一格寫星期幾和那天排的語言；還沒設定的是彈性日', async () => {
+    const s = services();
+    await s.storage.patchSettings({ schedule: { '1': 'de', '2': 'fr', '4': 'en', '6': 'ja', '0': 'es' } });
+    await shown(s);
+    const cells = Array.from(document.querySelectorAll('.week-cell'));
+    expect(cells.map((cell) => `${cell.querySelector('.week-day')?.textContent}${cell.querySelector('.week-slot')?.textContent}`)).toEqual(['一德', '二法', '三彈', '四英', '五彈', '六日', '日西']);
+    // 讀螢幕的人聽到的是完整的名字。
+    expect(cells.map((cell) => cell.querySelector('.sr-only')?.textContent?.replace(/\s+/g, ''))).toEqual([
+      '週一：德文，沒有紀錄',
+      '週二：法文，沒有紀錄',
+      '週三：彈性，沒有紀錄（今天）',
+      '週四：英文，沒有紀錄',
+      '週五：彈性，沒有紀錄',
+      '週六：日文，沒有紀錄',
+      '週日：西文，沒有紀錄',
+    ]);
+  });
+
+  it('一開始七格都是彈性；按「改週表」之後點一格換成下一個，存進設定，今天跟著變', async () => {
     const s = services();
     await shown(s);
-    const cellText = () => Array.from(document.querySelectorAll('.schedule-cell')).map((cell) => cell.textContent);
-    expect(cellText()).toEqual(['一彈性', '二彈性', '三彈性', '四彈性', '五彈性', '六彈性', '日彈性']);
+    expect(screen.getByText(/週表還是空的。按「改週表」/)).toBeTruthy();
+    // 還沒按「改週表」：沒有可以按的格子。
+    expect(document.querySelectorAll('.schedule-cell')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: /^週三：/ })).toBeNull();
+
+    editSchedule();
+    expect(scheduleText()).toEqual(['一彈', '二彈', '三彈', '四彈', '五彈', '六彈', '日彈']);
+    expect(screen.getByText('點一格就換成下一個語言；最後一個是彈性日。')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: '週三：彈性。點一下換成德文' }));
-    await waitFor(() => expect(cellText()[2]).toBe('三德文'));
+    await waitFor(() => expect(scheduleText()[2]).toBe('三德'));
     expect((await s.storage.getSettings()).schedule).toEqual({ '3': 'de' });
     // 今天（週三）變成德文的日子：三步都出來了。
     await waitFor(() => expect(steps()).toHaveLength(3));
@@ -377,13 +434,21 @@ describe('首頁：週表', () => {
     fireEvent.click(await screen.findByRole('button', { name: '週三：法文。點一下換成英文' }));
     expect(await screen.findByRole('heading', { name: '今天：英文' })).toBeTruthy();
     expect((await s.storage.getSettings()).schedule).toEqual({ '3': 'en' });
+
+    // 改好了：回到只是看的樣子，那一格寫的是新的語言。
+    fireEvent.click(screen.getByRole('button', { name: '改好了' }));
+    expect(document.querySelectorAll('.schedule-cell')).toHaveLength(0);
+    expect(Array.from(document.querySelectorAll('.week-cell .week-slot')).map((el) => el.textContent)).toEqual(['彈', '彈', '英', '彈', '彈', '彈', '彈']);
+    expect(screen.getByRole('button', { name: '改週表' })).toBeTruthy();
   });
 
-  it('今天那一格有標記', async () => {
+  it('今天那一格有標記：平常和修改的時候都有', async () => {
     const s = services();
     await shown(s);
-    const today = Array.from(document.querySelectorAll('.schedule-cell')).map((cell) => cell.classList.contains('today'));
-    expect(today).toEqual([false, false, true, false, false, false, false]);
+    const today = (selector: string) => Array.from(document.querySelectorAll(selector)).map((cell) => cell.classList.contains('today'));
+    expect(today('.week-cell')).toEqual([false, false, true, false, false, false, false]);
+    editSchedule();
+    expect(today('.schedule-cell')).toEqual([false, false, true, false, false, false, false]);
   });
 });
 
@@ -415,12 +480,11 @@ describe('首頁：隔天打開', () => {
     expect(await screen.findByRole('link', { name: '開始' })).toBeTruthy();
     expect(screen.queryByText('今天做完了。')).toBeNull();
     await waitFor(() => expect(doneSteps()).toEqual([false, false, false]));
-    // 這週的格子和週表上「今天」的記號也跟著換到週四。
-    const todayCells = (selector: string) => Array.from(document.querySelectorAll(selector)).map((cell) => cell.classList.contains('today'));
-    expect(todayCells('.week-cell')).toEqual([false, false, false, true, false, false, false]);
-    expect(todayCells('.schedule-cell')).toEqual([false, false, false, true, false, false, false]);
-    // 昨天碰過，所以是 1 天沒碰。
-    expect(document.querySelector('.lang-row .muted')?.textContent).toBe('1 天沒碰');
+    // 這週那七格上「今天」的記號也跟著換到週四。
+    const todayCells = Array.from(document.querySelectorAll('.week-cell')).map((cell) => cell.classList.contains('today'));
+    expect(todayCells).toEqual([false, false, false, true, false, false, false]);
+    // 昨天碰過，所以德文那一格寫 1 天沒碰。
+    expect(chipNotes()[0]).toBe('1 天沒碰');
   });
 
   it('隔天排的是別的語言：回到前景後今天跟著換', async () => {
@@ -435,12 +499,14 @@ describe('首頁：隔天打開', () => {
 
   it('「今天碰過」記在按下去的那一天，就算畫面是昨天留下來的', async () => {
     const s = services();
+    // 今天排的是還沒有語言包的日文：今天那張卡上有「記成今天碰過」。
+    await s.storage.patchSettings({ schedule: { '3': 'ja' } });
     await shown(s);
     // 過了半夜，畫面還沒重算（沒有回到前景的事件）。
     s.clock.advanceDays(1);
-    fireEvent.click(screen.getByRole('button', { name: '英文：今天碰過' }));
-    await waitFor(async () => expect(await s.storage.listTouches('en')).toHaveLength(1));
-    expect(await s.storage.listTouches('en')).toMatchObject([{ day: '2026-12-31', how: 'tick' }]);
+    fireEvent.click(screen.getByRole('button', { name: '記成今天碰過' }));
+    await waitFor(async () => expect(await s.storage.listTouches('ja')).toHaveLength(1));
+    expect(await s.storage.listTouches('ja')).toMatchObject([{ day: '2026-12-31', how: 'tick' }]);
   });
 });
 
@@ -453,9 +519,9 @@ describe('首頁：按鈕不等內容', () => {
     expect(await screen.findByRole('heading', { name: '今天：德文' })).toBeTruthy();
     expect(screen.getByRole('link', { name: '開始' }).getAttribute('href')).toBe('#/de/round?src=due&path=1');
     expect(document.querySelector('.steps')).toBeNull();
-    // 這週、五個語言、週表都不用等內容。
-    expect(document.querySelectorAll('.lang-row')).toHaveLength(5);
-    expect(document.querySelectorAll('.schedule-cell')).toHaveLength(7);
+    // 這週（週表）和五個語言都不用等內容。
+    expect(chips()).toHaveLength(5);
+    expect(document.querySelectorAll('.week-cell')).toHaveLength(7);
 
     slow.open();
     await waitFor(() => expect(steps()).toHaveLength(3));
@@ -493,8 +559,8 @@ describe('首頁：按鈕不等內容', () => {
     slow.fail(new Error('載不到 content/de/pack.json'));
     expect(await screen.findByText(/內容沒有載入：載不到 content\/de\/pack\.json/)).toBeTruthy();
     expect(screen.getByRole('link', { name: '開始' })).toBeTruthy();
-    expect(document.querySelectorAll('.lang-row')).toHaveLength(5);
-    expect(document.querySelectorAll('.schedule-cell')).toHaveLength(7);
+    expect(chips()).toHaveLength(5);
+    expect(document.querySelectorAll('.week-cell')).toHaveLength(7);
   });
 });
 
@@ -502,16 +568,18 @@ describe('首頁：週表連點', () => {
   it('連點兩格：兩格都換，第二下不會把第一下蓋掉', async () => {
     const s = services();
     await shown(s);
+    editSchedule();
     // 兩下都在畫面更新之前按：按鈕上寫的還是「彈性」。
     fireEvent.click(screen.getByRole('button', { name: /^週二：彈性/ }));
     fireEvent.click(screen.getByRole('button', { name: /^週三：彈性/ }));
     await waitFor(async () => expect((await s.storage.getSettings()).schedule).toEqual({ '2': 'de', '3': 'de' }));
-    await waitFor(() => expect(Array.from(document.querySelectorAll('.schedule-cell')).map((c) => c.textContent).slice(1, 3)).toEqual(['二德文', '三德文']));
+    await waitFor(() => expect(scheduleText().slice(1, 3)).toEqual(['二德', '三德']));
   });
 
   it('同一格連點三下：往前走三格', async () => {
     const s = services();
     await shown(s);
+    editSchedule();
     const cell = screen.getByRole('button', { name: /^週五：彈性/ });
     fireEvent.click(cell);
     fireEvent.click(cell);

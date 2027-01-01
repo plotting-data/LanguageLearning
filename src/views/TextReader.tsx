@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import type { TextItem, TextLine, TextOut } from '../content/schema/shared';
+import type { TextItem, TextLine } from '../content/schema/shared';
 import { tokenizeLine, type GlossHit, type TextToken } from '../core/gloss';
 import { advanceRole, defaultRole, speakersOf, startRole } from './roleplay.logic';
-import { safeOutUrl, spokenText, uncoveredPart } from './textpath.logic';
+import { spokenText, uncoveredPart } from './textpath.logic';
 import './views.css';
 
 // 文章的讀與聽。四種模式：
@@ -16,8 +16,8 @@ import './views.css';
 // 讀和聽的最下面有一顆「讀完了」「聽完了」：按了才通知外面記一筆（onDone）。只是點開看一眼不算。
 // 今天的路（TextPath.tsx）把這裡的幾塊接成一步一步，所以 LineRow、IntroLines、Retell、Roleplay 也給它用。
 //
-// 文章有寫大意（intro）的話，讀的時候最上面多一塊收著的「大意」；有配站外的那一段（out）的話，最下面多一個連結。
-// 這兩樣只是讓內容看得到，不記錄任何東西。
+// 文章有寫大意（intro）的話，讀的時候最上面多一塊收著的「大意」：只是讓內容看得到，不記錄任何東西。
+// 這一篇配的站外影片不放在這裡：它在今天的路第三步出現，也列在語言首頁的「網路上的資源」。
 
 export const TEXT_MODES = ['read', 'listen', 'retell', 'speak'] as const;
 export type TextMode = (typeof TEXT_MODES)[number];
@@ -511,27 +511,7 @@ export function TextReader(props: TextReaderProps) {
       {(mode === 'read' || mode === 'listen') && props.onDone && (
         <DoneRow mode={mode} done={props.doneToday?.includes(mode) === true} onDone={props.onDone} />
       )}
-      {props.text.out !== undefined && <OutNote out={props.text.out} />}
     </div>
-  );
-}
-
-/** 這一篇配的站外那一段。從文章清單打開時放在最下面：只是連結，不記錄任何東西。 */
-function OutNote({ out }: { out: TextOut }) {
-  const url = safeOutUrl(out.url);
-  return (
-    <section class="card stack out-card" aria-label="去看">
-      <p class="view-note">這一篇配的站外影片</p>
-      <p class="out-title">{out.title}</p>
-      {out.how !== undefined && <p class="view-note">{out.how}</p>}
-      {url !== undefined && (
-        <div class="row">
-          <a class="btn" href={url} target="_blank" rel="noopener noreferrer">
-            開影片
-          </a>
-        </div>
-      )}
-    </section>
   );
 }
 

@@ -17,10 +17,10 @@ const NOT_MIGRATED: readonly DeItemFile[] = ['texts', 'words'];
 export const MIGRATED_ITEM_FILES: readonly DeItemFile[] = DE_ITEM_FILES.filter((name) => !NOT_MIGRATED.includes(name));
 
 /**
- * pack.json 裡不是從舊資料來的設定：核心集、可理解度的級距。它們只存在 pack.json，
+ * pack.json 裡不是從舊資料來的設定：核心集、可理解度的級距、網路上的資源。它們只存在 pack.json，
  * 所以重跑轉換時要從現有的檔帶過來，不然會無聲無息地不見。
  */
-export const KEPT_PACK_KEYS = ['core', 'coverage'] as const;
+export const KEPT_PACK_KEYS = ['core', 'coverage', 'resources'] as const;
 
 /** 把現有 pack.json 裡手寫的設定接回剛轉出來的那一份。轉換自己有產生的鍵不蓋。 */
 export function keepPackSettings(migrated: Record<string, unknown>, existing: unknown): Record<string, unknown> {

@@ -7,6 +7,8 @@ import {
   TEXT_MAX_NEW_WORDS,
   TextItemSchema,
   WordSchema,
+  hostOf,
+  resourceIssues,
   type PackMeta,
   type Phrase,
   type TextItem,
@@ -123,11 +125,8 @@ export function frSayProblems(text: string, say: string): string[] {
   return [`say 和 text 差太多：${what}。say 只把念不對的那一兩個字換個拼法；text 改過之後 say 沒有跟著改？`];
 }
 
-/** 連結的主機（小寫）。不是 https 的網址、帶帳號密碼的，都當成看不懂。 */
-export function hostOf(url: string): string | undefined {
-  const match = /^https:\/\/([^/?#@\s]+)(?:[/?#]|$)/i.exec(url);
-  return match?.[1]?.toLowerCase().replace(/:\d+$/, '');
-}
+// 測試和別的檔原本從這裡拿 hostOf；它現在是共用的（每個語言的 resources 都要查主機）。
+export { hostOf };
 
 /**
  * 驗證整個法文語言包。files 的鍵是檔名（不含 .json），值是 JSON.parse 的結果。
@@ -184,6 +183,7 @@ export function validateFr(files: Record<string, unknown>): { issues: Issue[]; c
     if (pack.review !== undefined && pack.review.newPerRound > pack.review.size) {
       issues.push({ file: 'pack.json', path: 'review', message: '一輪的新題數不能比一輪的題數多' });
     }
+    issues.push(...resourceIssues(pack));
     // 法文的小句子只從今天的複習進來：新題數是 0 的話，新的永遠不會出現。
     if (pack.review !== undefined && pack.review.newPerRound < 1) {
       issues.push({ file: 'pack.json', path: 'review.newPerRound', message: '一輪至少要帶一題新的；寫 0 的話新的小句子永遠不會進來' });

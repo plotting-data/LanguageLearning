@@ -530,6 +530,28 @@ details.more[open] > summary::after {
   white-space: nowrap;
 }
 
+/* 網路上的資源：一列一個連結，下面一行小字說明。 */
+.res-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.res-row {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.res-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--acc);
+  text-decoration: none;
+  font-size: 16px;
+}
+
 /* 文章清單：標題下面一行小字（對話 · 11 行 · 新字 2 個） */
 .text-meta {
   display: block;

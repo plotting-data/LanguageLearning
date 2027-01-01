@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ROUND_MAX } from '../../core/round';
 import { LANG_IDS } from '../../core/types';
 import { CONTENT_SCHEMA_VERSION } from '../version';
-import { DaySchema, IdSchema, TextSchema, itemSchema } from './base';
+import { DaySchema, IdSchema, TextSchema, itemSchema, type Issue } from './base';
 import { DrillLinkSchema, LinkSchema } from './link';
 
 // 跨語言共用的型態：句子、小句子、文法卡、錯誤模式、文章、基礎字表、週計畫、語言包設定。
@@ -289,5 +289,38 @@ export const PackSchema = z.strictObject({
       hosts: z.array(z.string().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/, '只寫主機，例如 www.youtube.com')).min(1).optional(),
     })
     .optional(),
+  /**
+   * 網路上的資源：這個語言值得看的網站或頻道，列在語言首頁的最下面。只是連結，站不記錄點了沒有。
+   * 只連官方的來源（製作的人自己的網站或頻道）；hosts 是可以連到的主機，清單外的 validate:content 會擋。
+   */
+  resources: z
+    .strictObject({
+      hosts: z.array(z.string().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/, '只寫主機，例如 www.youtube.com')).min(1),
+      items: z.array(z.strictObject({ title: TextSchema, url: HttpsUrl, note: TextSchema.optional() })).min(1),
+    })
+    .optional(),
 });
 export type PackMeta = z.infer<typeof PackSchema>;
+
+/** 連結的主機（小寫）。不是 https 的網址、帶帳號密碼的，都當成看不懂。 */
+export function hostOf(url: string): string | undefined {
+  const match = /^https:\/\/([^/?#@\s]+)(?:[/?#]|$)/i.exec(url);
+  return match?.[1]?.toLowerCase().replace(/:\d+$/, '');
+}
+
+/** pack.json 的 resources：每個連結的主機要在 hosts 裡，同一個網址只列一次。每個語言的檢查都叫這個。 */
+export function resourceIssues(pack: PackMeta): Issue[] {
+  const issues: Issue[] = [];
+  if (pack.resources === undefined) return issues;
+  const hosts = new Set(pack.resources.hosts.map((host) => host.toLowerCase()));
+  const seen = new Set<string>();
+  pack.resources.items.forEach((item, i) => {
+    const path = `resources.items.${i}.url`;
+    const host = hostOf(item.url);
+    if (host === undefined) issues.push({ file: 'pack.json', path, message: '看不懂這個連結；要是 https:// 開頭的網址' });
+    else if (!hosts.has(host)) issues.push({ file: 'pack.json', path, message: `${host} 不在 resources.hosts 裡；只連列出來的官方來源` });
+    if (seen.has(item.url)) issues.push({ file: 'pack.json', path, message: '這個連結重複了' });
+    seen.add(item.url);
+  });
+  return issues;
+}

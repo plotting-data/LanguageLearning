@@ -4,7 +4,9 @@ import { readTextLog } from '../../core/reading';
 import { FRENCH_VOICES, GERMAN_VOICES, createMockSpeech } from '../../speech/mock';
 import { createTts } from '../../speech/tts';
 import { state } from '../../storage/contract';
+import { deContent } from '../../test/de-pack';
 import { FR_PHRASES, FR_TEXTS, bothContent, frContent } from '../../test/fr-pack';
+import type { ContentService } from '../services/content';
 import { makeServices, renderWith, type TestServices } from '../../test/harness';
 import { Home } from './Home';
 import { LangHome } from './LangHome';
@@ -451,74 +453,46 @@ describe('首頁：排到法文的那一天', () => {
   });
 });
 
-describe('首頁：只列現在主要的語言，其他的收起來', () => {
+describe('首頁：語言是一排五個小格', () => {
   async function home(s: TestServices) {
     renderWith(s, <Home />);
     await screen.findByRole('heading', { name: /^今天：/ });
   }
-  /** 每一列的語言名字：後面的標籤（舊頁面、行前八天）和箭頭不算。 */
-  const names = (rows: Iterable<Element>) =>
-    Array.from(rows).map((row) => {
-      const link = row.querySelector('.lang-link')?.cloneNode(true) as HTMLElement | undefined;
-      link?.querySelectorAll('.pill').forEach((pill) => pill.remove());
-      return link?.textContent?.replace(/›/g, '').trim();
-    });
+  const chips = () => Array.from(document.querySelectorAll('.lang-chip'));
+  const names = () => chips().map((chip) => chip.querySelector('.chip-name')?.textContent);
   const TRIP = `${import.meta.env.BASE_URL}trip/ja/index.html`;
-  const mainRows = () => document.querySelectorAll('.list > .lang-row');
-  const otherRows = () => document.querySelectorAll('.other-langs .lang-row');
 
-  it('週表排了德文和法文：這兩個直接列出來；其他三個在「其他語言」裡，預設是收著的', async () => {
+  it('週表排了德文和法文：五格照樣都在，法文連到法文首頁，日文開行前八天', async () => {
     const s = services();
     await s.storage.patchSettings({ schedule: { '2': 'de', '3': 'de', '5': 'fr', '0': 'fr' } });
     await home(s);
-    expect(names(mainRows())).toEqual(['德文', '法文']);
-    expect(names(otherRows())).toEqual(['英文', '日文', '西文']);
-    const fold = document.querySelector('.other-langs') as HTMLDetailsElement;
-    expect(fold.open).toBe(false);
-    expect(fold.querySelector('summary')?.textContent).toBe('其他語言英文、日文、西文');
-    // 收起來的日文那一列照樣連到站裡的行前八天，在同一個視窗開。
-    const trip = fold.querySelector('a[aria-label="日文，開行前八天"]');
-    expect(trip?.getAttribute('href')).toBe(TRIP);
-    expect(trip?.hasAttribute('target')).toBe(false);
-  });
-
-  it('收起來的語言一樣可以記「今天碰過」，西文也還在', async () => {
-    const s = services();
-    await s.storage.patchSettings({ schedule: { '3': 'fr' } });
-    await home(s);
-    click('西文：今天碰過');
-    await waitFor(async () => expect(await s.storage.listTouches('es')).toMatchObject([{ day: TODAY, how: 'tick' }]));
-  });
-
-  it('七格都排同一個語言（例如一整週都是日文）：只列它', async () => {
-    const s = services();
-    await s.storage.patchSettings({ schedule: { '0': 'ja', '1': 'ja', '2': 'ja', '3': 'ja', '4': 'ja', '5': 'ja', '6': 'ja' } });
-    await home(s);
-    expect(names(mainRows())).toEqual(['日文']);
-    expect(names(otherRows())).toEqual(['德文', '法文', '英文', '西文']);
-    // 今天那張卡和日文那一列都開行前八天；法文和德文在收起來的那一組裡，照樣連到語言首頁。
-    expect(screen.getByRole('link', { name: '開行前八天' }).getAttribute('href')).toBe(TRIP);
-    expect((mainRows()[0] as Element).querySelector('.lang-link')?.getAttribute('href')).toBe(TRIP);
-    expect(Array.from(otherRows()).slice(0, 2).map((row) => row.querySelector('.lang-link')?.getAttribute('href'))).toEqual(['#/de', '#/fr']);
-  });
-
-  it('五個語言都排到了：沒有「其他語言」那一行', async () => {
-    const s = services();
-    await s.storage.patchSettings({ schedule: { '1': 'en', '2': 'de', '3': 'fr', '4': 'ja', '5': 'es', '6': 'de', '0': 'fr' } });
-    await home(s);
-    expect(names(mainRows())).toEqual(['德文', '法文', '英文', '日文', '西文']);
+    expect(names()).toEqual(['德文', '法文', '英文', '日文', '西文']);
+    expect(chips().map((chip) => chip.getAttribute('href'))).toEqual(['#/de', '#/fr', '#/settings', TRIP, '#/settings']);
     expect(document.querySelector('.other-langs')).toBeNull();
   });
 
-  it('改週表，列出來的語言跟著變', async () => {
+  it('一整週都排日文：還是五格；今天那張卡和日文那一格都開行前八天', async () => {
+    const s = services();
+    await s.storage.patchSettings({ schedule: { '0': 'ja', '1': 'ja', '2': 'ja', '3': 'ja', '4': 'ja', '5': 'ja', '6': 'ja' } });
+    await home(s);
+    expect(names()).toEqual(['德文', '法文', '英文', '日文', '西文']);
+    expect(screen.getByRole('link', { name: '開行前八天' }).getAttribute('href')).toBe(TRIP);
+    const ja = screen.getByRole('link', { name: '日文，開行前八天' });
+    expect(ja.getAttribute('href')).toBe(TRIP);
+    expect(ja.hasAttribute('target')).toBe(false);
+  });
+
+  it('週表那七格寫的是法文的「法」；修改時點得到法文', async () => {
     const s = services();
     await home(s);
-    expect(names(mainRows())).toEqual(['德文']);
+    click('改週表');
     // 週五從彈性點兩下：德文、法文。
     click(/^週五：彈性/);
     fireEvent.click(await screen.findByRole('button', { name: /^週五：德文/ }));
-    await waitFor(() => expect(names(mainRows())).toEqual(['德文', '法文']));
-    expect(screen.getByText(/點一格就換成下一個：德文、法文、英文、日文、西文、彈性。上面只列這張表排到的語言。/)).toBeTruthy();
+    await waitFor(async () => expect((await s.storage.getSettings()).schedule).toEqual({ '5': 'fr' }));
+    click('改好了');
+    await waitFor(() => expect(Array.from(document.querySelectorAll('.week-cell .week-slot')).map((el) => el.textContent)).toEqual(['彈', '彈', '彈', '彈', '法', '彈', '彈']));
+    expect(names()).toEqual(['德文', '法文', '英文', '日文', '西文']);
   });
 });
 
@@ -544,7 +518,7 @@ describe('法文的語言首頁、文章、設定', () => {
     expect(screen.queryByText(/好讀|有一點新|偏難/)).toBeNull();
   });
 
-  it('從清單打開一篇：讀的時候上面有收著的大意，最下面是配的站外影片', async () => {
+  it('從清單打開一篇：讀的時候上面有收著的大意；配的站外影片不放在文章頁', async () => {
     const s = services();
     renderWith(s, <TextScreen lang="fr" id="tx001" query={{}} />);
     expect(await screen.findByRole('heading', { name: '在咖啡館' })).toBeTruthy();
@@ -552,12 +526,44 @@ describe('法文的語言首頁、文章、設定', () => {
     expect(intro.querySelector('summary')?.textContent).toBe('大意3 句');
     expect(intro.open).toBe(false);
     expect(within(intro).getByText(/Une/)).toBeTruthy();
-    const out = screen.getByRole('region', { name: '去看' });
-    expect(within(out).getByText('一支給初學者的短片（測試）')).toBeTruthy();
-    expect(within(out).getByRole('link', { name: '開影片' }).getAttribute('href')).toBe('https://www.youtube.com/watch?v=test0000001');
+    // 每一篇最下面原本有一塊「這一篇配的站外影片」：拿掉了，四種模式都沒有。
+    expect(screen.queryByRole('region', { name: '去看' })).toBeNull();
+    expect(screen.queryByText(/配的站外影片/)).toBeNull();
+    expect(document.querySelector('a[href*="youtube.com"]')).toBeNull();
   });
 
-  it('設定：法文的聲音預設是照名字挑的 Thomas，不是清單第一個的機械聲；試聽念法文', async () => {
+  it('語言首頁的最下面有「網路上的資源」：這個語言的網站和頻道，加上每個單元配的影片', async () => {
+    const s = services();
+    renderWith(s, <LangHome lang="fr" />);
+    const region = await screen.findByRole('region', { name: '網路上的資源' });
+    expect(within(region).getByText('別人做的法文教材和節目，放在他們自己的網站上。點了會開新分頁。')).toBeTruthy();
+    const channel = within(region).getByRole('link', { name: '一個給初學者的頻道（測試）' });
+    expect(channel.getAttribute('href')).toBe('https://www.youtube.com/@test-channel');
+    expect(channel.getAttribute('target')).toBe('_blank');
+    expect(channel.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(within(region).getByText('慢速的對話，有字幕。')).toBeTruthy();
+    // 每個單元配的影片收成一組，照單元的順序；沒有配連結的單元不列。
+    const videos = region.querySelector('details') as HTMLDetailsElement;
+    expect(videos.querySelector('summary')?.textContent).toBe('每個單元配的影片1 支');
+    expect(within(videos).getByRole('link', { name: '一支給初學者的短片（測試）' }).getAttribute('href')).toBe('https://www.youtube.com/watch?v=test0000001');
+    expect(within(videos).getByText('在咖啡館')).toBeTruthy();
+    // 它排在最下面：練習的範圍之後。
+    const main = document.querySelector('main') as HTMLElement;
+    expect(main.lastElementChild).toBe(region);
+  });
+
+  it('德文的語言首頁：測試用的那一包沒有寫資源，就沒有那一區；也不會為了它去載文章', async () => {
+    const loads: string[] = [];
+    const de = deContent();
+    const spy: ContentService = { load: (lang) => de.load(lang), loadItems: (lang, type) => (loads.push(type), de.loadItems(lang, type)) };
+    const s = services({ overrides: { content: bothContent(spy) } });
+    renderWith(s, <LangHome lang="de" />);
+    expect(await screen.findByRole('heading', { name: '德文' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: '網路上的資源' })).toBeNull();
+    expect(loads).not.toContain('text');
+  });
+
+  it('設定：法文的聲音預設是照名字挑的 Thomas，不是機械聲；試聽念法文', async () => {
     const s = services();
     renderWith(s, <Settings />);
     await waitFor(async () => expect((await s.storage.getSettings()).voices.fr).toBe('uri:Thomas'));
@@ -565,7 +571,19 @@ describe('法文的語言首頁、文章、設定', () => {
     expect(selects).toHaveLength(2);
     const french = selects[1] as HTMLSelectElement;
     await waitFor(() => expect(french.value).toBe('uri:Thomas'));
-    expect(french.options[0]?.textContent).toBe('Eddy (French (France))（fr-FR）');
+    // 清單裡人聲排在前面，那一組機械聲排到後面並標出來。
+    expect(Array.from(french.options).map((o) => o.textContent)).toEqual([
+      'Jacques（fr-FR）',
+      'Thomas（fr-FR）',
+      'Amélie（fr-CA）',
+      'Eddy (French (France))（fr-FR）（機械聲）',
+      'Flo (French (France))（fr-FR）（機械聲）',
+      'Grandma (French (France))（fr-FR）（機械聲）',
+      'Grandpa (French (France))（fr-FR）（機械聲）',
+      'Rocko (French (France))（fr-FR）（機械聲）',
+      'Sandy (French (France))（fr-FR）（機械聲）',
+      'Shelley (French (France))（fr-FR）（機械聲）',
+    ]);
     fireEvent.click(screen.getAllByRole('button', { name: /試聽/ })[1] as HTMLElement);
     expect(s.speech.spoken.at(-1)).toMatchObject({ lang: 'fr-FR', voice: 'Thomas' });
     // 德文的照舊。

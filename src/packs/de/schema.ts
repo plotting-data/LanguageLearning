@@ -13,6 +13,7 @@ import {
   TEXT_MAX_WORDS,
   TextItemSchema,
   WordSchema,
+  resourceIssues,
   type ErrorPattern,
   type Grammar,
   type PackMeta,
@@ -348,6 +349,7 @@ export function validateDe(
   const themeIds = new Set(pack?.themes.map((t) => t.id) ?? []);
   if (pack) {
     if (pack.lang !== 'de') issues.push({ file: 'pack.json', path: 'lang', message: '這是德文語言包，lang 要是 de' });
+    issues.push(...resourceIssues(pack));
     if (themeIds.size !== pack.themes.length) issues.push({ file: 'pack.json', path: 'themes', message: '主題 id 重複' });
     for (const art of ['def', 'indef', 'neg']) {
       if (!pack.options?.[art]) {

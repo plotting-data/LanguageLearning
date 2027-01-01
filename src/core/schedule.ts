@@ -49,19 +49,6 @@ export function cycleSlot(schedule: Schedule, weekday: number): Record<string, S
   return { ...schedule, [String(weekday)]: nextSlot(slotOf(schedule, weekday)) };
 }
 
-/**
- * 週表上排到的語言：使用者現在主要在練的。首頁只列這幾個，其他的收起來。
- * 有彈性日（含還沒設定的日子）時，加上彈性日預設做的那個語言。
- */
-export function scheduledLangs(schedule: Schedule): Set<LangId> {
-  const out = new Set<LangId>();
-  for (const weekday of WEEK_ORDER) {
-    const slot = slotOf(schedule, weekday);
-    out.add(slot === 'flex' ? FLEX_LANG : slot);
-  }
-  return out;
-}
-
 /** 整張都還沒設定過。 */
 export function isScheduleUnset(schedule: Schedule): boolean {
   return WEEK_ORDER.every((weekday) => !isSlot(schedule[String(weekday)]));

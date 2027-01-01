@@ -146,6 +146,59 @@ describe('預設 voice：用名字猜一次並記住', () => {
     expect((await storage.getSettings()).voices).toEqual({ de: 'uri:Anna', ja: 'uri:Kyoko' });
   });
 
+  it('存著的是機械聲、這台裝置上有人聲：換掉一次並記下來', async () => {
+    const storage = new MemoryStorage();
+    await storage.patchSettings({ voices: { de: 'uri:Eddy (Deutsch (Deutschland))' } });
+    const tts = createTts(createMockSpeech(GERMAN_VOICES).env);
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe('uri:Anna');
+    expect((await storage.getSettings()).voices).toEqual({ de: 'uri:Anna' });
+    expect(await storage.getLocal('voiceRepair')).toEqual({ de: true });
+  });
+
+  it('換過一次之後，使用者自己再選回機械聲就不動它', async () => {
+    const storage = new MemoryStorage();
+    await storage.patchSettings({ voices: { de: 'uri:Eddy (Deutsch (Deutschland))' } });
+    const tts = createTts(createMockSpeech(GERMAN_VOICES).env);
+    await ensureDefaultVoice(storage, tts, 'de', hints);
+    await storage.patchSettings({ voices: { de: 'uri:Eddy (Deutsch (Deutschland))' } });
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe('uri:Eddy (Deutsch (Deutschland))');
+    expect((await storage.getSettings()).voices).toEqual({ de: 'uri:Eddy (Deutsch (Deutschland))' });
+  });
+
+  it('存著的本來就是人聲：不動，之後也不再看', async () => {
+    const storage = new MemoryStorage();
+    await storage.patchSettings({ voices: { de: 'uri:Markus' } });
+    const tts = createTts(createMockSpeech(GERMAN_VOICES).env);
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe('uri:Markus');
+    expect(await storage.getLocal('voiceRepair')).toEqual({ de: true });
+    // 之後自己選了機械聲，也不會被換掉。
+    await storage.patchSettings({ voices: { de: 'uri:Eddy (Deutsch (Deutschland))' } });
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe('uri:Eddy (Deutsch (Deutschland))');
+  });
+
+  it('這台裝置上這個語言只有機械聲：先不動，也不算做過；之後下載了人聲再來會換', async () => {
+    const storage = new MemoryStorage();
+    const robotsOnly = [{ name: 'Eddy (Deutsch (Deutschland))', lang: 'de-DE' }, { name: 'Flo (Deutsch (Deutschland))', lang: 'de-DE' }];
+    const mock = createMockSpeech(robotsOnly);
+    const tts = createTts(mock.env);
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe('uri:Eddy (Deutsch (Deutschland))');
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe('uri:Eddy (Deutsch (Deutschland))');
+    expect(await storage.getLocal('voiceRepair')).toBeUndefined();
+    mock.setVoices([...robotsOnly, { name: 'Anna', lang: 'de-DE' }]);
+    expect(await ensureDefaultVoice(storage, tts, 'de', hints)).toBe('uri:Anna');
+    expect(await storage.getLocal('voiceRepair')).toEqual({ de: true });
+  });
+
+  it('一個語言處理過，不影響另一個語言', async () => {
+    const storage = new MemoryStorage();
+    await storage.patchSettings({ voices: { de: 'uri:Markus', fr: 'uri:Eddy (French (France))' } });
+    const tts = createTts(createMockSpeech([...GERMAN_VOICES, { name: 'Eddy (French (France))', lang: 'fr-FR' }, { name: 'Thomas', lang: 'fr-FR' }]).env);
+    await ensureDefaultVoice(storage, tts, 'de', hints);
+    expect(await ensureDefaultVoice(storage, tts, 'fr', { locale: 'fr-FR', prefer: ['Thomas'], sample: 'Bonjour' })).toBe('uri:Thomas');
+    expect((await storage.getSettings()).voices).toEqual({ de: 'uri:Markus', fr: 'uri:Thomas' });
+    expect(await storage.getLocal('voiceRepair')).toEqual({ de: true, fr: true });
+  });
+
   it('voice 清單還沒載入：先不猜，也不亂存', async () => {
     const storage = new MemoryStorage();
     const tts = createTts(createMockSpeech([]).env);

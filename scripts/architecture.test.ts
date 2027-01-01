@@ -157,7 +157,8 @@ describe('模組邊界', () => {
     // 不用任何登入的 SDK：直接用瀏覽器的 fetch。
     const pkg = JSON.parse(read('package.json')) as { dependencies: Record<string, string> };
     expect(Object.keys(pkg.dependencies).sort()).toEqual(['@fontsource/ibm-plex-sans', '@fontsource/newsreader', 'idb', 'preact', 'zod']);
-    // 裝置專用的資料（鑰匙在裡面）只有雲端的服務可以讀寫。看的是「某個物件的 getLocal／setLocal」，
+    // 裝置專用的資料（鑰匙在裡面）只有雲端的服務可以讀寫；另外語音的服務記一筆「這台裝置存成機械聲的預設換過了沒」
+    // （鍵是 voiceRepair，和鑰匙無關，也不該跟著匯出檔到別台裝置）。看的是「某個物件的 getLocal／setLocal」，
     // 或從物件裡拆出來；元件自己叫 setLocal 的 useState 不算。
     const strip = (text: string) => text.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
     const touchesLocal = (text: string) => /[\w)\]]\s*\??\.\s*[gs]etLocal\b|\[\s*['"`][gs]etLocal|\{[^{}]*\b[gs]etLocal\b[^{}]*\}\s*=/.test(text);
@@ -166,7 +167,9 @@ describe('模組邊界', () => {
     }
     expect(touchesLocal('const [local, setLocal] = useState();\n  setLocal(undefined);')).toBe(false);
     const users = FILES.filter((f) => layerOf(f) !== 'storage' && touchesLocal(strip(read(f))));
-    expect(users).toEqual(['src/app/services/cloud.ts']);
+    expect(users).toEqual(['src/app/services/cloud.ts', 'src/app/services/speech.ts']);
+    // 語音的服務只碰它自己那一個鍵。
+    expect(strip(read('src/app/services/speech.ts')).match(/[gs]etLocal\(([^,)]*)/g)?.every((call) => call.endsWith('(VOICE_REPAIR_KEY'))).toBe(true);
   });
 
   it('drill（packs）不直接碰儲存和語音', () => {

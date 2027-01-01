@@ -1,7 +1,7 @@
 import { useRef, useState } from 'preact/hooks';
 import type { DayStep } from '../../core/daily';
 import { toDay, weekdayOf } from '../../core/day';
-import { SLOT_CYCLE, WEEK_ORDER, cycleSlot, nextSlot, slotOf } from '../../core/schedule';
+import { WEEK_ORDER, cycleSlot, nextSlot, slotOf } from '../../core/schedule';
 import type { LangId, ScheduleSlot } from '../../core/types';
 import { langName, type SitePage } from '../../packs/registry';
 import { useApp } from '../context';
@@ -14,9 +14,9 @@ import './home.css';
 
 // 首頁：今天是哪個語言，一顆按鈕，進去是固定的三步（LEARNING.md 第三節）。
 //
-// 由上到下三塊：今天、這週（含每個語言幾天沒碰）、週表。
+// 由上到下三塊：今天、這週（同一張也是週表）、語言。每一塊的高度都不會因為點了什麼而改變
+// （docs/ARCHITECTURE.md 第 21 節）。
 // 不放練習的目錄、大的分數、累計的到期數；想自己挑練習從語言首頁進去。
-// 語言只列現在主要在練的（週表上排到的）；其他的收在「其他語言」裡，點了才展開。
 //
 // - 今天做到哪一步是從紀錄推導的（services/today.ts）。這個畫面只寫兩種東西：「今天碰過」和週表。
 // - 回到前景就重算：手機上這個站常常整晚留在記憶體裡，隔天打開不能還是昨天的畫面。
@@ -27,6 +27,11 @@ const WEEKDAY_NAME = ['日', '一', '二', '三', '四', '五', '六'] as const;
 
 function slotName(slot: ScheduleSlot): string {
   return slot === 'flex' ? '彈性' : langName(slot);
+}
+
+/** 週表一格裡寫的那一個字：德、法、英、日、西；彈性日是「彈」。 */
+function slotShort(slot: ScheduleSlot): string {
+  return [...slotName(slot)][0] ?? '';
 }
 
 /**
@@ -194,122 +199,128 @@ function TodayCard({ model, foreground, onTouch }: { model: HomeModel; foregroun
   );
 }
 
-function daysText(row: LangRow): string {
-  if (row.daysSince === undefined) return '還沒有紀錄';
-  if (row.daysSince === 0) return '今天碰過';
-  return `${row.daysSince} 天沒碰`;
-}
-
-function LangRowView({ row, onTouch }: { row: LangRow; onTouch(lang: LangId): void }) {
-  const link = row.hasPack ? (
-    <a class="lang-link" href={hashFor([row.lang])}>
-      {row.name}
-      <span class="chev" aria-hidden="true">
-        ›
-      </span>
-    </a>
-  ) : row.sitePage !== undefined ? (
-    <a class="lang-link" href={sitePageHref(row.sitePage)} aria-label={`${row.name}，開${row.sitePage.label}`}>
-      {row.name}
-      <span class="pill">{row.sitePage.label}</span>
-    </a>
-  ) : row.oldPage !== undefined ? (
-    <a class="lang-link" href={row.oldPage} target="_blank" rel="noopener noreferrer" aria-label={`${row.name}，開舊頁面`}>
-      {row.name}
-      <span class="pill">舊頁面</span>
-    </a>
-  ) : (
-    <a class="lang-link" href={hashFor(['settings'])} aria-label={`${row.name}，到設定貼上舊頁面的網址`}>
-      {row.name}
-      <span class="pill">舊頁面</span>
-    </a>
-  );
-
-  return (
-    <div class="list-row lang-row">
-      <span class="grow">{link}</span>
-      <span class={`muted small${row.daysSince === 0 ? ' touched' : ''}`}>{daysText(row)}</span>
-      {row.daysSince !== 0 && (
-        <button type="button" class="btn small-btn" aria-label={`${row.name}：今天碰過`} onClick={() => onTouch(row.lang)}>
-          今天碰過
-        </button>
-      )}
-    </div>
-  );
-}
-
-function WeekCard({ model, onTouch }: { model: HomeModel; onTouch(lang: LangId): void }) {
+/**
+ * 這週，同一張也是週表：七格，每一格寫星期幾和那天排的語言，碰過的那一天塗色。
+ * 平常這七格不能按；按了「改週表」才變成按鈕，點一下換成下一個語言。
+ * 這樣滑過去不會誤改，修改的時候別的東西也不會跟著移位。
+ */
+function WeekCard({ model, onCycle }: { model: HomeModel; onCycle(weekday: number): void }) {
+  const [editing, setEditing] = useState(false);
   const activeDays = model.week.filter((cell) => cell.active).length;
-  // 只列現在主要在練的（週表上排到的）；其他的收起來，點了才展開。
-  const mainRows = model.rows.filter((row) => row.main);
-  const otherRows = model.rows.filter((row) => !row.main);
+  const todayWeekday = weekdayOf(model.today);
   return (
-    <section class="stack" aria-label="這週">
-      <h2 class="section-title">這週</h2>
-      <div class="card stack">
+    <section class="card stack week-card" aria-label="這週">
+      <div class="row">
+        <h2 class="card-title grow">這週</h2>
+        <button type="button" class="btn small-btn" aria-pressed={editing} onClick={() => setEditing(!editing)}>
+          {editing ? '改好了' : '改週表'}
+        </button>
+      </div>
+      {model.scheduleUnset && !editing && (
+        <p class="notice">週表還是空的。按「改週表」設定星期幾練哪個語言；還沒設定的日子是彈性日，只做德文複習。</p>
+      )}
+      {!editing && (
         <ol class="week" aria-label={`這週碰了 ${activeDays} 天`}>
-          {model.week.map((cell) => (
-            <li key={cell.day} class={`week-cell${cell.active ? ' on' : ''}${cell.today ? ' today' : ''}`}>
-              <span aria-hidden="true">{WEEKDAY_NAME[weekdayOf(cell.day)]}</span>
-              <span class="sr-only">
-                週{WEEKDAY_NAME[weekdayOf(cell.day)]}
-                {cell.active ? '有碰' : '沒有紀錄'}
-                {cell.today ? '（今天）' : ''}
-              </span>
-            </li>
-          ))}
+          {model.week.map((cell) => {
+            const weekday = weekdayOf(cell.day);
+            const slot = slotOf(model.schedule, weekday);
+            return (
+              <li key={cell.day} class={`week-cell${cell.active ? ' on' : ''}${cell.today ? ' today' : ''}${slot === 'flex' ? ' flex' : ''}`}>
+                <span class="week-day" aria-hidden="true">
+                  {WEEKDAY_NAME[weekday]}
+                </span>
+                <span class="week-slot" aria-hidden="true">
+                  {slotShort(slot)}
+                </span>
+                <span class="sr-only">
+                  週{WEEKDAY_NAME[weekday]}：{slotName(slot)}，{cell.active ? '有碰' : '沒有紀錄'}
+                  {cell.today ? '（今天）' : ''}
+                </span>
+              </li>
+            );
+          })}
         </ol>
+      )}
+      {editing && (
+        <div class="week schedule" role="group" aria-label="週表：點一格換成下一個語言">
+          {WEEK_ORDER.map((weekday) => {
+            const slot = slotOf(model.schedule, weekday);
+            return (
+              <button
+                key={weekday}
+                type="button"
+                class={`week-cell schedule-cell${weekday === todayWeekday ? ' today' : ''}${slot === 'flex' ? ' flex' : ''}`}
+                aria-label={`週${WEEKDAY_NAME[weekday]}：${slotName(slot)}。點一下換成${slotName(nextSlot(slot))}`}
+                onClick={() => onCycle(weekday)}
+              >
+                <span class="week-day">{WEEKDAY_NAME[weekday]}</span>
+                <span class="week-slot">{slotShort(slot)}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {editing ? (
+        <p class="muted small">點一格就換成下一個語言；最後一個是彈性日。</p>
+      ) : (
         <p class="muted small">
           這週碰了 {activeDays} 天 · 聽讀 {model.weekTexts} 篇 · 弱變會 {model.weakToKnown} 個
         </p>
-      </div>
-      <div class="list">
-        {mainRows.map((row) => (
-          <LangRowView key={row.lang} row={row} onTouch={onTouch} />
-        ))}
-        {otherRows.length > 0 && (
-          <details class="scopes other-langs">
-            <summary class="list-row">
-              <span class="grow">其他語言</span>
-              <span class="muted small">{otherRows.map((row) => row.name).join('、')}</span>
-            </summary>
-            {otherRows.map((row) => (
-              <LangRowView key={row.lang} row={row} onTouch={onTouch} />
-            ))}
-          </details>
-        )}
-      </div>
+      )}
     </section>
   );
 }
 
-function ScheduleCard({ model, onCycle }: { model: HomeModel; onCycle(weekday: number): void }) {
-  const todayWeekday = weekdayOf(model.today);
+/** 語言小格下面那一行小字：有語言包的寫幾天沒碰，沒有的寫它開的是什麼。 */
+function chipNote(row: LangRow): string {
+  if (row.daysSince === 0) return '今天碰過';
+  if (row.hasPack) return row.daysSince === undefined ? '' : `${row.daysSince} 天沒碰`;
+  return row.sitePage !== undefined ? row.sitePage.label : '舊頁面';
+}
+
+/**
+ * 語言：一排五個小格，永遠是同樣五個、同樣的順序（packs/registry.ts 的 LANGS）。
+ * 有語言包的到語言首頁；站裡有一頁可以開的（日文的行前八天）在同一個視窗開它；
+ * 其他的開貼過的舊頁面（新分頁），沒貼就到設定。
+ */
+function LangChips({ rows }: { rows: readonly LangRow[] }) {
   return (
-    <section class="stack" aria-label="週表">
-      <h2 class="section-title">週表</h2>
-      {model.scheduleUnset && (
-        <p class="notice">週表還是空的。點下面的格子，設定星期幾練哪個語言；還沒設定的日子是彈性日，只做德文複習。</p>
-      )}
-      <div class="schedule" role="group" aria-label="週表：點一格換成下一個語言">
-        {WEEK_ORDER.map((weekday) => {
-          const slot = slotOf(model.schedule, weekday);
+    <nav class="card stack" aria-label="語言">
+      <h2 class="card-title">語言</h2>
+      <ul class="lang-chips">
+        {rows.map((row) => {
+          const note = chipNote(row);
+          const body = (
+            <>
+              <span class="chip-name">{row.name}</span>
+              <span class="chip-note">{note}</span>
+            </>
+          );
+          const cls = `lang-chip${row.daysSince === 0 ? ' on' : ''}`;
           return (
-            <button
-              key={weekday}
-              type="button"
-              class={`schedule-cell${weekday === todayWeekday ? ' today' : ''}${slot === 'flex' ? ' flex' : ''}`}
-              aria-label={`週${WEEKDAY_NAME[weekday]}：${slotName(slot)}。點一下換成${slotName(nextSlot(slot))}`}
-              onClick={() => onCycle(weekday)}
-            >
-              <span class="schedule-day">{WEEKDAY_NAME[weekday]}</span>
-              <span class="schedule-slot">{slotName(slot)}</span>
-            </button>
+            <li key={row.lang}>
+              {row.hasPack ? (
+                <a class={cls} href={hashFor([row.lang])} aria-label={note === '' ? row.name : `${row.name}，${note}`}>
+                  {body}
+                </a>
+              ) : row.sitePage !== undefined ? (
+                <a class={cls} href={sitePageHref(row.sitePage)} aria-label={`${row.name}，開${row.sitePage.label}`}>
+                  {body}
+                </a>
+              ) : row.oldPage !== undefined ? (
+                <a class={cls} href={row.oldPage} target="_blank" rel="noopener noreferrer" aria-label={`${row.name}，開舊頁面`}>
+                  {body}
+                </a>
+              ) : (
+                <a class={cls} href={hashFor(['settings'])} aria-label={`${row.name}，到設定貼上舊頁面的網址`}>
+                  {body}
+                </a>
+              )}
+            </li>
           );
         })}
-      </div>
-      <p class="muted small">點一格就換成下一個：{SLOT_CYCLE.map(slotName).join('、')}。上面只列這張表排到的語言。</p>
-    </section>
+      </ul>
+    </nav>
   );
 }
 
@@ -374,8 +385,8 @@ export function Home() {
         {loaded.status === 'ready' && (
           <>
             <TodayCard model={loaded.value} foreground={foreground} onTouch={onTouch} />
-            <WeekCard model={loaded.value} onTouch={onTouch} />
-            <ScheduleCard model={loaded.value} onCycle={onCycle} />
+            <WeekCard model={loaded.value} onCycle={onCycle} />
+            <LangChips rows={loaded.value.rows} />
           </>
         )}
         <CloudNote />

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FRENCH_VOICES, GERMAN_VOICES, createMockSpeech } from './mock';
-import { createTts, guessVoice, voicesFor, type VoiceInfo } from './tts';
+import { ROBOTIC_VOICES, createTts, guessVoice, isRoboticVoice, voiceGrade, voicesFor, type VoiceInfo } from './tts';
 
 const DE = { locale: 'de-DE', rate: 1 };
 const HINTS = { locale: 'de-DE', prefer: ['Anna', 'Petra', 'Helena'], avoid: ['Markus', 'Eddy', 'Grandpa'] };
@@ -79,6 +79,51 @@ describe('guessVoice：法文（蘋果裝置的清單照字母排，最前面是
   it('法國的聲音優先於加拿大的；只有加拿大的也能用', () => {
     expect(guessVoice(french([['Amélie', 'fr-CA'], ['Jacques', 'fr-FR']]), FR)?.name).toBe('Jacques');
     expect(guessVoice(french([['Amélie', 'fr-CA'], ['Eddy (French (Canada))', 'fr-CA']]), FR)?.name).toBe('Amélie');
+  });
+});
+
+describe('機械聲和高品質的聲音', () => {
+  const list = (names: [string, string][]) => voicesFor(names.map(([n, l]) => info(n, l)), 'de-DE');
+  // 德文語言包的迴避名單只列了那一組裡的四個；另外四個要靠共用的名單擋。
+  const DE_HINTS = { locale: 'de-DE', prefer: ['Anna', 'Petra'], avoid: ['Markus', 'Reed', 'Grandpa', 'Eddy', 'Rocko'] };
+
+  it('isRoboticVoice：那一組的八個名字，後面帶語言的說明也認得；只是開頭像的名字不算', () => {
+    for (const name of ROBOTIC_VOICES) {
+      expect(isRoboticVoice(name), name).toBe(true);
+      expect(isRoboticVoice(`${name} (Deutsch (Deutschland))`), name).toBe(true);
+      expect(isRoboticVoice(`${name}（德文（德國））`), name).toBe(true);
+    }
+    for (const name of ['Anna', 'Florence', 'Sandra', 'Reeda', 'Shelleyne', 'Thomas', 'Google Deutsch', 'Grandmaster']) expect(isRoboticVoice(name), name).toBe(false);
+  });
+
+  it('voiceGrade：下載的高品質聲音，名字照系統的語言顯示', () => {
+    expect(voiceGrade('Petra (Premium)')).toBe(0);
+    expect(voiceGrade('Petra（高級）')).toBe(0);
+    expect(voiceGrade('Anna (Enhanced)')).toBe(1);
+    expect(voiceGrade('Anna（優化）')).toBe(1);
+    expect(voiceGrade('Anna')).toBe(2);
+  });
+
+  it('沒列在語言包迴避名單上的機械聲也不會被挑到', () => {
+    // 原本偏好的都沒有時，會挑到清單裡第一個不在迴避名單上的：Flo。
+    expect(guessVoice(list([['Eddy (Deutsch (Deutschland))', 'de-DE'], ['Flo (Deutsch (Deutschland))', 'de-DE'], ['Grandma (Deutsch (Deutschland))', 'de-DE'], ['Google Deutsch', 'de-DE']]), DE_HINTS)?.name).toBe('Google Deutsch');
+    // 人聲只剩迴避名單上的那一個：還是用它，不用機械聲。
+    expect(guessVoice(list([['Flo (Deutsch (Deutschland))', 'de-DE'], ['Sandy (Deutsch (Deutschland))', 'de-DE'], ['Markus', 'de-DE']]), DE_HINTS)?.name).toBe('Markus');
+  });
+
+  it('同樣在偏好名單上：下載的高品質版本排在一般的前面', () => {
+    expect(guessVoice(list([['Anna', 'de-DE'], ['Petra (Premium)', 'de-DE']]), DE_HINTS)?.name).toBe('Petra (Premium)');
+    expect(guessVoice(list([['Anna', 'de-DE'], ['Anna (Enhanced)', 'de-DE']]), DE_HINTS)?.name).toBe('Anna (Enhanced)');
+    expect(guessVoice(list([['Anna（優化）', 'de-DE'], ['Petra（高級）', 'de-DE'], ['Anna', 'de-DE']]), DE_HINTS)?.name).toBe('Petra（高級）');
+    // 高品質但不在偏好名單上的（男聲）不會搶在前面。
+    expect(guessVoice(list([['Markus (Premium)', 'de-DE'], ['Anna', 'de-DE']]), DE_HINTS)?.name).toBe('Anna');
+    // 偏好的都沒有：不在迴避名單上的裡面，高品質的先。
+    expect(guessVoice(list([['Google Deutsch', 'de-DE'], ['Viktor (Enhanced)', 'de-DE']]), DE_HINTS)?.name).toBe('Viktor (Enhanced)');
+  });
+
+  it('這個語言只有機械聲：用第一個；別的地區有人聲就用那一個', () => {
+    expect(guessVoice(list([['Eddy (Deutsch (Deutschland))', 'de-DE'], ['Flo (Deutsch (Deutschland))', 'de-DE']]), DE_HINTS)?.name).toBe('Eddy (Deutsch (Deutschland))');
+    expect(guessVoice(list([['Eddy (Deutsch (Deutschland))', 'de-DE'], ['Leonie', 'de-AT']]), DE_HINTS)?.name).toBe('Leonie');
   });
 });
 

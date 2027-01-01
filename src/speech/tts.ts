@@ -95,25 +95,53 @@ export function voicesFor(all: readonly VoiceInfo[], locale: string): VoiceInfo[
 }
 
 /**
- * 用名字猜預設 voice：先找偏好的名字（照順序），再找不在迴避名單裡的，都沒有就用第一個。
- * voices 要先用 voicesFor() 排好（完全相符的地區在前）。
+ * 蘋果裝置上每個語言都有的那一組機械聲。清單照字母排，它們常常排在最前面；
+ * 名字在清單裡是「Eddy (德文（德國）)」這種樣子。每個語言挑聲音時都避開，語言包不用各自再列。
+ */
+export const ROBOTIC_VOICES = ['Eddy', 'Flo', 'Grandma', 'Grandpa', 'Reed', 'Rocko', 'Sandy', 'Shelley'] as const;
+
+const ROBOTIC = new RegExp(`^(${ROBOTIC_VOICES.join('|')})(?![\\p{L}\\p{N}])`, 'iu');
+
+/** 這個名字是不是那一組機械聲。 */
+export function isRoboticVoice(name: string): boolean {
+  return ROBOTIC.test(name.trim());
+}
+
+/** 聲音的品質：0 是下載的高級版（Premium），1 是優化版（Enhanced），2 是一般的。名字是照系統的語言顯示的。 */
+export function voiceGrade(name: string): 0 | 1 | 2 {
+  if (/premium|高級|高级/i.test(name)) return 0;
+  if (/enhanced|優化|优化/i.test(name)) return 1;
+  return 2;
+}
+
+/**
+ * 用名字猜預設 voice。voices 要先用 voicesFor() 排好（完全相符的地區在前）。
+ *
+ * - 機械聲（ROBOTIC_VOICES）一律排除：這個語言只剩機械聲時才用它。
+ * - 先找偏好的名字，照偏好的順序；同樣在偏好名單上的，下載的高品質版本排在一般的前面。
+ * - 再找不在迴避名單裡的；都在迴避名單裡，就用第一個不是機械聲的。
+ * - 完全相符的地區有人聲就不看其他地區。
  */
 export function guessVoice(voices: readonly VoiceInfo[], hints: VoiceHints): VoiceInfo | undefined {
   if (voices.length === 0) return undefined;
   const want = normalizeLang(hints.locale);
   const exact = voices.filter((v) => normalizeLang(v.lang) === want);
+  const avoid = (hints.avoid ?? []).map((a) => a.toLowerCase());
   for (const group of [exact, voices]) {
-    if (group.length === 0) continue;
-    for (const name of hints.prefer) {
-      const hit = group.find((v) => v.name.toLowerCase().includes(name.toLowerCase()));
-      if (hit) return hit;
+    const human = group.filter((v) => !isRoboticVoice(v.name));
+    if (human.length === 0) continue;
+    for (const grade of [0, 1, 2] as const) {
+      for (const name of hints.prefer) {
+        const hit = human.find((v) => voiceGrade(v.name) === grade && v.name.toLowerCase().includes(name.toLowerCase()));
+        if (hit) return hit;
+      }
     }
-    const avoid = (hints.avoid ?? []).map((a) => a.toLowerCase());
-    const neutral = group.find((v) => !avoid.some((a) => v.name.toLowerCase().includes(a)));
-    if (neutral) return neutral;
-    return group[0];
+    const neutral = human.filter((v) => !avoid.some((a) => v.name.toLowerCase().includes(a)));
+    // sort 是穩定的：同一級的照清單原本的順序。
+    return [...(neutral.length > 0 ? neutral : human)].sort((x, y) => voiceGrade(x.name) - voiceGrade(y.name))[0];
   }
-  return undefined;
+  // 這個語言只有機械聲。
+  return exact[0] ?? voices[0];
 }
 
 const POLL_MS = 250;

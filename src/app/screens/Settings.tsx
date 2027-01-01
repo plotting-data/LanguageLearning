@@ -8,6 +8,7 @@ import { useApp } from '../context';
 import { useLoad, useSettings } from '../hooks';
 import { hashFor } from '../router';
 import { ensureDefaultVoice, speakOptions } from '../services/speech';
+import { isRoboticVoice } from '../../speech/tts';
 import { safeOldPage } from '../services/today';
 import { buildExport, downloadText, readImport, shareText } from '../services/transfer';
 import { CloudSetting } from './CloudSetting';
@@ -154,8 +155,12 @@ function VoiceSetting({ lang, pack, settings }: { lang: LangId; pack: LangPack; 
     return tts.onVoices(onVoices);
   }, [storage, tts, lang, pack]);
 
-  const voices = tts.voices(pack.speech.locale);
+  // 機械聲排到後面，名字後面標出來；其他的照裝置給的順序。
+  const listed = tts.voices(pack.speech.locale);
+  const voices = [...listed.filter((v) => !isRoboticVoice(v.name)), ...listed.filter((v) => isRoboticVoice(v.name))];
   const chosen = settings.voices[lang];
+  const chosenVoice = voices.find((v) => v.uri === chosen);
+  const hasHuman = voices.some((v) => !isRoboticVoice(v.name));
 
   if (!tts.supported) return <p class="notice">這個瀏覽器不支援語音。</p>;
   if (voices.length === 0) {
@@ -180,11 +185,19 @@ function VoiceSetting({ lang, pack, settings }: { lang: LangId; pack: LangPack; 
           {chosen === undefined && <option value="">（還沒選）</option>}
           {voices.map((voice) => (
             <option key={voice.uri} value={voice.uri}>
-              {voice.name}（{voice.lang}）
+              {voice.name}（{voice.lang}）{isRoboticVoice(voice.name) ? '（機械聲）' : ''}
             </option>
           ))}
         </select>
       </label>
+      {/* 現在選的是機械聲：說明怎麼換成人聲。站沒辦法替使用者下載聲音。 */}
+      {chosenVoice !== undefined && isRoboticVoice(chosenVoice.name) && (
+        <p class="notice">
+          {hasHuman
+            ? '現在選的是機械聲。清單裡沒有標「機械聲」的是人聲，換一個再按試聽。'
+            : `這台裝置上${pack.name}只有機械聲。要聽到人聲，先到手機的「設定」下載${pack.name}的聲音（在輔助使用的語音設定裡），再回來選。`}
+        </p>
+      )}
       <div class="row">
         <button
           type="button"

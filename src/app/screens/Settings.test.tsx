@@ -32,12 +32,31 @@ describe('設定：語音', () => {
     await shown(services);
     const select = (await screen.findByRole('combobox')) as HTMLSelectElement;
     await waitFor(() => expect(select.value).toBe('uri:Anna'));
+    // 機械聲排到最後，名字後面標出來。
     expect(Array.from(select.options).map((o) => o.textContent)).toEqual([
-      'Eddy (Deutsch (Deutschland))（de-DE）',
       'Anna（de-DE）',
       'Markus（de-DE）',
       'Leonie（de-AT）',
+      'Eddy (Deutsch (Deutschland))（de-DE）（機械聲）',
     ]);
+    expect(screen.queryByText(/現在選的是機械聲/)).toBeNull();
+  });
+
+  it('存著的是機械聲：打開設定頁就換成人聲（只換這一次）；自己再選機械聲會有一行說明', async () => {
+    const services = makeServices();
+    await services.storage.patchSettings({ voices: { de: 'uri:Eddy (Deutsch (Deutschland))' } });
+    await shown(services);
+    const select = (await screen.findByRole('combobox')) as HTMLSelectElement;
+    await waitFor(() => expect(select.value).toBe('uri:Anna'));
+    fireEvent.change(select, { target: { value: 'uri:Eddy (Deutsch (Deutschland))' } });
+    expect(await screen.findByText('現在選的是機械聲。清單裡沒有標「機械聲」的是人聲，換一個再按試聽。')).toBeTruthy();
+    expect((await services.storage.getSettings()).voices.de).toBe('uri:Eddy (Deutsch (Deutschland))');
+  });
+
+  it('這台裝置上德文只有機械聲：說明要到手機的設定下載', async () => {
+    const services = makeServices({ voices: [{ name: 'Eddy (Deutsch (Deutschland))', lang: 'de-DE' }, { name: 'Flo (Deutsch (Deutschland))', lang: 'de-DE' }] });
+    await shown(services);
+    expect(await screen.findByText(/這台裝置上德文只有機械聲。要聽到人聲，先到手機的「設定」下載德文的聲音/)).toBeTruthy();
   });
 
   it('自己選的會記住', async () => {

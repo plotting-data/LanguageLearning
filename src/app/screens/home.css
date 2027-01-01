@@ -13,34 +13,59 @@
   text-align: center;
 }
 
-/* 三步：一行字加一個點，做完的點填滿。 */
+/* 三步：固定一排三格，不折行。做完的那一格塗色。 */
 .steps {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+/* 只有一步的日子（彈性日）：那一格不用拉成整排。 */
+.steps:has(.step:only-child) {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .step {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 15px;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 4px 6px;
+  border-radius: var(--radius-s);
+  background: var(--bg);
+  font-size: 13px;
+  line-height: 1.25;
   color: var(--ink2);
+  text-align: center;
 }
 
 .step .dot {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   border: 1.5px solid var(--ink2);
   flex: none;
 }
 
 .step.done {
+  background: var(--known-soft);
   color: var(--ink);
+}
+
+/* 很窄的手機（320px）：字小一點、不畫那個點，三格才不會各自折成兩行。做完沒有靠底色分。 */
+@media (max-width: 340px) {
+  .step {
+    padding: 4px 2px;
+    font-size: 12px;
+  }
+
+  .step .dot {
+    display: none;
+  }
 }
 
 .step.done .dot {
@@ -48,34 +73,51 @@
   border-color: var(--known);
 }
 
-/* ───────── 這週 ───────── */
+/* ───────── 這週（同一張也是週表）───────── */
 
 .week {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
 }
 
+/* 一格兩行：星期幾、那天排的語言。平常和修改時同樣大小，切換的時候整張不會跳。 */
 .week-cell {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  aspect-ratio: 1;
-  max-height: 44px;
+  gap: 1px;
+  min-height: 52px;
+  padding: 4px 0;
   border-radius: var(--radius-s);
   border: 1px solid var(--line);
+  background: var(--bg2);
+  color: var(--ink);
+  font: inherit;
+}
+
+.week-day {
+  font-size: 12px;
   color: var(--ink2);
-  font-size: 14px;
+}
+
+.week-slot {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.week-cell.flex .week-slot {
+  color: var(--ink2);
+  font-weight: 400;
 }
 
 .week-cell.on {
   background: var(--known-soft);
   border-color: var(--known);
-  color: var(--ink);
-  font-weight: 600;
 }
 
 .week-cell.today {
@@ -83,22 +125,11 @@
   outline-offset: 1px;
 }
 
-.lang-row {
-  gap: 10px;
-}
-
-.lang-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: var(--tap);
-  color: var(--ink);
-  text-decoration: none;
-  font-size: 17px;
-}
-
-.lang-row .touched {
-  color: var(--known);
+/* 修改的時候每一格是按鈕：虛線框，看得出來可以點。 */
+.schedule-cell {
+  border-style: dashed;
+  border-color: var(--acc);
+  touch-action: manipulation;
 }
 
 .btn.small-btn {
@@ -106,47 +137,49 @@
   font-size: 14px;
 }
 
-/* ───────── 週表 ───────── */
+/* ───────── 語言：一排五個小格 ───────── */
 
-.schedule {
+.lang-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
 }
 
-.schedule-cell {
+.lang-chip {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  min-height: 56px;
-  padding: 4px 0;
+  gap: 1px;
+  min-height: 52px;
+  padding: 4px 2px;
   border-radius: var(--radius-s);
   border: 1px solid var(--line);
-  background: var(--bg2);
   color: var(--ink);
-  touch-action: manipulation;
+  text-decoration: none;
+  text-align: center;
 }
 
-.schedule-cell.flex {
-  color: var(--ink2);
-  border-style: dashed;
-}
-
-.schedule-cell.today {
-  outline: 2px solid var(--acc);
-  outline-offset: 1px;
-}
-
-.schedule-day {
-  font-size: 12px;
-  color: var(--ink2);
-}
-
-.schedule-slot {
-  font-size: 14px;
+.chip-name {
+  font-size: 15px;
   font-weight: 600;
+}
+
+/* 下面那一行小字留著位置：沒有字的時候格子也一樣高。 */
+.chip-note {
+  min-height: 14px;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--ink2);
+  white-space: nowrap;
+}
+
+.lang-chip.on {
+  background: var(--known-soft);
+  border-color: var(--known);
 }
 
 /* 不公開的教材要重新登入時的一行小字：放在最下面，不搶「開始」。 */

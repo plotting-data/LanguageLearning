@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { weekDays, weekdayOf } from './day';
-import { FLEX_LANG, SLOT_CYCLE, WEEK_ORDER, cycleSlot, isScheduleUnset, nextSlot, scheduledLangs, slotOf, suggestFor, type Schedule } from './schedule';
+import { FLEX_LANG, SLOT_CYCLE, WEEK_ORDER, cycleSlot, isScheduleUnset, nextSlot, slotOf, suggestFor, type Schedule } from './schedule';
 
 // 2026-12-28 是週一，2026-12-30 是週三，2027-01-03 是週日。
 const MON = '2026-12-28';
@@ -57,17 +57,6 @@ describe('週表', () => {
 
   it('法文排得進週表：那一天就是法文', () => {
     expect(suggestFor({ '5': 'fr' }, '2027-01-01')).toEqual({ lang: 'fr', flex: false });
-  });
-
-  it('週表上排到的語言：首頁只列這幾個；有彈性日就加上德文', () => {
-    // 七格都排了，沒有彈性日：就是排到的那幾個。
-    const full: Schedule = { '1': 'en', '2': 'ja', '3': 'ja', '4': 'ja', '5': 'fr', '6': 'fr', '0': 'ja' };
-    expect([...scheduledLangs(full)].sort()).toEqual(['en', 'fr', 'ja']);
-    // 有彈性日：彈性日做的是德文複習，所以德文也算。
-    expect([...scheduledLangs(TABLE)].sort()).toEqual(['de', 'en', 'es', 'ja']);
-    expect([...scheduledLangs({ '5': 'fr' })].sort()).toEqual(['de', 'fr']);
-    // 整張還沒設定：每天都是彈性日，只有德文。
-    expect([...scheduledLangs({})]).toEqual(['de']);
   });
 
   it('cycleSlot：只改那一格，不動原本的表', () => {

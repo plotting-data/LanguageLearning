@@ -126,6 +126,10 @@ export const FR_META: PackMeta = {
   core: { limit: 60, ids: FR_PHRASES.map((p) => p.id) },
   review: { size: 12, newPerRound: 2 },
   out: { title: '重看正在追的那一部，三到五分鐘。', hosts: ['www.youtube.com'] },
+  resources: {
+    hosts: ['www.youtube.com'],
+    items: [{ title: '一個給初學者的頻道（測試）', url: 'https://www.youtube.com/@test-channel', note: '慢速的對話，有字幕。' }],
+  },
 };
 
 /** 有練習在用的型態只有小句子。meta 可以換掉（例如拿掉 review，看預設）。 */

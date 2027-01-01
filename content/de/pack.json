@@ -73,5 +73,9 @@
   "coverage": {
     "easy": 95,
     "some": 85
+  },
+  "resources": {
+    "hosts": ["learngerman.dw.com", "www.youtube.com", "www.tagesschau.de"],
+    "items": [{"title": "Nicos Weg（德國之聲的影片課程）", "url": "https://learngerman.dw.com/en/nicos-weg/c-36519789", "note": "給初學者的影片課程，從 A1 開始，每一課有文法說明。介面是英文。"}, {"title": "Easy German（YouTube 頻道）", "url": "https://www.youtube.com/@EasyGerman", "note": "在街上訪問路人的真實對話，有字幕。"}, {"title": "tagesschau in Einfacher Sprache", "url": "https://www.tagesschau.de/multimedia/sendung/tagesschau_in_einfacher_sprache", "note": "德國公共電視用簡單的德文播的新聞。"}, {"title": "Langsam gesprochene Nachrichten（德國之聲）", "url": "https://learngerman.dw.com/de/langsam-gesprochene-nachrichten/s-60040332", "note": "慢速念的新聞，附文字和聲音。網站標的程度是 B2，比較難。"}]
   }
 }
