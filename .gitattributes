@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# 站裡的獨立靜態頁要一個位元組都不差（測試記著它的指紋）：不做換行轉換。
+public/trip/ja/index.html -text

@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/preact';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { attempt, state } from '../../storage/contract';
 import { deContent } from '../../test/de-pack';
 import { bothContent } from '../../test/fr-pack';
@@ -193,22 +193,127 @@ describe('首頁：還沒有語言包的語言', () => {
 
   it('不是 https 的網址當成沒貼', async () => {
     const s = services();
-    await s.storage.patchSettings({ schedule: { '3': 'ja' }, oldPages: { ja: 'javascript:alert(1)' } });
+    await s.storage.patchSettings({ schedule: { '3': 'es' }, oldPages: { es: 'javascript:alert(1)' } });
     await shown(s);
     expect(screen.queryByRole('link', { name: '開舊頁面' })).toBeNull();
     expect(screen.getByRole('link', { name: '到設定貼上舊頁面的網址' })).toBeTruthy();
   });
 });
 
-describe('首頁：這週與語言', () => {
-  it('五個語言各一列：有語言包的連到語言首頁，另外三個標舊頁面；不顯示它們的統計', async () => {
+// 日文還沒有語言包，但站裡放了一頁獨立的靜態頁「行前八天」（docs/ARCHITECTURE.md 第 19 節）。
+describe('首頁：站裡有一頁可以開的語言（日文的行前八天）', () => {
+  const TRIP = `${import.meta.env.BASE_URL}trip/ja/index.html`;
+  const todayCard = () => document.querySelector('.today') as HTMLElement;
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('今天排到日文：一顆「開行前八天」，在同一個視窗開站裡的那一頁', async () => {
     const s = services();
-    await s.storage.patchSettings({ oldPages: { ja: 'https://example.com/ja' } });
+    await s.storage.patchSettings({ schedule: { '3': 'ja' } });
+    await shown(s);
+    expect(screen.getByRole('heading', { name: '今天：日文' })).toBeTruthy();
+    const open = screen.getByRole('link', { name: '開行前八天' });
+    expect(open.getAttribute('href')).toBe(TRIP);
+    // 同一個視窗：加到主畫面的 app 裡開新視窗，會跳到瀏覽器那一份儲存和快取。
+    expect(open.hasAttribute('target')).toBe(false);
+    expect(open.hasAttribute('rel')).toBe(false);
+    // 標的是「行前八天」，不是「舊頁面」；說明那一句跟著改。
+    expect(Array.from(todayCard().querySelectorAll('.pill')).map((pill) => pill.textContent)).toEqual(['行前八天']);
+    expect(todayCard().querySelector('p.muted')?.textContent).toBe('先練「行前八天」。練完回來，可以記成今天碰過。');
+    expect(todayCard().textContent).not.toContain('舊頁面');
+    // 沒有三步，也還是只有一顆主要的按鈕；這張卡上唯一的連結就是它。
+    expect(document.querySelector('.steps')).toBeNull();
+    expect(todayCard().querySelectorAll('.btn.pri')).toHaveLength(1);
+    expect(document.querySelectorAll('.btn.pri')).toHaveLength(1);
+    expect(Array.from(todayCard().querySelectorAll('a')).map((a) => a.textContent)).toEqual(['開行前八天']);
+  });
+
+  it('還沒按過「開」就看得到「記成今天碰過」；記了之後這週和日文那一列跟著更新', async () => {
+    const s = services();
+    await s.storage.patchSettings({ schedule: { '3': 'ja' } });
+    await shown(s);
+    const cells = () => Array.from(document.querySelectorAll('.week-cell')).map((cell) => cell.classList.contains('on'));
+    // 用名字找那一列：週表排到的語言列在前面，其他的收在後面，所以不是固定第幾個。
+    const jaRow = () =>
+      Array.from(document.querySelectorAll('.lang-row'))
+        .find((row) => row.querySelector('.lang-link')?.textContent?.includes('日文'))
+        ?.querySelector('.muted')?.textContent;
+    expect(cells()).toEqual([false, false, false, false, false, false, false]);
+    expect(jaRow()).toBe('還沒有紀錄');
+
+    // 回站之後畫面是重新載入的，所以不能等「按過才出現」。
+    fireEvent.click(screen.getByRole('button', { name: '記成今天碰過' }));
+    expect(await screen.findByText('今天碰過了。')).toBeTruthy();
+    expect(await s.storage.listTouches('ja')).toMatchObject([{ lang: 'ja', day: TODAY, how: 'tick' }]);
+    expect(screen.queryByRole('button', { name: '記成今天碰過' })).toBeNull();
+    await waitFor(() => expect(cells()).toEqual([false, false, true, false, false, false, false]));
+    expect(jaRow()).toBe('今天碰過');
+    // 按鈕還在：碰過了也可以再開。
+    expect(screen.getByRole('link', { name: '開行前八天' }).getAttribute('href')).toBe(TRIP);
+  });
+
+  it('今天已經記過：重新載入之後寫「今天碰過了」，不再給那一顆', async () => {
+    const s = services();
+    await s.storage.patchSettings({ schedule: { '3': 'ja' } });
+    await s.storage.touch({ lang: 'ja', day: TODAY, how: 'tick', at: `${TODAY}T08:00:00.000Z` });
+    await shown(s);
+    expect(screen.getByText('今天碰過了。')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '記成今天碰過' })).toBeNull();
+    expect(screen.getByRole('link', { name: '開行前八天' })).toBeTruthy();
+  });
+
+  it('網址跟著站的根走，不寫死', async () => {
+    vi.stubEnv('BASE_URL', '/LanguageLearning/');
+    const s = services();
+    await s.storage.patchSettings({ schedule: { '3': 'ja' } });
+    await shown(s);
+    expect(screen.getByRole('link', { name: '開行前八天' }).getAttribute('href')).toBe('/LanguageLearning/trip/ja/index.html');
+    expect(screen.getByRole('link', { name: '日文，開行前八天' }).getAttribute('href')).toBe('/LanguageLearning/trip/ja/index.html');
+  });
+
+  it('站內的頁面優先於貼過的舊頁面網址；貼過的網址留著不刪', async () => {
+    const s = services();
+    await s.storage.patchSettings({ schedule: { '3': 'ja' }, oldPages: { ja: 'https://example.com/ja' } });
+    await shown(s);
+    expect(screen.getByRole('link', { name: '開行前八天' }).getAttribute('href')).toBe(TRIP);
+    expect(screen.getByRole('link', { name: '日文，開行前八天' }).getAttribute('href')).toBe(TRIP);
+    expect(document.querySelector('a[href="https://example.com/ja"]')).toBeNull();
+    expect((await s.storage.getSettings()).oldPages).toEqual({ ja: 'https://example.com/ja' });
+  });
+
+  it('排到德文的日子：今天那張卡和原本一樣，日文那一列也在同一個視窗開那一頁', async () => {
+    const s = services();
+    await s.storage.patchSettings({ schedule: { '3': 'de' } });
+    await shown(s);
+    expect(screen.getByRole('heading', { name: '今天：德文' })).toBeTruthy();
+    expect(steps()).toEqual(['① 複習 3 題（還沒做）', '② 聽讀一篇（還沒做）', '③ 說一句（還沒做）']);
+    expect(screen.getByRole('link', { name: '開始' }).getAttribute('href')).toBe('#/de/round?src=due&path=1');
+    expect(todayCard().querySelector('.pill')).toBeNull();
+    expect(todayCard().textContent).not.toContain('行前八天');
+    expect(todayCard().querySelectorAll('.btn')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: '記成今天碰過' })).toBeNull();
+
+    const row = screen.getByRole('link', { name: '日文，開行前八天' });
+    expect(row.getAttribute('href')).toBe(TRIP);
+    expect(row.hasAttribute('target')).toBe(false);
+    expect(row.querySelector('.pill')?.textContent).toBe('行前八天');
+  });
+});
+
+describe('首頁：這週與語言', () => {
+  it('五個語言各一列：有語言包的連到語言首頁，日文開站裡的行前八天，英文和西文標舊頁面；不顯示它們的統計', async () => {
+    const s = services();
+    await s.storage.patchSettings({ oldPages: { es: 'https://example.com/es' } });
     await shown(s);
     const rows = Array.from(document.querySelectorAll('.lang-row'));
-    expect(rows.map((row) => row.querySelector('.lang-link')?.textContent?.replace(/›/, '').trim())).toEqual(['德文', '法文', '英文舊頁面', '日文舊頁面', '西文舊頁面']);
-    const hrefs = rows.map((row) => row.querySelector('.lang-link')?.getAttribute('href'));
-    expect(hrefs).toEqual(['#/de', '#/fr', '#/settings', 'https://example.com/ja', '#/settings']);
+    expect(rows.map((row) => row.querySelector('.lang-link')?.textContent?.replace(/›/, '').trim())).toEqual(['德文', '法文', '英文舊頁面', '日文行前八天', '西文舊頁面']);
+    const links = rows.map((row) => row.querySelector('.lang-link'));
+    expect(links.map((link) => link?.getAttribute('href'))).toEqual(['#/de', '#/fr', '#/settings', `${import.meta.env.BASE_URL}trip/ja/index.html`, 'https://example.com/es']);
+    // 貼的舊頁面是別的站，照舊開新分頁；站裡的頁面留在同一個視窗。
+    expect(links.map((link) => link?.getAttribute('target'))).toEqual([null, null, null, null, '_blank']);
+    expect(links[4]?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(rows.every((row) => (row.textContent ?? '').includes('還沒有紀錄'))).toBe(true);
     expect(document.body.textContent).not.toMatch(/尚未|還沒有語言包/);
   });

@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>雪場行前八天</title>
+<meta name="claude:search" content="出發去日本滑雪前八天的日文練習。每天一顆按鈕，照順序走：先想起前幾天的句子、一段對話、要說的句子、對方會說的話、數字和標示。另有「現場用」清單，旅途中點一下就播放或放大給對方看。深藍與白的雪山畫面，手機優先。">
+<style>
+:root{color-scheme:light dark;--bg:#ffffff;--ink:#13212e;--mute:#526372;--line:#d5dee6;--soft:#eef4f8;--deep:#123a5c;--go:#c8371f;--goink:#ffffff;--ok:#1f6b4a;--focus:#1b6fb0}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0b1722;--ink:#eaf1f6;--mute:#a3b4c1;--line:#274055;--soft:#13283a;--go:#e4573d;--ok:#7fd0a8;--focus:#7fc0ee}}
+:root[data-theme=dark]{--bg:#0b1722;--ink:#eaf1f6;--mute:#a3b4c1;--line:#274055;--soft:#13283a;--go:#e4573d;--ok:#7fd0a8;--focus:#7fc0ee}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+[lang=ja]{font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif}
+main,.wrap{max-width:560px;margin:0 auto;padding:0 18px}
+h1,h2,h3,p{margin:0}
+h1{font:900 40px/1.05 "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:#fff}
+h2{font-size:23px;line-height:1.3}
+h3{font-size:17px;margin:26px 0 8px}
+.mute{color:var(--mute)}.small{font-size:15px}
+header.top{background:var(--deep);color:#fff;position:relative}
+header.top .wrap{padding:26px 0 0}
+header.top h1,header.top p{padding:0 18px}
+header.top p{color:#d6e4ee;margin-top:8px}
+.back{position:absolute;top:10px;right:6px;color:#d6e4ee;font-size:15px;padding:10px 12px;text-underline-offset:4px}
+a.btn{display:block;text-align:center;text-decoration:none}
+header.top svg{width:100%;height:auto;display:block;margin-top:6px}
+@media (min-width:600px){header.top svg{-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}}
+.today{padding:20px 0 6px}
+.steps{list-style:none;margin:14px 0 18px;padding:0}
+.steps li{display:flex;gap:12px;align-items:baseline;padding:9px 0;border-top:1px solid var(--line)}
+.steps li:last-child{border-bottom:1px solid var(--line)}
+.dot{flex:none;width:12px;height:12px;border-radius:50%;border:2px solid var(--go);align-self:center}
+.dot.on{background:var(--go)}
+.steps b{font-weight:600}.steps span.mute{margin-inline-start:auto;text-align:end}
+button,.btn{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:10px;min-height:48px;padding:10px 16px;cursor:pointer}
+button.go{background:var(--go);border-color:var(--go);color:var(--goink);font-weight:600;font-size:19px;min-height:58px;width:100%}
+button.plain{border-color:transparent;text-decoration:underline;text-underline-offset:4px;padding-inline:6px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>button{flex:1 1 0}
+.days{list-style:none;margin:0;padding:0}
+.days button{width:100%;display:flex;gap:12px;align-items:center;border:0;border-top:1px solid var(--line);border-radius:0;text-align:start;padding-inline:2px}
+.days li:last-child button{border-bottom:1px solid var(--line)}
+.days .n{flex:none;width:4.2em;color:var(--mute)}
+.days .d{margin-inline-start:auto;color:var(--ok);flex:none}
+.play{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+.bar{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.bar p{margin-inline-end:auto}
+.card{flex:1;padding:26px 0 20px}
+.kind{color:var(--mute);margin-bottom:12px}
+.cue{font-size:25px;line-height:1.45;font-weight:600}
+.ja{font-size:28px;line-height:1.95;font-weight:500}
+.ja.big{font-size:38px;line-height:1.8}
+rt{font-size:max(.5em,12.5px);color:var(--mute);font-weight:400}
+.zh{font-size:19px;margin-top:4px}
+.note{background:var(--soft);border-radius:10px;padding:12px 14px;margin-top:16px;font-size:16px}
+.note [lang=ja]{font-size:20px;line-height:1.9}
+.foot{position:sticky;bottom:0;background:var(--bg);padding:12px 0 18px;border-top:1px solid var(--line);display:grid;gap:10px}
+.ear{display:grid;place-items:center;width:112px;height:112px;margin:6px auto 18px;border-radius:50%;background:var(--deep);color:#fff;border:0}
+.ear svg{width:46px;height:46px}
+.lines{list-style:none;margin:0;padding:0}
+.lines li{border-top:1px solid var(--line)}
+.lines button{width:100%;border:0;border-radius:0;text-align:start;padding:10px 2px;display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:8px}
+.lines .who{color:var(--mute);font-size:14px;padding-top:12px}
+.lines .ja{font-size:21px;line-height:2}.lines .zh{font-size:15px;color:var(--mute);margin:0}
+.lines .me .who{color:var(--go);font-weight:600}
+.them{background:var(--soft);border-radius:12px;padding:12px 14px;margin-bottom:18px}
+.them .ja{font-size:21px}
+input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--mute);border-radius:10px;min-height:52px;padding:8px 14px;width:100%}
+input.num{font-size:30px;text-align:center;font-variant-numeric:tabular-nums}
+.say{color:var(--ok);font-weight:600}.miss{color:var(--go);font-weight:600}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0;position:sticky;top:0;background:var(--bg)}
+.chips button{flex:none;min-height:44px;padding:8px 14px}
+.chips button[aria-pressed=true]{background:var(--deep);color:#fff;border-color:var(--deep)}
+.over{position:fixed;top:0;right:0;bottom:0;left:0;background:var(--bg);padding:24px 20px;display:flex;flex-direction:column;overflow:auto;z-index:5}
+.over .ja{font-size:44px;line-height:1.75;margin:auto 0 10px}
+.over .zh{margin-bottom:auto}
+.warn{border:1px solid var(--go);border-radius:10px;padding:10px 14px;margin:14px 0;font-size:15px}
+@media (min-width:700px){h1{font-size:50px}}
+@media (prefers-reduced-motion:no-preference){.card{animation:in .18s ease-out}@keyframes in{from{opacity:.3}}}
+</style>
+</head>
+<body>
+<!-- 底下的程式萬一在這台裝置上跑不起來，至少有這個連結回得去站裡；畫面一畫出來就會蓋掉。 -->
+<div id="app"><p style="padding:24px"><a href="../../">回語言練習</a></p></div>
+<script>
+{
+/* ---------- 內容 ----------
+   {漢字|かな} 是標音。tts：合成語音容易念錯的，另外寫。d：第幾天第一次出現。 */
+const DLG = [
+ {id:'r1',d:1,t:'進餐廳到點餐',them:'店員',l:[
+  ['t','いらっしゃいませ。{何名様|なんめいさま}ですか。','歡迎光臨。幾位？'],
+  ['m','{二人|ふたり}です。','兩位。'],
+  ['t','テーブル{席|せき}とカウンター{席|せき}、どちらになさいますか。','要桌位還是吧檯？'],
+  ['m','テーブル{席|せき}でお{願|ねが}いします。','桌位，麻煩你。'],
+  ['t','こちらへどうぞ。ご{注文|ちゅうもん}がお{決|き}まりになりましたら、お{呼|よ}びください。','這邊請。決定好了再叫我。'],
+  ['m','すみません、{注文|ちゅうもん}お{願|ねが}いします。','不好意思，我要點餐。'],
+  ['t','はい、お{伺|うかが}いします。','好，請說。'],
+  ['m','これと、これをお{願|ねが}いします。それと、お{水|みず}もお{願|ねが}いします。','這個和這個。還有，也請給我水。'],
+  ['t','ご{注文|ちゅうもん}は{以上|いじょう}でよろしいでしょうか。','點餐就這些嗎？'],
+  ['m','はい。','對。'],
+  ['t','{少々|しょうしょう}お{待|ま}ちください。','請稍等。']]},
+ {id:'s1',d:2,t:'租雪具',them:'店員',l:[
+  ['t','いらっしゃいませ。レンタルですか。','歡迎光臨。要租借嗎？'],
+  ['m','はい、スキーセットをお{願|ねが}いします。ウェアもお{願|ねが}いします。','對，滑雪全套，雪衣褲也要。'],
+  ['t','{身長|しんちょう}と{体重|たいじゅう}、{靴|くつ}のサイズをこちらに{記入|きにゅう}してください。レベルはどのくらいですか。','請在這裡填身高、體重、鞋號。程度大概到哪裡？'],
+  ['m','{初心者|しょしんしゃ}です。','初學者。'],
+  ['t','かしこまりました。ブーツを{履|は}いてみてください。……きつくないですか。','好的。請試穿雪靴。……會不會太緊？'],
+  ['m','ちょっときついです。','有點緊。'],
+  ['t','ワンサイズ{上|うえ}をお{持|も}ちします。……いかがですか。','我拿大一號的。……怎麼樣？','ワンサイズうえをお持ちします。……いかがですか。'],
+  ['m','ちょうどいいです。','剛好。'],
+  ['t','{返却|へんきゃく}は{4時半|よじはん}までにお{願|ねが}いします。','請在 4 點半前歸還。','返却はよじはんまでにお願いします。'],
+  ['m','わかりました。ありがとうございます。','了解，謝謝。']]},
+ {id:'s2',d:3,t:'買纜車票、問雪道',them:'櫃台',l:[
+  ['m','{一日券|いちにちけん}、{大人|おとな}{二枚|にまい}お{願|ねが}いします。','成人一日券兩張，麻煩你。','いちにちけん、大人二枚お願いします。'],
+  ['t','ICカードですので、{保証金|ほしょうきん}として{一枚|いちまい}{500円|ごひゃくえん}お{預|あず}かりします。','因為是 IC 卡，每張收 500 日圓押金。'],
+  ['m','はい。カードで{払|はら}えますか。','好。可以刷卡嗎？'],
+  ['t','はい、{大丈夫|だいじょうぶ}です。……こちらがリフト{券|けん}です。ゴンドラ{乗|の}り{場|ば}は{右手|みぎて}です。','可以。……這是纜車票。廂型纜車的搭乘處在右手邊。'],
+  ['m','{初心者|しょしんしゃ}{向|む}けのコースはどこですか。','適合初學者的雪道在哪裡？'],
+  ['t','{山麓|さんろく}の{緑|みどり}のコースがおすすめです。こちらの{地図|ちず}をどうぞ。','推薦山腳的綠色雪道。這張地圖給您。'],
+  ['m','ありがとうございます。','謝謝。']]},
+ {id:'s3',d:3,t:'同伴受傷，叫救援',them:'工作人員',l:[
+  ['m','すみません、{友達|ともだち}が{転|ころ}んで、{足|あし}を{痛|いた}めました。','不好意思，我朋友跌倒，腳受傷了。'],
+  ['t','{動|うご}けますか。','能動嗎？'],
+  ['m','いいえ、{動|うご}けません。','不能。'],
+  ['t','{場所|ばしょ}はどこですか。','在什麼地方？'],
+  ['m','{中級|ちゅうきゅう}コースの、リフトの{下|した}あたりです。','中級雪道，纜車下面那附近。'],
+  ['t','パトロールを{呼|よ}びます。そこで{待|ま}っていてください。','我叫巡邏救援，請在那裡等。'],
+  ['m','わかりました。お{願|ねが}いします。','了解，麻煩你。']]},
+ {id:'h1',d:4,t:'飯店入住',them:'櫃台',l:[
+  ['t','いらっしゃいませ。','歡迎光臨。'],
+  ['m','チェックインお{願|ねが}いします。','我要辦入住。'],
+  ['t','ご{予約|よやく}のお{名前|なまえ}とパスポートをお{願|ねが}いします。','請給我預約的名字和護照。'],
+  ['m','はい、どうぞ。','好，在這裡。'],
+  ['t','こちらの{宿泊|しゅくはく}カードにご{記入|きにゅう}ください。{朝食|ちょうしょく}は{2階|にかい}で、{7時|しちじ}から{10時|じゅうじ}までです。','請填這張住宿卡。早餐在二樓，7 點到 10 點。'],
+  ['m','チェックアウトは{何時|なんじ}ですか。','幾點退房？'],
+  ['t','{11時|じゅういちじ}です。','11 點。'],
+  ['m','Wi-Fiのパスワードは{何|なん}ですか。','Wi-Fi 密碼是什麼？','ワイファイのパスワードはなんですか。'],
+  ['t','こちらに{書|か}いてあります。','寫在這上面。'],
+  ['m','ありがとうございます。','謝謝。']]},
+ {id:'h2',d:4,t:'純泡湯（不住宿）',them:'櫃台',l:[
+  ['m','{日帰|ひがえ}り{入浴|にゅうよく}、{大人|おとな}{一人|ひとり}お{願|ねが}いします。','純泡湯，一位成人。'],
+  ['t','{800円|はっぴゃくえん}です。タオルはお{持|も}ちですか。','800 日圓。有帶毛巾嗎？'],
+  ['m','いいえ。タオルはレンタルできますか。','沒有。毛巾可以租嗎？'],
+  ['t','はい、{200円|にひゃくえん}です。','可以，200 日圓。'],
+  ['m','じゃあ、お{願|ねが}いします。','那麻煩你。'],
+  ['t','{大浴場|だいよくじょう}はあちらです。ごゆっくりどうぞ。','大浴場在那邊，請慢慢泡。']]},
+ {id:'t1',d:5,t:'車站買票',them:'站員',l:[
+  ['t','{次|つぎ}の{方|かた}、どうぞ。','下一位請。','次のかた、どうぞ。'],
+  ['m','すみません、{東京|とうきょう}まで{大人|おとな}{二枚|にまい}お{願|ねが}いします。','不好意思，到東京兩張成人票。'],
+  ['t','{指定席|していせき}ですか、{自由席|じゆうせき}ですか。','對號座還是自由座？'],
+  ['m','{指定席|していせき}でお{願|ねが}いします。','對號座。'],
+  ['t','{何時|なんじ}の{電車|でんしゃ}にしますか。','要幾點的車？'],
+  ['m','{一番|いちばん}{早|はや}いのでお{願|ねが}いします。','最早的那班。'],
+  ['t','{次|つぎ}は{10時|じゅうじ}{15分|じゅうごふん}です。{二枚|にまい}で{13,200円|いちまんさんぜんにひゃくえん}です。','下一班是 10 點 15 分。兩張 13,200 日圓。','次は10時15分です。二枚で13200円です。'],
+  ['m','カードでお{願|ねが}いします。','刷卡。'],
+  ['t','はい。{11番線|じゅういちばんせん}からご{乗車|じょうしゃ}ください。','好。請從 11 號月台上車。'],
+  ['m','ありがとうございます。','謝謝。']]},
+ {id:'t2',d:5,t:'大雪停駛，問站員',them:'站員',l:[
+  ['m','すみません、{電車|でんしゃ}は{動|うご}いていますか。','不好意思，電車有在開嗎？'],
+  ['t','{大雪|おおゆき}のため、{運転|うんてん}を{見合|みあ}わせています。','因為大雪，暫停行駛。','おおゆきのため、運転を見合わせています。'],
+  ['m','いつごろ{動|うご}きますか。','大概什麼時候會開？'],
+  ['t','{30分|さんじっぷん}ほどかかる{見込|みこ}みです。','預計要 30 分鐘左右。'],
+  ['m','バスはありますか。','有巴士嗎？'],
+  ['t','はい、{駅|えき}の{前|まえ}から{出|で}ます。','有，從車站前面發車。'],
+  ['m','わかりました。ありがとうございます。','了解，謝謝。']]},
+ {id:'t3',d:5,t:'搭計程車到車站',them:'司機',l:[
+  ['t','どちらまで？','到哪裡？'],
+  ['m','{駅|えき}までお{願|ねが}いします。','請到車站。'],
+  ['t','はい、{駅|えき}ですね。','好，車站。'],
+  ['m','どのくらいかかりますか。','大概要多久？'],
+  ['t','{20分|にじっぷん}くらいですね。……{着|つ}きました。{2,300円|にせんさんびゃくえん}です。','大概 20 分鐘。……到了，2,300 日圓。','20分くらいですね。……着きました。2300円です。'],
+  ['m','カードで{払|はら}えますか。','可以刷卡嗎？'],
+  ['t','はい、{大丈夫|だいじょうぶ}です。','可以。'],
+  ['m','ありがとうございました。','謝謝。']]},
+ {id:'c1',d:6,t:'便利商店結帳',them:'店員',l:[
+  ['t','いらっしゃいませ。お{弁当|べんとう}、{温|あたた}めますか。','歡迎光臨。便當要加熱嗎？'],
+  ['m','はい、お{願|ねが}いします。','要，麻煩你。'],
+  ['t','{袋|ふくろ}はご{利用|りよう}ですか。','需要袋子嗎？'],
+  ['m','いいえ、{大丈夫|だいじょうぶ}です。','不用。'],
+  ['t','お{箸|はし}はお{付|つ}けしますか。','要附筷子嗎？'],
+  ['m','はい、{一|ひと}つお{願|ねが}いします。','要，一副。'],
+  ['t','{680円|ろっぴゃくはちじゅうえん}です。','680 日圓。'],
+  ['m','カードでお{願|ねが}いします。','刷卡。'],
+  ['t','こちらにタッチしてください。……ありがとうございました。','請在這裡感應。……謝謝。']]},
+ {id:'c2',d:6,t:'居酒屋：點餐到結帳',them:'店員',l:[
+  ['t','お{飲|の}み{物|もの}は{何|なに}になさいますか。','要喝什麼？'],
+  ['m','お{酒|さけ}が{飲|の}めないので、ウーロン{茶|ちゃ}をお{願|ねが}いします。','我不能喝酒，請給我烏龍茶。'],
+  ['t','はい。ご{注文|ちゅうもん}はお{決|き}まりですか。','好。決定好要點什麼了嗎？'],
+  ['m','おすすめは{何|なん}ですか。','推薦什麼？','おすすめは、なんですか。'],
+  ['t','{焼|や}き{鳥|とり}の{盛|も}り{合|あ}わせが{人気|にんき}です。','綜合串燒很受歡迎。'],
+  ['m','じゃあ、それをお{願|ねが}いします。','那就那個。'],
+  ['t','かしこまりました。','好的。'],
+  ['m','すみません、お{会計|かいけい}お{願|ねが}いします。','（吃完了）不好意思，結帳。'],
+  ['t','ご{一緒|いっしょ}ですか、{別々|べつべつ}ですか。','一起付還是分開付？'],
+  ['m','{一緒|いっしょ}でお{願|ねが}いします。カードで{払|はら}えますか。','一起。可以刷卡嗎？'],
+  ['t','{申|もう}し{訳|わけ}ありません、{現金|げんきん}のみです。','很抱歉，只收現金。'],
+  ['m','わかりました。じゃあ、{現金|げんきん}で。','了解，那付現。']]}
+];
+const SAY = [
+ ['s11',1,'talk','沒聽清楚，請對方再說一次','もう{一度|いちど}お{願|ねが}いします。','請再說一次。'],
+ ['s12',1,'talk','對方講太快，請他慢一點','もう{少|すこ}しゆっくりお{願|ねが}いします。','請再慢一點。'],
+ ['s13',1,'talk','真的聽不懂，問能不能說英文','{英語|えいご}でもいいですか。','可以說英文嗎？','聽到「ちょっと…」就是不行的意思。'],
+ ['s14',1,'talk','請對方把金額或時間寫下來','{書|か}いてもらえますか。','可以幫我寫下來嗎？'],
+ ['s15',1,'food','進餐廳，店員問幾位，你們兩個人','{二人|ふたり}です。','兩位。','一位 {一人|ひとり}，三位 {三人|さんにん}，四位 {四人|よにん}。'],
+ ['s16',1,'food','選好了，叫店員過來點餐','すみません、{注文|ちゅうもん}お{願|ねが}いします。','不好意思，我要點餐。'],
+ ['s17',1,'food','指著菜單點兩樣','これと、これをお{願|ねが}いします。','這個和這個。'],
+ ['s18',1,'food','不知道點什麼，問店員推薦','おすすめは{何|なん}ですか。','推薦什麼？','聽完可以接：じゃあ、それをお{願|ねが}いします。（那就那個）','おすすめは、なんですか。'],
+ ['s21',2,'ski','在雪場租滑雪全套','スキーセットをお{願|ねが}いします。','滑雪全套，麻煩你。','單板：スノーボードセット。全套也說 {一式|いっしき}。'],
+ ['s22',2,'ski','店員問程度，你是初學者','{初心者|しょしんしゃ}です。','我是初學者。','滑過幾次：{何回|なんかい}か{滑|すべ}ったことがあります。'],
+ ['s23',2,'ski','試穿雪靴，有點緊','ちょっときついです。','有點緊。','太鬆 ゆるいです，剛好 ちょうどいいです。'],
+ ['s24',2,'ski','問雪具幾點前要還','{返却|へんきゃく}は{何時|なんじ}までですか。','幾點前要還？'],
+ ['s25',2,'ski','告訴店員你的鞋號（24 公分）','{靴|くつ}のサイズは{24|にじゅうよん}センチです。','鞋子是 24 公分。','數字換成自己的。'],
+ ['s31',3,'ski','買兩張成人一日券','{一日券|いちにちけん}、{大人|おとな}{二枚|にまい}お{願|ねが}いします。','成人一日券兩張。','一張 {一枚|いちまい}，三張 {三枚|さんまい}。','いちにちけん、大人二枚お願いします。'],
+ ['s32',3,'ski','問適合初學者的雪道在哪裡','{初心者|しょしんしゃ}{向|む}けのコースはどこですか。','適合初學者的雪道在哪裡？'],
+ ['s33',3,'ski','滑到累了，想休息','{疲|つか}れました。{休憩|きゅうけい}したいです。','我累了，想休息。'],
+ ['s34',3,'help','跌倒，腳受傷，跟工作人員說','{転|ころ}んで、{足|あし}を{痛|いた}めました。','我跌倒，腳受傷了。','撞到頭一定要講：{頭|あたま}を{打|う}ちました。'],
+ ['s35',3,'help','請人叫雪場的巡邏救援','パトロールを{呼|よ}んでください。','請叫巡邏救援。'],
+ ['s41',4,'hotel','到飯店櫃台辦入住','チェックインお{願|ねが}いします。','我要辦入住。'],
+ ['s42',4,'hotel','還不能進房，先寄放行李','{荷物|にもつ}を{預|あず}かってもらえますか。','可以寄放行李嗎？'],
+ ['s43',4,'hotel','問早餐幾點開始','{朝食|ちょうしょく}は{何時|なんじ}からですか。','早餐幾點開始？'],
+ ['s44',4,'hotel','問往雪場的接駁車幾點','シャトルバスは{何時|なんじ}ですか。','接駁車幾點？','問在哪裡搭：{乗|の}り{場|ば}はどこですか。'],
+ ['s45',4,'hotel','去溫泉純泡湯，不住宿，一位','{日帰|ひがえ}り{入浴|にゅうよく}、{大人|おとな}{一人|ひとり}お{願|ねが}いします。','純泡湯，一位成人。'],
+ ['s46',4,'hotel','沒帶毛巾，問能不能租','タオルはレンタルできますか。','毛巾可以租嗎？'],
+ ['s51',5,'move','在車站窗口買兩張到東京的票','{東京|とうきょう}まで{大人|おとな}{二枚|にまい}お{願|ねが}いします。','到東京，成人兩張。'],
+ ['s52',5,'move','要對號座','{指定席|していせき}でお{願|ねが}いします。','對號座。','自由座 {自由席|じゆうせき}。'],
+ ['s53',5,'move','問往東京的車在幾號月台','{東京|とうきょう}{行|ゆ}きは{何番線|なんばんせん}ですか。','往東京的在幾號月台？','','東京ゆきは何番線ですか。'],
+ ['s54',5,'move','上車前，確認這班有沒有到東京','この{電車|でんしゃ}は{東京|とうきょう}に{行|い}きますか。','這班車到東京嗎？'],
+ ['s55',5,'move','上計程車，要去車站','{駅|えき}までお{願|ねが}いします。','請到車站。','指著手機地圖也可以說：ここまでお{願|ねが}いします。'],
+ ['s56',5,'move','搭巴士，請司機到雪場時告訴你','スキー{場|じょう}に{着|つ}いたら{教|おし}えてください。','到滑雪場時請告訴我。'],
+ ['s61',6,'pay','吃完了，要結帳','お{会計|かいけい}お{願|ねが}いします。','麻煩結帳。'],
+ ['s62',6,'pay','問能不能刷卡','カードで{払|はら}えますか。','可以刷卡嗎？'],
+ ['s63',6,'pay','店員問要不要袋子，你不需要','いいえ、{大丈夫|だいじょうぶ}です。','不用，沒關係。'],
+ ['s64',6,'food','不喝酒，改點烏龍茶','お{酒|さけ}が{飲|の}めないので、ウーロン{茶|ちゃ}をお{願|ねが}いします。','我不能喝酒，請給我烏龍茶。'],
+ ['s65',6,'talk','找洗手間','トイレはどこですか。','洗手間在哪裡？'],
+ ['s66',6,'pay','請店員幫忙加熱','これ、{温|あたた}めてもらえますか。','這個可以幫我加熱嗎？']
+].map(([id,d,g,cue,ja,zh,note,tts])=>({id,d,g,cue,ja,zh,note,tts,k:'say'}));
+const HEAR = [
+ ['h11',1,'food','{何名様|なんめいさま}ですか。','幾位？','{二人|ふたり}です。'],
+ ['h12',1,'food','{少々|しょうしょう}お{待|ま}ちください。','請稍等。','はい。','','ちょっと{待|ま}ってくださいね。'],
+ ['h13',1,'food','ご{注文|ちゅうもん}はお{決|き}まりですか。','決定好要點什麼了嗎？','もう{少|すこ}し{待|ま}ってください。'],
+ ['h14',1,'food','お{飲|の}み{物|もの}はいかがですか。','要不要喝點什麼？','お{水|みず}をお{願|ねが}いします。'],
+ ['h15',1,'food','ご{注文|ちゅうもん}は{以上|いじょう}でよろしいでしょうか。','點餐就這些嗎？','はい。','','{以上|いじょう}でよろしいですか。'],
+ ['h16',1,'food','{店内|てんない}でお{召|め}し{上|あ}がりですか、お{持|も}ち{帰|かえ}りですか。','內用還是外帶？','{店内|てんない}で。','','こちらでお{召|め}し{上|あ}がりですか。'],
+ ['h21',2,'ski','ウェアもご{利用|りよう}ですか。','雪衣褲也要租嗎？','はい、お{願|ねが}いします。'],
+ ['h22',2,'ski','こちらにご{記入|きにゅう}ください。','請填這裡。','はい。'],
+ ['h23',2,'ski','{普段|ふだん}の{靴|くつ}のサイズはおいくつですか。','平常鞋子穿幾號？','{24|にじゅうよん}センチです。'],
+ ['h24',2,'ski','レベルはどのくらいですか。','程度大概到哪裡？','{初心者|しょしんしゃ}です。'],
+ ['h25',2,'ski','{少|すこ}し{歩|ある}いてみてください。','請走幾步試試。','ちょうどいいです。'],
+ ['h26',2,'ski','{4時半|よじはん}までにお{返|かえ}しください。','請在 4 點半前歸還。','わかりました。','よじはんまでにお返しください。'],
+ ['h27',2,'ski','スキーは{初|はじ}めてですか。','第一次滑雪嗎？','はい、{初|はじ}めてです。'],
+ ['h31',3,'ski','{保証金|ほしょうきん}を{500円|ごひゃくえん}お{預|あず}かりします。','收您 500 日圓押金。','はい。'],
+ ['h32',3,'ski','ゴンドラ{乗|の}り{場|ば}は{右手|みぎて}です。','廂型纜車的搭乘處在右手邊。','ありがとうございます。'],
+ ['h33',3,'ski','{強風|きょうふう}のため、ゴンドラは{運休|うんきゅう}しています。','因為強風，廂型纜車停駛。','リフトは{動|うご}いていますか。'],
+ ['h34',3,'ski','{安全|あんぜん}バーを{下|お}ろしてください。','請把安全桿放下來。','はい。'],
+ ['h35',3,'help','{動|うご}けますか。','能動嗎？','いいえ、{動|うご}けません。'],
+ ['h36',3,'help','{場所|ばしょ}はどこですか。','在什麼地方？','リフトの{下|した}あたりです。'],
+ ['h41',4,'hotel','パスポートをお{見|み}せください。','請出示護照。','はい、どうぞ。','','パスポートを{拝見|はいけん}します。'],
+ ['h42',4,'hotel','{朝食|ちょうしょく}は{7時|しちじ}から{10時|じゅうじ}までです。','早餐是 7 點到 10 點。','わかりました。'],
+ ['h43',4,'hotel','お{部屋|へや}は{5階|ごかい}でございます。','您的房間在五樓。','ありがとうございます。'],
+ ['h44',4,'hotel','こちらの{番号札|ばんごうふだ}をお{持|も}ちください。','請拿著這張號碼牌。','はい。'],
+ ['h45',4,'hotel','タオルはお{持|も}ちですか。','您有帶毛巾嗎？','いいえ。タオルはレンタルできますか。'],
+ ['h46',4,'hotel','シャトルバスは{8時半|はちじはん}に{出発|しゅっぱつ}します。','接駁車 8 點半發車。','わかりました。'],
+ ['h51',5,'move','{片道|かたみち}ですか、{往復|おうふく}ですか。','單程還是來回？','{片道|かたみち}でお{願|ねが}いします。'],
+ ['h52',5,'move','{指定席|していせき}ですか、{自由席|じゆうせき}ですか。','對號座還是自由座？','{指定席|していせき}でお{願|ねが}いします。'],
+ ['h53',5,'move','{何時|なんじ}の{電車|でんしゃ}にしますか。','要幾點的車？','{一番|いちばん}{早|はや}いのでお{願|ねが}いします。'],
+ ['h54',5,'move','まもなく、{3番線|さんばんせん}に{電車|でんしゃ}が{参|まい}ります。','3 號月台的電車即將進站。',''],
+ ['h55',5,'move','{大雪|おおゆき}のため、{運転|うんてん}を{見合|みあ}わせています。','因為大雪，暫停行駛。','いつごろ{動|うご}きますか。','おおゆきのため、運転を見合わせています。'],
+ ['h56',5,'move','{次|つぎ}の{駅|えき}で{乗|の}り{換|か}えてください。','請在下一站轉車。','{次|つぎ}の{駅|えき}ですね。'],
+ ['h57',5,'move','どちらまで？','到哪裡？（計程車）','{駅|えき}までお{願|ねが}いします。'],
+ ['h61',6,'pay','お{弁当|べんとう}、{温|あたた}めますか。','便當要加熱嗎？','はい、お{願|ねが}いします。','','こちら、{温|あたた}めますか。'],
+ ['h62',6,'pay','{袋|ふくろ}はご{利用|りよう}ですか。','需要袋子嗎？（要付費）','いいえ、{大丈夫|だいじょうぶ}です。','','レジ{袋|ぶくろ}はいりますか。'],
+ ['h63',6,'pay','お{箸|はし}はお{付|つ}けしますか。','要附筷子嗎？','はい、お{願|ねが}いします。','','お{箸|はし}、いりますか。'],
+ ['h64',6,'pay','ポイントカードはお{持|も}ちですか。','有集點卡嗎？','ないです。','','ポイントカードはお{持|も}ちでしょうか。'],
+ ['h65',6,'pay','お{会計|かいけい}はご{一緒|いっしょ}ですか、{別々|べつべつ}ですか。','一起付還是分開付？','{一緒|いっしょ}でお{願|ねが}いします。'],
+ ['h66',6,'pay','{申|もう}し{訳|わけ}ありません、{現金|げんきん}のみです。','很抱歉，只收現金。','じゃあ、{現金|げんきん}で。'],
+ ['h67',6,'pay','こちらにタッチしてください。','請在這裡感應。','はい。']
+].map(([id,d,g,ja,zh,re,tts,alt])=>({id,d,g,ja,zh,re,tts,alt,k:'hear'}));
+const READ = [
+ ['r11',1,'food','{定食|ていしょく}','套餐（主菜、飯、湯）'],
+ ['r12',1,'food','{大盛|おおも}り','大碗、加大'],
+ ['r13',1,'food','{食券|しょっけん}','餐券，先在機器買'],
+ ['r14',1,'food','おすすめ','推薦'],
+ ['r15',1,'food','{税込|ぜいこ}み','含稅'],
+ ['r16',1,'food','{準備中|じゅんびちゅう}','還沒開始營業'],
+ ['r17',1,'food','からあげ','日式炸雞'],
+ ['r18',1,'food','うどん・そば','烏龍麵・蕎麥麵'],
+ ['r21',2,'ski','レンタル','租借'],
+ ['r22',2,'ski','ウェア','雪衣褲'],
+ ['r23',2,'ski','ブーツ','雪靴'],
+ ['r24',2,'ski','ヘルメット','安全帽'],
+ ['r25',2,'ski','{返却|へんきゃく}','歸還'],
+ ['r26',2,'ski','{受付|うけつけ}','櫃台、報到處'],
+ ['r31',3,'ski','リフト{乗|の}り{場|ば}','纜車搭乘處'],
+ ['r32',3,'ski','ゴンドラ','廂型纜車'],
+ ['r33',3,'ski','{上級|じょうきゅう}コース','高級雪道（不要走錯）'],
+ ['r34',3,'ski','{運休|うんきゅう}','停駛'],
+ ['r35',3,'ski','{立入|たちいり}{禁止|きんし}','禁止進入'],
+ ['r36',3,'ski','アイスバーン','結冰的雪面，很滑'],
+ ['r41',4,'hotel','フロント','飯店櫃台'],
+ ['r42',4,'hotel','{大浴場|だいよくじょう}','大浴場'],
+ ['r43',4,'hotel','{女湯|おんなゆ}・{男湯|おとこゆ}','女湯・男湯','おんなゆ、おとこゆ'],
+ ['r44',4,'hotel','{露天風呂|ろてんぶろ}','露天浴池'],
+ ['r45',4,'hotel','{貸|か}しタオル','出租毛巾'],
+ ['r46',4,'hotel','{貴重品|きちょうひん}ロッカー','貴重物品置物櫃'],
+ ['r47',4,'hotel','{両替|りょうがえ}','換錢、換零錢（置物櫃常要 100 圓硬幣）'],
+ ['r48',4,'hotel','{日帰|ひがえ}り{入浴|にゅうよく}','純泡湯，不住宿','ひがえりにゅうよく'],
+ ['r51',5,'move','{指定席|していせき}・{自由席|じゆうせき}','對號座・自由座'],
+ ['r52',5,'move','みどりの{窓口|まどぐち}','JR 售票窗口'],
+ ['r53',5,'move','{改札|かいさつ}','閘門、驗票口'],
+ ['r54',5,'move','{運転|うんてん}{見合|みあ}わせ','暫停行駛'],
+ ['r55',5,'move','{乗|の}り{換|か}え','轉乘'],
+ ['r56',5,'move','タクシー{乗|の}り{場|ば}','計程車招呼站'],
+ ['r57',5,'move','きっぷ{売|う}り{場|ば}','售票處'],
+ ['r61',6,'pay','セルフレジ','自助結帳'],
+ ['r62',6,'food','お{持|も}ち{帰|かえ}り','外帶'],
+ ['r63',6,'food','お{通|とお}し','開胃小菜，自動上桌、會收費'],
+ ['r64',6,'food','ソフトドリンク','無酒精飲料'],
+ ['r65',6,'food','{飲|の}み{放題|ほうだい}','喝到飽'],
+ ['r66',6,'food','{本日|ほんじつ}{休業|きゅうぎょう}','今天公休'],
+ ['r67',6,'food','カレーライス','咖哩飯']
+].map(([id,d,g,ja,zh,tts])=>({id,d,g,ja,zh,tts,k:'read'}));
+/* 數字：[顯示, 念法]。答案只比數字 */
+const PRICE = [['300','さんびゃく'],['680','ろっぴゃくはちじゅう'],['500','ごひゃく'],['800','はっぴゃく'],['1,200','せんにひゃく'],['980','きゅうひゃくはちじゅう'],['1,500','せんごひゃく'],['1,980','せんきゅうひゃくはちじゅう'],['2,300','にせんさんびゃく'],['3,000','さんぜん'],['1,800','せんはっぴゃく'],['3,500','さんぜんごひゃく'],['2,980','にせんきゅうひゃくはちじゅう'],['4,200','よんせんにひゃく'],['5,000','ごせん'],['3,980','さんぜんきゅうひゃくはちじゅう'],['6,600','ろくせんろっぴゃく'],['8,000','はっせん'],['8,800','はっせんはっぴゃく'],['10,000','いちまん'],['9,800','きゅうせんはっぴゃく'],['12,500','いちまんにせんごひゃく'],['15,000','いちまんごせん'],['19,800','いちまんきゅうせんはっぴゃく']];
+/* 第三格是念給語音的寫法：整點和幾點幾分用數字（念得自然）；「半」用假名，因為 4時半、7時半 會被念成 よんじ、ななじ。 */
+const CLOCK = [['7:00','しちじ','7時'],['9:00','くじ','9時'],['7:30','しちじはん','しちじはん'],['4:30','よじはん','よじはん'],['8:15','はちじじゅうごふん','8時15分'],['1:30','いちじはん','いちじはん'],['10:15','じゅうじじゅうごふん','10時15分'],['11:30','じゅういちじはん','じゅういちじはん'],['3:20','さんじにじゅっぷん','3時20分'],['9:45','くじよんじゅうごふん','9時45分'],['6:45','ろくじよんじゅうごふん','6時45分'],['12:40','じゅうにじよんじゅっぷん','12時40分']];
+const SMALL = [['3 號月台','さんばんせん'],['10 分鐘','じゅっぷん／じっぷん'],['7 號月台','ななばんせん'],['5 分鐘','ごふん'],['4 號月台','よんばんせん'],['20 分鐘','にじゅっぷん／にじっぷん'],['9 號月台','きゅうばんせん'],['15 分鐘','じゅうごふん'],['12 號月台','じゅうにばんせん'],['30 分鐘','さんじゅっぷん／さんじっぷん'],['2 號月台','にばんせん'],['45 分鐘','よんじゅうごふん']];
+const HELP = [
+ ['{助|たす}けてください。','請幫幫我。'],
+ ['{気分|きぶん}が{悪|わる}いです。','我不舒服。'],
+ ['{救急車|きゅうきゅうしゃ}を{呼|よ}んでください。','請叫救護車。'],
+ ['{頭|あたま}を{打|う}ちました。','我撞到頭了。'],
+ ['{道|みち}に{迷|まよ}いました。','我迷路了。'],
+ ['{財布|さいふ}をなくしました。','我錢包不見了。']
+].map(([ja,zh],i)=>({id:'x'+i,g:'help',ja,zh,k:'say'}));
+const DAYNAME = ['餐廳','租雪具','纜車票、受傷時','飯店和溫泉','車站和計程車','便利商店和居酒屋','混在一起','走完整趟'];
+const GROUPS = [['talk','聽不懂時'],['ski','雪場'],['food','餐廳'],['pay','付錢'],['move','交通'],['hotel','飯店溫泉'],['help','緊急']];
+const AGAIN = {3:['r1'],4:['s1'],5:['s2','s3'],6:['h1','h2'],7:['r1','s1','t1','t3'],8:['s2','s3','h1','t2','c1','c2']};
+const byId = new Map([...SAY,...HEAR,...READ,...DLG].map(x=>[x.id,x]));
+
+/* ---------- 小工具 ---------- */
+const RB=/\{([^|{}]+)\|([^{}]+)\}/g;
+const ruby=s=>s.replace(RB,'<ruby>$1<rt>$2</rt></ruby>');
+const bare=s=>s.replace(RB,'$1');
+const kana=s=>s.replace(RB,'$2');
+const voiceText=x=>x.tts||bare(x.ja);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const app=document.getElementById('app');
+/* 放在語言練習站裡時（不是在 claude.ai 的 artifact 裡），給一個回站的連結。站的首頁在上兩層。 */
+const SITE=window.claude?'':'../../';
+
+/* ---------- 聲音 ----------
+   先用手機自己的日文語音（沒有網路也能播）。沒有日文語音、或按了沒聲音，才改用 Claude 的聲音。
+   一段話的每一句都在按下去的那一刻排進去，手機才肯播。 */
+const synth='speechSynthesis' in window?window.speechSynthesis:null;
+let V=[],JA=[],seen=false,T=null,useT=false,tick=0;const keep=[];
+/* 手機的日文語音清單裡有幾個很機械的聲音（ODD），而且常常排在最前面，所以照名字挑：自然的女聲當主要的聲音，
+   有第二個自然的聲音就拿來演對話裡的對方。使用者在首頁換過的那一個優先。 */
+const NICE=[/O-ren/i,/Kyoko/i,/Nanami/i,/Google 日本語/i,/Haruka/i,/Ayumi/i,/Sayaka/i,/Mizuki/i],NICE2=[/Otoya/i,/Hattori/i,/Keita/i,/Ichiro/i];
+const ODD=/^(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley)\b/i;
+const grade=v=>/premium/i.test(v.name)?0:/enhanced/i.test(v.name)?1:2;
+const byName=(list,res)=>{for(const re of res){const m=list.filter(v=>re.test(v.name)).sort((a,b)=>grade(a)-grade(b));if(m[0])return m[0]}return null};
+function loadV(){const all=synth?synth.getVoices():[];if(all.length)seen=true;
+ const ja=all.filter(v=>/^ja/i.test(v.lang)),plain=ja.filter(v=>!ODD.test(v.name));
+ JA=[...plain,...ja.filter(v=>ODD.test(v.name))];
+ const a=ja.find(v=>v.name===S.voice)||byName(ja,NICE)||plain[0]||ja[0];
+ const b=byName(ja.filter(v=>v!==a),NICE2)||plain.find(v=>v!==a);
+ V=a?[a,b].filter(Boolean):[]}
+(async()=>{try{T=await window.claude?.use?.('tts')||null}catch{}})();
+function warn(){if(document.getElementById('mute'))return;
+ const p=document.createElement('p');p.id='mute';p.className='warn';p.setAttribute('role','status');
+ p.textContent='沒有聽到聲音嗎？先看手機是不是靜音、音量夠不夠。'+(SITE?'還是沒有的話，這台裝置可能沒有日文的聲音；先看著字念也可以練。':'如果是在 Claude 的 app 裡開的，改用手機的 Safari 或 Chrome 開這一頁。');
+ (document.querySelector('.card')||document.querySelector('main'))?.prepend(p)}
+const heard=()=>document.getElementById('mute')?.remove();
+async function viaT(items,r,my){try{
+ await T.speak(items.map(it=>({text:it.t,language:'ja',voice:it.me?'airy':'rounded',rate:Math.min(1.5,Math.max(.7,r))})));heard()
+}catch(e){if(my===tick&&/not_granted|unavailable/.test(e?.code||''))warn()}}
+function speak(list,rate){const my=++tick,r=rate||S.rate;
+ const items=[].concat(list||[]).filter(Boolean).map(x=>typeof x==='string'?{t:x}:x);if(!items.length)return;
+ loadV();if(T&&(!synth||(seen&&!V.length)))useT=true;
+ if(useT)return viaT(items,r,my);
+ if(!synth)return warn();
+ try{if(synth.speaking||synth.pending)synth.cancel()}catch{}
+ let began=false;
+ items.forEach((it,i)=>{const u=new SpeechSynthesisUtterance(it.t);keep.push(u);
+  u.lang='ja-JP';const talk='me' in it,v=talk&&!it.me&&V[1]?V[1]:V[0];if(v)u.voice=v;u.rate=r;u.pitch=talk&&!V[1]?(it.me?1.06:.9):1;
+  if(!i)u.onstart=()=>{began=true;heard()};
+  try{synth.speak(u)}catch{}});
+ while(keep.length>40)keep.shift();
+ setTimeout(()=>{if(began||my!==tick)return;if(T){useT=true;try{synth.cancel()}catch{}viaT(items,r,my)}else warn()},3000)}
+function hush(){tick++;try{if(synth&&(synth.speaking||synth.pending))synth.cancel()}catch{}try{T?.stop?.()}catch{}}
+
+/* ---------- 紀錄 ----------
+   存在這台裝置，登入 claude.ai 時也存一份在頁面的資料庫，換手機接得上。
+   兩邊合起來用（做過的步驟取聯集），載入時不寫，做完一步才寫。 */
+const KEY='ski8';
+let S={v:1,done:{},weak:{},rate:1,at:0},doc=null,writing=false,dirty=false,view='home';
+const count=s=>Object.values(s?.done||{}).reduce((n,a)=>n+(a?.length||0),0);
+/* 存的東西只收認得的形狀：有一塊壞了就當那一塊沒有，其他照留，頁面照樣畫得出來。 */
+const isObj=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+const clean=o=>{if(!isObj(o)||o.v!==1)return null;
+ const c={v:1,done:{},weak:{},rate:o.rate===.8?.8:1,at:Number.isFinite(o.at)&&o.at>0?o.at:0};
+ if(o.done&&typeof o.done==='object')for(let d=1;d<=8;d++){const a=Array.isArray(o.done[d])?[...new Set(o.done[d].filter(i=>Number.isInteger(i)&&i>=0&&i<20))].sort():[];if(a.length)c.done[d]=a}
+ if(isObj(o.weak))for(const k in o.weak)if(Number.isInteger(o.weak[k])&&o.weak[k]>=1&&o.weak[k]<=8)c.weak[k]=o.weak[k];
+ if(typeof o.voice==='string'&&o.voice)c.voice=o.voice.slice(0,120);
+ return c};
+const merge=(a,b)=>{const o={...a,voice:a.voice,done:{...a.done},weak:{...(b.weak||{}),...a.weak},at:Math.max(a.at||0,b.at||0)};
+ for(const d in b.done||{})o.done[d]=[...new Set([...(a.done[d]||[]),...b.done[d]])].sort();return o};
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+try{const o=clean(JSON.parse(localStorage.getItem(KEY)));if(o)S=o}catch{}
+if(synth){loadV();synth.addEventListener?.('voiceschanged',()=>{loadV();if(view==='home')home()})}
+async function push(){if(!doc)return;if(writing){dirty=true;return}writing=true;
+ try{const s=await doc.get(),r=clean(s.exists&&s.data());if(r){S=merge(S,r);store()}
+  await doc.set(JSON.parse(JSON.stringify(S)))}catch{}
+ writing=false;if(dirty){dirty=false;push()}}
+function save(){S.at=Date.now();store();push()}
+(async()=>{try{const db=await window.claude?.use?.('db');if(!db)return;doc=db.doc('progress/main');
+ const s=await doc.get(),r=clean(s.exists&&s.data());if(!r)return;
+ const n=count(S);S=merge(S,r);store();if(count(S)!==n&&view==='home')home()}catch{}})();
+
+/* ---------- 每天的步驟 ----------
+   第 1 到 6 天：前幾天的（隔 1、3、5 天各回來一次，按過「再一次」的也回來）、新的對話、要說的、對方會說的、數字和標示。
+   第 7 天不加新的，各種場合混著來；第 8 天整趟走一遍。 */
+const pool=[...SAY,...HEAR];
+const dueOn=(x,d)=>x.d<d&&([1,3,5].includes(d-x.d)||!!S.weak[x.id]);
+const newest=(a,n)=>mix([...a].sort((p,q)=>(S.weak[q.id]?1:0)-(S.weak[p.id]?1:0)||q.d-p.d).slice(0,n));
+const asCards=a=>()=>mix(a).map(x=>({k:x.k,x}));
+const SAYS=d=>d>4;
+function numbers(d){const say=SAYS(d),end=say?'です。':'。';
+ const p=PRICE.slice((d-1)*3,d*3).map(([s,r],i)=>{const n=s.replace(/,/g,'');
+  return {k:'num',ask:'多少錢？',unit:'日圓',s,r:r+'えん',tts:say?[n+'円です。',n+'円になります。','お会計は、'+n+'円でございます。'][i]:n+'円。'}});
+ const c0=Math.ceil((d-1)*1.5),cn=d%2?2:1,m0=Math.floor((d-1)*1.5),mn=d%2?1:2;
+ const c=CLOCK.slice(c0,c0+cn).map(([s,r,t])=>({k:'num',ask:'幾點？',hint:'只打數字，9 點 45 分打 945',s,r,tts:t+end}));
+ const m=SMALL.slice(m0,m0+mn).map(([s,r])=>{const gate=/月台/.test(s);
+  return {k:'num',ask:gate?'幾號月台？':'幾分鐘？',s,r,tts:s.replace(/\D/g,'')+(gate?'番線':'分')+end}});
+ return mix([...p,...c,...m])}
+function steps(d){const out=[],old=(AGAIN[d]||[]).map(id=>({k:'role',x:byId.get(id)}));
+ if(d<=6){
+  const due=pool.filter(x=>dueOn(x,d)),n=Math.min(24,due.length);
+  if(n)out.push({n:'先想起來',s:`前幾天的 ${n} 句${old.length?`、${old.length} 段對話`:''}`,cards:()=>[...newest(due,24).map(x=>({k:x.k,x})),...old]});
+  const g=DLG.filter(x=>x.d===d);
+  out.push({n:'對話',s:g.map(x=>x.t).join('、'),cards:()=>g.flatMap(x=>[{k:'listen',x},{k:'script',x},{k:'role',x}])});
+  const s=SAY.filter(x=>x.d===d);
+  out.push({n:'要說的',s:`新的 ${s.length} 句，各說兩次`,cards:()=>[...s.map(x=>({k:'look',x})),...mix(s).map(x=>({k:'say',x})),...mix(s).map(x=>({k:'say',x}))]});
+  const h=HEAR.filter(x=>x.d===d);
+  out.push({n:'對方會說的',s:`先聽再看，${h.length} 句`,cards:asCards(h)});
+ }else if(d===7){
+  const a=k=>pool.filter(x=>x.k===k&&((x.d!==3&&x.d!==5)||S.weak[x.id]));
+  out.push({n:'要說的',s:`各種場合混著來，${a('say').length} 句`,cards:asCards(a('say'))},
+   {n:'對方會說的',s:`混著聽，${a('hear').length} 句`,cards:asCards(a('hear'))},
+   {n:'對話，直接換你說',s:`${old.length} 段`,cards:()=>old});
+ }else{
+  for(const [n,g] of [['聽不懂時、餐廳、付錢',['talk','food','pay']],['雪場、受傷時',['ski','help']],['飯店、交通',['hotel','move']]]){
+   const a=pool.filter(x=>g.includes(x.g));out.push({n,s:`說和聽混著來，${a.length} 句`,cards:asCards(a)})}
+  out.push({n:'對話，直接換你說',s:`${old.length} 段`,cards:()=>old});
+ }
+ const fresh=READ.filter(x=>x.d===d),past=READ.filter(x=>x.d<d&&(d>6||dueOn(x,d)));
+ const r=d===8?READ:[...fresh,...newest(past,d===7?18:8)];
+ out.push({n:'數字和標示',s:`聽 6 個數字，看 ${r.length} 個標示`,cards:()=>[...numbers(d),...mix(r).map(x=>({k:'read',x}))]});
+ return out}
+const doneOf=d=>S.done[d]||[];
+const dayDone=d=>doneOf(d).length>=steps(d).length;
+const current=()=>{for(let d=1;d<=8;d++)if(!dayDone(d))return d;return 0};
+
+/* ---------- 首頁 ---------- */
+function picture(cur){const pts=[...Array(8)].map((_,i)=>[26+i*45.5,150-i*14.5]);
+ return `<svg viewBox="0 0 390 182" role="img" aria-label="纜車上八個車廂，一天一個">
+ <path d="M0 182V126L58 84l40 28 62-66 54 58 38-30 60-58 78 82v78z" fill="#2c6289"/>
+ <path d="M160 46l24 26-14-2-10 10-12-6-12 0zM312 16l27 28-15-3-11 11-13-8-12 1z" fill="#fff"/>
+ <path d="M0 182v-22l84-30 96 24 92-34 118 36v26z" fill="#fff"/>
+ <path d="M20 170l22-26 20 24 14-16 20 26z" fill="#1d4f38"/><path d="M286 176l16-22 14 18 12-14 18 22z" fill="#1d4f38"/>
+ <path d="M0 146L390 22" stroke="#0b2236" stroke-width="2"/>
+ ${pts.map(([x,y],i)=>{const on=dayDone(i+1),now=i+1===cur;return `<g transform="translate(${x} ${y-9})"><path d="M0 0v9" stroke="#0b2236" stroke-width="2"/><rect x="-12" y="9" width="24" height="22" rx="6" fill="${on?'#d8432b':now?'#ffd25e':'#fff'}" stroke="#0b2236" stroke-width="2"/><text x="0" y="25" text-anchor="middle" font-size="13" font-weight="700" fill="${on?'#fff':'#0b2236'}">${i+1}</text></g>`}).join('')}</svg>`}
+function home(){hush();P=null;view='home';const d=current(),list=d?steps(d):[],did=d?doneOf(d):[];const next=list.findIndex((_,i)=>!did.includes(i));
+ app.innerHTML=`<header class="top"><div class="wrap">${SITE?`<a class="back" href="${SITE}">回語言練習</a>`:''}<h1>雪場行前八天</h1><p>${d?'一天一格，照著走。':'八天都走完了。'}</p>${picture(d)}</div></header>
+ <main>${d?`<section class="today"><h2>第 ${d} 天：${DAYNAME[d-1]}</h2>
+ <ol class="steps">${list.map((s,i)=>`<li><span class="dot ${did.includes(i)?'on':''}" role="img" aria-label="${did.includes(i)?'做完了':'還沒做'}"></span><b>${s.n}</b><span class="mute small">${s.s}</span></li>`).join('')}</ol>
+ <button class="go" data-a="start" data-d="${d}" data-s="${next}">${did.length?'接著第 '+(next+1)+' 步':'開始'}</button></section>`
+ :`<section class="today"><h2>可以出發了</h2><p class="mute" style="margin:8px 0 18px">想再練，點下面任何一天。旅途中用「現場用」。</p></section>`}
+ <p style="margin-top:12px"><button data-a="field" style="width:100%">現場用：點一下就播放、放大給對方看</button></p>
+ <h3>八天</h3><ul class="days">${DAYNAME.map((n,i)=>`<li><button data-a="day" data-d="${i+1}"><span class="n">第 ${i+1} 天</span><span>${n}</span>${dayDone(i+1)?'<span class="d">做完了</span>':''}</button></li>`).join('')}</ul>
+ <h3>聲音</h3><div class="row"><button data-a="rate">速度：${S.rate<1?'慢':'正常'}</button><button data-a="test">試聽</button>${JA.length>1?'<button data-a="voice">換一個聲音</button>':''}</div>${V[0]?`<p class="mute small" style="margin-top:8px">現在的聲音：${esc(V[0].name.replace(/\s*\(.*\)$/,''))}</p>`:''}
+ <p class="mute small" style="margin:14px 0 40px">漏掉一天也沒關係，下次會接著還沒做的那一天。按過「再一次」的，隔天會自己再出現。</p></main>`;
+ scrollTo(0,0)}
+function dayPage(d){hush();view='day';const list=steps(d),did=doneOf(d);
+ app.innerHTML=`<main><div class="bar"><p>第 ${d} 天</p><button class="plain" data-a="home">回首頁</button></div><h2 style="margin:18px 0 6px">${DAYNAME[d-1]}</h2>
+ <ul class="days">${list.map((s,i)=>`<li><button data-a="start" data-d="${d}" data-s="${i}"><span class="n">第 ${i+1} 步</span><span>${s.n}<br><span class="mute small">${s.s}</span></span>${did.includes(i)?'<span class="d">做完了</span>':''}</button></li>`).join('')}</ul></main>`;scrollTo(0,0)}
+
+/* ---------- 一張一張做 ---------- */
+let P=null;
+function start(d,s){const st=steps(d)[s];view='play';P={d,s,name:st.n,cards:st.cards(),i:0,open:false,tries:{}};draw(true)}
+const EAR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg>';
+const jaP=(x,c='')=>`<p class="ja ${c}" lang="ja">${ruby(x.ja)}</p>`;
+const note=x=>x.note?`<div class="note">${ruby(x.note)}</div>`:'';
+const turns=x=>{const out=[];let t=[];for(const l of x.l){if(l[0]==='t')t.push(l);else{out.push({t,m:l});t=[]}}if(t.length)out.push({t,m:null});return out};
+const L=l=>({ja:l[1],zh:l[2],tts:l[3]});
+const V2=l=>({t:voiceText(L(l)),me:l[0]==='m'});
+const judge=(a,b)=>`<button class="go" data-a="yes">${a}</button><button data-a="no">${b}</button>`;
+function draw(fresh){const c=P.cards[P.i],x=c.x,o=P.open;let body='',foot='',play=null;
+ if(c.k==='look'){body=`<p class="kind">先看一次，跟著念</p><p class="cue">${x.cue}</p><div style="margin-top:14px">${jaP(x)}<p class="zh">${x.zh}</p></div>${note(x)}`;
+  foot=`<button class="go" data-a="next">下一句</button><button data-a="hear">再聽一次</button>`;play=voiceText(x)}
+ if(c.k==='say'){body=`<p class="kind">出聲說說看</p><p class="cue">${x.cue}</p>${o?`<div style="margin-top:16px">${jaP(x)}<p class="zh">${x.zh}</p></div>${note(x)}`:''}`;
+  foot=o?judge('說得出來','再一次')+`<button class="plain" data-a="hear">再聽一次</button>`:`<button class="go" data-a="open">看答案</button>`;if(o)play=voiceText(x)}
+ if(c.k==='hear'){body=`<p class="kind">對方在說什麼？</p><button class="ear" data-a="hear" aria-label="再聽一次">${EAR}</button>${o?`${jaP(x)}<p class="zh">${x.zh}</p>${x.re?`<div class="note">可以這樣回：<br><span lang="ja">${ruby(x.re)}</span></div>`:''}${x.alt?`<div class="note">也會這樣說：<br><span lang="ja">${ruby(x.alt)}</span></div>`:''}`:'<p class="mute" style="text-align:center">先聽。想好意思，也想好要怎麼回，再看。</p>'}`;
+  foot=o?judge('聽懂了','再一次')+`<div class="row">${x.re?'<button class="plain" data-a="reply">聽回答</button>':''}${x.alt?'<button class="plain" data-a="alt">聽另一種說法</button>':''}</div>`:`<button class="go" data-a="open">看意思</button><button data-a="slow">慢一點再聽</button>`;play=voiceText(x)}
+ if(c.k==='read'){body=`<p class="kind">這是什麼意思？</p><p class="ja big" lang="ja">${o?ruby(x.ja):bare(x.ja)}</p>${o?`<p class="zh">${x.zh}</p>`:''}`;
+  foot=o?judge('認得','再一次'):`<button class="go" data-a="open">看意思</button>`;if(o)play=voiceText(x)}
+ if(c.k==='num'){body=`<p class="kind">${c.ask}</p><button class="ear" data-a="hear" aria-label="再聽一次">${EAR}</button>
+  ${o?`<p class="${c.right?'say':'miss'}" style="text-align:center">${c.right?'對了':'是這個'}</p><p class="cue" style="text-align:center">${c.s}${c.unit?' '+c.unit:''}</p><p class="ja" lang="ja" style="text-align:center">${c.r}</p>`
+  :`<label class="small mute" for="num">聽到的數字${c.hint?'（'+c.hint+'）':''}</label><input class="num" id="num" inputmode="numeric" autocomplete="off">`}`;
+  foot=o?`<button class="go" data-a="${c.right?'yes':'no'}">下一題</button>`:`<button class="go" data-a="check">對答案</button><button data-a="slow">慢一點再聽</button>`;play=c.tts}
+ if(c.k==='listen'){body=`<p class="kind">先聽一遍，不看字</p><h2>${x.t}</h2><button class="ear" style="margin-top:22px" data-a="all" aria-label="播放整段">${EAR}</button><p class="mute" style="text-align:center">聽得出${x.them}問了什麼嗎？聽不懂也沒關係，下一頁就有字。</p>`;
+  foot=`<button class="go" data-a="next">看字</button><button data-a="all">再聽一遍</button>`;play=x.l.map(V2)}
+ if(c.k==='script'){body=`<p class="kind">點一句就播那一句</p><h2 style="margin-bottom:10px">${x.t}</h2><ul class="lines">${x.l.map((l,i)=>`<li class="${l[0]==='m'?'me':''}"><button data-a="line" data-i="${i}"><span class="who">${l[0]==='m'?'你':x.them}</span><span><span class="ja" lang="ja" style="display:block">${ruby(l[1])}</span><span class="zh" style="display:block">${l[2]}</span></span></button></li>`).join('')}</ul>`;
+  foot=`<button class="go" data-a="next">換你說</button><button data-a="all">整段播放</button>`}
+ if(c.k==='role'){const T=turns(x),n=P.turn||0,t=T[n],last=n===T.length-1;
+  body=`<p class="kind">${x.t}　${n+1}／${T.length}</p>${t.t.length?`<div class="them"><p class="mute small">${x.them}說</p>${P.peek||(o&&t.m)?t.t.map(l=>`<p class="ja" lang="ja">${ruby(l[1])}</p><p class="mute small">${l[2]}</p>`).join(''):`<div class="row"><button data-a="them">再聽一次</button><button data-a="peek">看字</button></div>`}</div>`:''}
+  ${t.m?`<p class="mute">換你說：</p><p class="cue">${t.m[2]}</p>${o?`<div style="margin-top:12px">${jaP(L(t.m))}</div>`:''}`:'<p class="mute">這段到這裡。</p>'}`;
+  foot=o||!t.m?(last?judge('這段很順','這段再來一次'):`<button class="go" data-a="turn">下一句</button>`)+(t.m?'<button class="plain" data-a="mine">再聽一次</button>':''):`<button class="go" data-a="open">看答案</button>`;
+  play=o&&t.m?V2(t.m):t.t.map(V2)}
+ app.innerHTML=`<main class="play"><div class="bar"><p class="small">第 ${P.d} 天・${P.name}　<span class="mute">${P.i+1}／${P.cards.length}</span></p><button class="plain" data-a="home">離開</button></div><section class="card" aria-live="polite">${body}</section><div class="foot">${foot}</div></main>`;
+ if(fresh)scrollTo(0,0);if(c.k==='num'&&!o)document.getElementById('num').focus({preventScroll:true});
+ P.now=play;if(play&&c.k!=='script')speak(play);else hush()}
+function go(){P.open=false;P.peek=false;P.turn=0;P.i++;if(P.i<P.cards.length)draw(true);else finish()}
+function mark(ok){const c=P.cards[P.i],id=c.x?.id;
+ if(id&&c.k!=='role'){if(ok){if(S.weak[id]&&S.weak[id]<P.d)delete S.weak[id]}else S.weak[id]=P.d}
+ if(!ok){const key=id||c.s,n=P.tries[key]=(P.tries[key]||0)+1;if(n<3)P.cards.push(c.k==='num'?{...c,right:undefined}:{k:c.k,x:c.x})}
+ go()}
+function finish(){hush();view='done';const {d,s}=P,all=steps(d).length;S.done[d]=[...new Set([...doneOf(d),s])].sort();save();const full=doneOf(d).length>=all,next=[...Array(all).keys()].find(i=>!doneOf(d).includes(i));P=null;
+ const again=Object.values(S.weak).filter(v=>v===d).length;
+ app.innerHTML=`<main class="play"><section class="card" style="display:grid;align-content:center;gap:12px"><h2>${full?`第 ${d} 天做完了`:`第 ${s+1} 步好了`}</h2><p class="mute">${full?`${again?`有 ${again} 句下次會再出現。`:''}${d<8?'下一天是「'+DAYNAME[d]+'」。':'可以出發了。'}`:'先到這裡也可以，下次會從下一步接著。'}</p></section>
+ <div class="foot">${full?'<button class="go" data-a="home">回首頁</button>'+(SITE?`<a class="btn" href="${SITE}">回語言練習</a>`:''):`<button class="go" data-a="start" data-d="${d}" data-s="${next}">接著第 ${next+1} 步：${steps(d)[next].n}</button><button data-a="home">先到這裡</button>`}</div></main>`;scrollTo(0,0)}
+
+/* ---------- 現場用 ---------- */
+let F={g:'talk',q:''};
+function rows(){const q=F.q.trim().toLowerCase(),all=[...SAY,...HELP,...HEAR,...READ];
+ const hit=q?all.filter(x=>(bare(x.ja)+kana(x.ja)+x.zh+(x.cue||'')).toLowerCase().includes(q)):all.filter(x=>x.g===F.g);
+ const part=(k,t)=>{const a=hit.filter(x=>x.k===k);return a.length?`<h3>${t}</h3><ul class="lines">${a.map(x=>`<li><button style="grid-template-columns:minmax(0,1fr)" data-a="show" data-id="${x.id}"><span><span class="ja" lang="ja" style="display:block">${ruby(x.ja)}</span><span class="zh" style="display:block">${x.zh}</span></span></button></li>`).join('')}</ul>`:''};
+ const tel=!q&&F.g==='help'?'<div class="note">警察 110，救護車和消防 119。<br>日本觀光局的旅客熱線 050-3816-2787，24 小時，可以說中文。</div>':'';
+ return tel+(part('say','我要說')+part('hear','對方會說')+part('read','看得到的字')||'<p class="mute" style="padding:20px 0">沒有找到。</p>')}
+function field(){hush();P=null;view='field';app.innerHTML=`<main><div class="bar"><p>現場用</p><button class="plain" data-a="home">回首頁</button></div><label class="small mute" for="q" style="display:block;margin-top:12px">找一句（中文或日文）</label><input id="q" type="search" value="${esc(F.q)}">
+ <div class="chips" role="group" aria-label="場合">${GROUPS.map(([k,n])=>`<button data-a="group" data-g="${k}" aria-pressed="${k===F.g&&!F.q}">${n}</button>`).join('')}</div><div id="rows">${rows()}</div><p style="height:40px"></p></main>`;scrollTo(0,0)}
+function show(x){const o=document.createElement('div');o.className='over';o.id='over';o.setAttribute('role','dialog');o.setAttribute('aria-label',x.zh);o.innerHTML=`<p class="ja" lang="ja">${ruby(x.ja)}</p><p class="zh">${x.zh}</p><div class="row"><button class="go" data-a="hear">播放</button></div><p style="margin-top:10px"><button data-a="close" style="width:100%">關閉</button></p>`;
+ app.append(o);P=null;F.now=voiceText(x);o.querySelector('button').focus();speak(F.now)}
+
+/* ---------- 按鈕 ---------- */
+const slow=t=>speak(t,.65);
+const digits=s=>String(s).normalize('NFKC').replace(/\D/g,'').replace(/^0+(?=\d)/,'');
+function check(){const c=P.cards[P.i],v=digits(document.getElementById('num').value);if(!v)return document.getElementById('num').focus();
+ const a=digits(c.s);c.right=v===a||(/:00$/.test(c.s)&&v===a.slice(0,-2));P.open=true;draw()}
+app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,d=+b.dataset.d,c=P&&P.cards[P.i];
+ if(a==='home')home();else if(a==='start')start(d,+b.dataset.s);else if(a==='day')dayPage(d);
+ else if(a==='rate'){S.rate=S.rate<1?1:.8;save();b.textContent='速度：'+(S.rate<1?'慢':'正常')}
+ else if(a==='test')speak('こんにちは。いらっしゃいませ。');
+ else if(a==='voice'){const i=JA.indexOf(V[0]);S.voice=JA[(i+1)%JA.length].name;save();home();speak('こんにちは。いらっしゃいませ。')}
+ else if(a==='field')field();else if(a==='group'){F.g=b.dataset.g;F.q='';field()}
+ else if(a==='show')show([...SAY,...HELP,...HEAR,...READ].find(x=>x.id===b.dataset.id));
+ else if(a==='close'){hush();document.getElementById('over')?.remove()}
+ else if(a==='hear')speak(P?P.now:F.now);
+ else if(!P)return;
+ else if(a==='open'){P.open=true;draw()}else if(a==='next')go();else if(a==='yes')mark(true);else if(a==='no')mark(false);else if(a==='check')check();
+ else if(a==='slow')slow(P.now);else if(a==='reply')speak({t:bare(c.x.re),me:true});else if(a==='alt')speak(bare(c.x.alt));else if(a==='all')speak(c.x.l.map(V2));
+ else if(a==='line')speak(V2(c.x.l[+b.dataset.i]));
+ else if(a==='turn'){P.turn=(P.turn||0)+1;P.open=false;P.peek=false;draw(true)}
+ else if(a==='peek'){P.peek=true;const n=P.now;draw();P.now=n}
+ else if(a==='them')speak(turns(c.x)[P.turn||0].t.map(V2));else if(a==='mine')speak(V2(turns(c.x)[P.turn||0].m))});
+app.addEventListener('input',e=>{if(e.target.id==='q'){F.q=e.target.value;document.getElementById('rows').innerHTML=rows()}});
+addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='num'){e.preventDefault();check()}else if(e.key==='Escape')document.getElementById('over')&&(hush(),document.getElementById('over').remove())});
+addEventListener('pagehide',hush);
+try{home()}catch{app.innerHTML=`<main class="play"><section class="card"><p>這一頁現在畫不出來。進度沒有動到。</p>${SITE?`<a class="btn" href="${SITE}">回語言練習</a>`:''}</section></main>`}
+window.__t={steps,numbers,SAY,HEAR,READ,DLG,S:()=>S,P:()=>P,clean};
+}
+</script>
+</body>
+</html>

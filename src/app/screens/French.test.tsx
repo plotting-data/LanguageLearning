@@ -456,7 +456,14 @@ describe('首頁：只列現在主要的語言，其他的收起來', () => {
     renderWith(s, <Home />);
     await screen.findByRole('heading', { name: /^今天：/ });
   }
-  const names = (rows: Iterable<Element>) => Array.from(rows).map((row) => row.querySelector('.lang-link')?.textContent?.replace(/›|舊頁面/g, '').trim());
+  /** 每一列的語言名字：後面的標籤（舊頁面、行前八天）和箭頭不算。 */
+  const names = (rows: Iterable<Element>) =>
+    Array.from(rows).map((row) => {
+      const link = row.querySelector('.lang-link')?.cloneNode(true) as HTMLElement | undefined;
+      link?.querySelectorAll('.pill').forEach((pill) => pill.remove());
+      return link?.textContent?.replace(/›/g, '').trim();
+    });
+  const TRIP = `${import.meta.env.BASE_URL}trip/ja/index.html`;
   const mainRows = () => document.querySelectorAll('.list > .lang-row');
   const otherRows = () => document.querySelectorAll('.other-langs .lang-row');
 
@@ -469,6 +476,10 @@ describe('首頁：只列現在主要的語言，其他的收起來', () => {
     const fold = document.querySelector('.other-langs') as HTMLDetailsElement;
     expect(fold.open).toBe(false);
     expect(fold.querySelector('summary')?.textContent).toBe('其他語言英文、日文、西文');
+    // 收起來的日文那一列照樣連到站裡的行前八天，在同一個視窗開。
+    const trip = fold.querySelector('a[aria-label="日文，開行前八天"]');
+    expect(trip?.getAttribute('href')).toBe(TRIP);
+    expect(trip?.hasAttribute('target')).toBe(false);
   });
 
   it('收起來的語言一樣可以記「今天碰過」，西文也還在', async () => {
@@ -485,6 +496,10 @@ describe('首頁：只列現在主要的語言，其他的收起來', () => {
     await home(s);
     expect(names(mainRows())).toEqual(['日文']);
     expect(names(otherRows())).toEqual(['德文', '法文', '英文', '西文']);
+    // 今天那張卡和日文那一列都開行前八天；法文和德文在收起來的那一組裡，照樣連到語言首頁。
+    expect(screen.getByRole('link', { name: '開行前八天' }).getAttribute('href')).toBe(TRIP);
+    expect((mainRows()[0] as Element).querySelector('.lang-link')?.getAttribute('href')).toBe(TRIP);
+    expect(Array.from(otherRows()).slice(0, 2).map((row) => row.querySelector('.lang-link')?.getAttribute('href'))).toEqual(['#/de', '#/fr']);
   });
 
   it('五個語言都排到了：沒有「其他語言」那一行', async () => {

@@ -315,6 +315,7 @@ describe('硬規則', () => {
     }
   });
 
+  // src/ 底下的程式在這裡擋；站裡獨立的靜態頁（public/ 底下）由 scripts/site-pages.test.ts 擋同一件事。
   it('執行期的程式不用 regex 的 lookbehind：舊一點的 iPhone（iOS 16.4 之前）不認得，整個站會載不起來', () => {
     for (const file of FILES) expect(strip(read(file)), file).not.toMatch(/\(\?<[=!]/);
   });

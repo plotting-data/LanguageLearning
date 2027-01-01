@@ -35,6 +35,30 @@ export const LANGS: readonly { id: LangId; name: string }[] = [
   { id: 'es', name: '西文' },
 ];
 
+/** 站裡的一頁獨立靜態頁：放在 public/ 底下，不是語言包，也不經過 src/ 的程式。 */
+export interface SitePage {
+  /** 相對於站的根（BASE_URL）的路徑，寫到檔名。 */
+  path: string;
+  /** 首頁上怎麼叫它：按鈕是「開＿＿」，那一列的標籤也是它。 */
+  label: string;
+}
+
+/**
+ * 站裡有一頁獨立靜態頁的語言（docs/ARCHITECTURE.md 第 19 節）。
+ * 還沒有語言包的時候，首頁今天那顆按鈕和「這週」那一列在同一個視窗開它，優先於使用者貼的舊頁面網址。
+ *
+ * 日文：出發前練的「雪場行前八天」。日文語言包登記之後，首頁那天的按鈕走語言包
+ * （services/today.ts 的先後本來就是語言包在前）；這一頁改從日文首頁進，除非使用者同意收掉。
+ * 這一筆和 public/trip/ja/ 要嘛都在、要嘛都不在：只留一邊，scripts/site-pages.test.ts 會失敗。
+ */
+export const SITE_PAGES: Readonly<Partial<Record<LangId, SitePage>>> = {
+  ja: { path: 'trip/ja/index.html', label: '行前八天' },
+};
+
+export function sitePageOf(lang: LangId): SitePage | undefined {
+  return SITE_PAGES[lang];
+}
+
 export function langName(lang: LangId): string {
   return LANGS.find((l) => l.id === lang)?.name ?? lang;
 }

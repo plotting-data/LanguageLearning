@@ -210,40 +210,72 @@ describe('設定：首頁', () => {
     await waitFor(async () => expect((await services.storage.getSettings()).anchor).toBe('睡前刷牙之後做三步'));
   });
 
-  it('舊頁面的網址：還沒有語言包的三個語言各一格；https 開頭才存', async () => {
+  it('舊頁面的網址：還在舊頁面練的語言各一格（英文、西文）；https 開頭才存', async () => {
     const services = makeServices();
     await shown(services);
-    const labels = ['英文的舊頁面', '日文的舊頁面', '西文的舊頁面'];
+    const labels = ['英文的舊頁面', '西文的舊頁面'];
     for (const label of labels) expect(screen.getByLabelText(label)).toBeTruthy();
     expect(screen.queryByLabelText('德文的舊頁面')).toBeNull();
 
     fireEvent.change(screen.getByLabelText('英文的舊頁面'), { target: { value: ' https://example.com/en ' } });
     await waitFor(async () => expect((await services.storage.getSettings()).oldPages).toEqual({ en: 'https://example.com/en' }));
 
-    fireEvent.change(screen.getByLabelText('日文的舊頁面'), { target: { value: 'javascript:alert(1)' } });
+    fireEvent.change(screen.getByLabelText('西文的舊頁面'), { target: { value: 'javascript:alert(1)' } });
     expect(await screen.findByText(/網址要以 https:\/\/ 開頭/)).toBeTruthy();
     // 不合格的沒有存，但打的字留在格子裡讓人改。
-    expect((screen.getByLabelText('日文的舊頁面') as HTMLInputElement).value).toBe('javascript:alert(1)');
-    expect(screen.getByLabelText('日文的舊頁面').getAttribute('aria-invalid')).toBe('true');
-    fireEvent.change(screen.getByLabelText('日文的舊頁面'), { target: { value: 'http://example.com/ja' } });
+    expect((screen.getByLabelText('西文的舊頁面') as HTMLInputElement).value).toBe('javascript:alert(1)');
+    expect(screen.getByLabelText('西文的舊頁面').getAttribute('aria-invalid')).toBe('true');
+    fireEvent.change(screen.getByLabelText('西文的舊頁面'), { target: { value: 'http://example.com/es' } });
     expect((await services.storage.getSettings()).oldPages).toEqual({ en: 'https://example.com/en' });
 
     // 改對了：存起來，錯誤訊息消失。
-    fireEvent.change(screen.getByLabelText('日文的舊頁面'), { target: { value: 'https://example.com/ja' } });
+    fireEvent.change(screen.getByLabelText('西文的舊頁面'), { target: { value: 'https://example.com/es' } });
     await waitFor(async () =>
-      expect((await services.storage.getSettings()).oldPages).toEqual({ en: 'https://example.com/en', ja: 'https://example.com/ja' }),
+      expect((await services.storage.getSettings()).oldPages).toEqual({ en: 'https://example.com/en', es: 'https://example.com/es' }),
     );
     expect(screen.queryByText(/網址要以 https:\/\/ 開頭/)).toBeNull();
-    expect(screen.getByLabelText('日文的舊頁面').getAttribute('aria-invalid')).toBe('false');
+    expect(screen.getByLabelText('西文的舊頁面').getAttribute('aria-invalid')).toBe('false');
   });
 
   it('把網址清空就是拿掉；其他語言的不動', async () => {
     const services = makeServices();
+    await services.storage.patchSettings({ oldPages: { en: 'https://example.com/en', es: 'https://example.com/es' } });
+    await shown(services);
+    expect((screen.getByLabelText('西文的舊頁面') as HTMLInputElement).value).toBe('https://example.com/es');
+    fireEvent.change(screen.getByLabelText('英文的舊頁面'), { target: { value: '' } });
+    await waitFor(async () => expect((await services.storage.getSettings()).oldPages).toEqual({ es: 'https://example.com/es' }));
+  });
+
+  // 日文在站裡有一頁「行前八天」（docs/ARCHITECTURE.md 第 19 節）：首頁開的是它，貼網址用不到。
+  it('日文沒有舊頁面那一格，只有一行說明', async () => {
+    const services = makeServices();
+    await shown(services);
+    expect(screen.queryByLabelText('日文的舊頁面')).toBeNull();
+    expect(document.querySelector('[name="old-ja"]')).toBeNull();
+    const note = screen.getByText(/日文不用貼/);
+    expect(note.textContent).toBe('日文不用貼：首頁直接開站裡的「行前八天」。');
+    expect(screen.queryByRole('link', { name: '日文的舊頁面' })).toBeNull();
+  });
+
+  it('之前存的日文網址不動：說明裡多一個連結開得到，改別的格子也不會把它弄掉', async () => {
+    const services = makeServices();
     await services.storage.patchSettings({ oldPages: { en: 'https://example.com/en', ja: 'https://example.com/ja' } });
     await shown(services);
-    expect((screen.getByLabelText('日文的舊頁面') as HTMLInputElement).value).toBe('https://example.com/ja');
+    expect(screen.queryByLabelText('日文的舊頁面')).toBeNull();
+    expect(screen.getByText(/日文不用貼/).textContent).toBe('日文不用貼：首頁直接開站裡的「行前八天」。之前貼的網址還留著，從這裡開：日文的舊頁面');
+    // 貼的舊頁面是別的站，照舊開新分頁。
+    const old = screen.getByRole('link', { name: '日文的舊頁面' });
+    expect(old.getAttribute('href')).toBe('https://example.com/ja');
+    expect(old.getAttribute('target')).toBe('_blank');
+    expect(old.getAttribute('rel')).toBe('noopener noreferrer');
+    expect((await services.storage.getSettings()).oldPages).toEqual({ en: 'https://example.com/en', ja: 'https://example.com/ja' });
+
     fireEvent.change(screen.getByLabelText('英文的舊頁面'), { target: { value: '' } });
     await waitFor(async () => expect((await services.storage.getSettings()).oldPages).toEqual({ ja: 'https://example.com/ja' }));
+    fireEvent.change(screen.getByLabelText('西文的舊頁面'), { target: { value: 'https://example.com/es' } });
+    await waitFor(async () =>
+      expect((await services.storage.getSettings()).oldPages).toEqual({ ja: 'https://example.com/ja', es: 'https://example.com/es' }),
+    );
   });
 });
 

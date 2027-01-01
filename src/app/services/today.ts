@@ -5,7 +5,7 @@ import { pathPlan, type PathPlan } from '../../core/path';
 import { countSeenSince, pickToday, seenDays, type TextLog, type TodayText } from '../../core/reading';
 import { isScheduleUnset, scheduledLangs, suggestFor, type Schedule, type Suggestion } from '../../core/schedule';
 import type { Day, LangId } from '../../core/types';
-import { LANGS, hasLangPack, langName } from '../../packs/registry';
+import { LANGS, hasLangPack, langName, sitePageOf, type SitePage } from '../../packs/registry';
 import type { StorageAdapter } from '../../storage/adapter';
 import type { ContentService, LoadedPack } from './content';
 import { loadTextLogs } from './reading';
@@ -29,7 +29,9 @@ export interface LangRow {
   hasPack: boolean;
   /** 幾天沒碰：0 是今天碰過；沒有任何紀錄就沒有。 */
   daysSince: number | undefined;
-  /** 舊頁面的網址。有語言包、或還沒貼，就沒有。 */
+  /** 站裡的一頁獨立靜態頁（日文的行前八天）。有語言包就沒有。 */
+  sitePage: SitePage | undefined;
+  /** 舊頁面的網址。有語言包、有站內的頁面、或還沒貼，就沒有。 */
   oldPage: string | undefined;
   /**
    * 現在主要在練的：週表上排到的語言（有彈性日就加上彈性日做的那個）。
@@ -53,7 +55,9 @@ export interface HomeModel {
   hasPack: boolean;
   /** 今天已經做完一輪今天的複習（今天這個語言）。 */
   reviewedToday: boolean;
-  /** 今天這個語言沒有語言包時：舊頁面的網址（還沒貼就沒有）。 */
+  /** 今天這個語言沒有語言包、但站裡有一頁可以開：那一頁。 */
+  sitePage: SitePage | undefined;
+  /** 今天這個語言沒有語言包、站裡也沒有它的頁面時：舊頁面的網址（還沒貼就沒有）。 */
   oldPage: string | undefined;
   week: WeekCell[];
   /** 這週聽讀了幾篇。 */
@@ -72,6 +76,24 @@ export interface HomeModel {
 export function safeOldPage(url: string | undefined): string | undefined {
   const trimmed = (url ?? '').trim();
   return /^https:\/\/\S+$/i.test(trimmed) ? trimmed : undefined;
+}
+
+/**
+ * 一個語言在首頁開什麼，先後是：語言包 → 站裡的獨立頁面 → 使用者貼的舊頁面網址。
+ * 這裡回的是後面兩樣：有語言包就都沒有；站裡有它的頁面就開那一頁，不看貼的網址（網址留在設定裡，不刪）。
+ *
+ * 語言包在前，所以日文語言包登記之後，首頁那天的按鈕自動改走語言包，登記表裡「行前八天」那一筆不用動。
+ * 查語言包和站內頁面的兩個函式可以換掉，是給測試用的。
+ */
+export function outsidePack(
+  lang: LangId,
+  oldPages: Partial<Record<LangId, string>>,
+  hasPack: (lang: LangId) => boolean = hasLangPack,
+  pageOf: (lang: LangId) => SitePage | undefined = sitePageOf,
+): Pick<LangRow, 'sitePage' | 'oldPage'> {
+  if (hasPack(lang)) return { sitePage: undefined, oldPage: undefined };
+  const sitePage = pageOf(lang);
+  return { sitePage, oldPage: sitePage ? undefined : safeOldPage(oldPages[lang]) };
 }
 
 /** 這一天有沒有做完一輪今天的複習。舊頁面匯入的回合不算。 */
@@ -127,7 +149,7 @@ export async function loadHome(deps: { storage: StorageAdapter; clock: Clock }):
       name,
       hasPack: packed,
       daysSince: lastDay === undefined ? undefined : Math.max(0, diffDays(lastDay, today)),
-      oldPage: packed ? undefined : safeOldPage(settings.oldPages[id]),
+      ...outsidePack(id, settings.oldPages),
       main: mainLangs.has(id),
     };
   });
@@ -138,7 +160,7 @@ export async function loadHome(deps: { storage: StorageAdapter; clock: Clock }):
     name: langName(suggestion.lang),
     hasPack,
     reviewedToday: hasPack ? await reviewedOn(storage, suggestion.lang, today) : false,
-    oldPage: hasPack ? undefined : safeOldPage(settings.oldPages[suggestion.lang]),
+    ...outsidePack(suggestion.lang, settings.oldPages),
     week: week.map((day) => ({ day, active: activeDays.has(day), today: day === today })),
     weekTexts,
     weakToKnown,
