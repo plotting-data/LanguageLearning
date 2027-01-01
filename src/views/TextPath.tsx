@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { TextLine } from '../content/schema/shared';
 import type { PathStage } from '../core/reading';
-import { IntroLines, LineRow, Retell, Roleplay, canRoleplay, useStopWhenRemoved, type ReaderCore } from './TextReader';
+import { IntroLines, LineRow, Retell, Roleplay, canRoleplay, lineVoice, playLines, speakLine, useStopWhenRemoved, type ReaderCore } from './TextReader';
 import { STEP_TITLE, outHint, pathSteps, safeOutUrl, sayLineOf, spokenText, type PathStep } from './textpath.logic';
 import './views.css';
 
@@ -19,6 +19,11 @@ export interface TextPathProps extends ReaderCore {
   stage: PathStage;
   /** 要不要開口（你來說、重述）。聽和讀為主的語言給 false。沒給就是要。 */
   produce?: boolean | undefined;
+  /**
+   * 聽完說大意用哪個語言說：給這個語言的名字（英文），就是用它說。沒給是用中文說。
+   * 語言包開了才會給（英文）：自己用那個語言說一次再聽，學到的比只聽多（docs/ARCHITECTURE.md 23.5）。
+   */
+  gistIn?: string | undefined;
   /** 這一次的小步驟都走完了。 */
   onDone(): void;
 }
@@ -34,10 +39,7 @@ function ListenStep({ props, again, nextLabel, onNext }: { props: ReaderCore; ag
 
   const play = () => {
     setStarted(true);
-    props.onPlayAll(
-      lines.map(spokenText),
-      { line: setPlaying, done: () => setPlaying(null) },
-    );
+    playLines(props, lines, { line: setPlaying, done: () => setPlaying(null) });
   };
   const stop = () => {
     props.onStop();
@@ -82,9 +84,10 @@ function ListenStep({ props, again, nextLabel, onNext }: { props: ReaderCore; ag
             onReveal={() => setRevealed(new Set([...revealed, index]))}
             onPlay={() => {
               setPlaying(null);
-              props.onSpeak(spokenText(line));
+              speakLine(props, line);
             }}
             gloss={props.gloss}
+            glossless={props.glossless}
           />
         ))}
       </ol>
@@ -146,8 +149,9 @@ function ReadStep({ props, note, nextLabel, onNext }: { props: ReaderCore; note:
             selected={selected?.line === index ? selected.token : null}
             onSelect={(token) => setSelected(token === null ? null : { line: index, token })}
             onReveal={() => undefined}
-            onPlay={() => props.onSpeak(spokenText(line))}
+            onPlay={() => speakLine(props, line)}
             gloss={props.gloss}
+            glossless={props.glossless}
             onLookup={props.onLookup}
             onSay={props.onSpeak}
           />
@@ -194,7 +198,7 @@ export function TextPath(props: TextPathProps) {
       {step === 'listen' && <ListenStep key="listen" props={props} again={false} nextLabel={last ? '聽完了' : '下一步'} onNext={next} />}
       {step === 'gist' && (
         <>
-          <p class="view-note">先不看字，用中文說說看：這一篇在講什麼？說不完整沒關係，說了再看原文。</p>
+          <p class="view-note">先不看字，用{props.gistIn ?? '中文'}說說看：這一篇在講什麼？說不完整沒關係，說了再看原文。</p>
           <div class="row">
             <button type="button" class="btn pri wide" onClick={next}>
               說了，看原文
@@ -203,7 +207,13 @@ export function TextPath(props: TextPathProps) {
         </>
       )}
       {step === 'read' && (
-        <ReadStep key="read" props={props} note="看著字讀一遍。不懂的字點一下看註解；每一行可以再聽一次。" nextLabel="讀完了，再聽一遍" onNext={next} />
+        <ReadStep
+          key="read"
+          props={props}
+          note={props.glossless === true ? '看著字讀一遍。點一行看它的中文和說明；每一行可以再聽一次。' : '看著字讀一遍。不懂的字點一下看註解；每一行可以再聽一次。'}
+          nextLabel="讀完了，再聽一遍"
+          onNext={next}
+        />
       )}
       {step === 'check' && (
         <ReadStep key="check" props={props} note="打開原文對照：剛剛哪裡沒聽出來？不懂的字點一下；每一行可以再聽一次。" nextLabel="對照完了" onNext={next} />
@@ -228,17 +238,23 @@ export function TextPath(props: TextPathProps) {
 
 export interface SayStepProps {
   lang: string;
-  text: { lines: readonly TextLine[]; say?: { line: number; hint?: string | undefined } | undefined };
-  /** 念這一句。要在點擊的同步呼叫裡叫。 */
-  onSpeak(text: string): void;
+  text: { lines: readonly TextLine[]; say?: { line: number; hint?: string | undefined } | undefined; role?: string | undefined };
+  /** 念這一句。要在點擊的同步呼叫裡叫。voice 是對話裡第幾個說話者（只有 cast 開著時才會給）。 */
+  onSpeak(text: string, voice?: number): void;
+  /** 這個語言的對話每個人一個聲音：念那一句時多帶是第幾個說話者。 */
+  cast?: boolean | undefined;
   /** 說了。 */
   onDone(): void;
 }
 
 /** 拿今天那一篇的一句，換成自己的事說出來。站不錄音、不批改。 */
-export function SayStep({ lang, text, onSpeak, onDone }: SayStepProps) {
+export function SayStep({ lang, text, onSpeak, onDone, cast }: SayStepProps) {
   const { index, hint } = sayLineOf(text);
   const line = text.lines[index] as TextLine;
+  const listen = () => {
+    if (cast === true) onSpeak(spokenText(line), lineVoice({ cast, text }, line));
+    else onSpeak(spokenText(line));
+  };
   return (
     <div class="stack">
       <p class="view-note">拿今天這一篇的一句，換成你自己的事，說出來。說一句就好，站不批改。</p>
@@ -249,7 +265,7 @@ export function SayStep({ lang, text, onSpeak, onDone }: SayStepProps) {
         <p class="tzh">{line.zh}</p>
         {hint !== undefined && <p class="view-note">提示：{hint}</p>}
         <div class="row">
-          <button type="button" class="btn" onClick={() => onSpeak(spokenText(line))}>
+          <button type="button" class="btn" onClick={listen}>
             ▶ 聽這一句
           </button>
         </div>

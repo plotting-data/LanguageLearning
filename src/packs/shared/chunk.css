@@ -1,0 +1,82 @@
+/* 說出口。
+   和「聽懂」同一個做法：上面一塊固定高度，下面兩排的位置不會跟著跳。
+   還沒看答案是情境，看了是示範（對方那一句、示範、中文、直白的說法、這一塊的意思、說明）。
+   高度不看內容，不是最小高度：比它長就在這一塊裡面捲，按鈕照樣不動。
+
+   高度看螢幕：示範那一面的東西多（最多六段），264px 在 375 寬的手機上有將近四分之一的題放不下
+   （2027-01-02 在瀏覽器量的，最長的要 348px）。所以螢幕夠高就把這一塊撐大，最多 360px；
+   同一台手機上每一題還是一樣高。300px 是這一頁其他固定的東西加起來的高度：
+   上面的標題和那一行字、下面兩排按鈕、看答案之後的「再念一次」、頁面上下的留白。
+   svh 是瀏覽器的工具列都在時的高度，捲動時不會變。不認得 svh 的舊瀏覽器用第一行的 264px。 */
+
+.chunk-stage {
+  height: 264px;
+  height: clamp(264px, calc(100svh - 300px), 360px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 放得下時上下置中；放不下時從最上面開始排，才捲得到第一行。 */
+.chunk-stage > * {
+  margin-block: auto;
+}
+
+.chunk-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 情境是一兩句中文，比單字題的題目長，所以字小一點、靠左。 */
+.chunk-cue {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.chunk-wait {
+  color: var(--ink2);
+  font-size: 15px;
+}
+
+.chunk-answer {
+  font-family: var(--serif);
+  font-weight: 400;
+}
+
+/* 要練的那一塊：加粗，再加一條底線，深色模式和小字也分得出來。 */
+.chunk-answer strong {
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--acc);
+}
+
+.chunk-zh {
+  font-size: 16px;
+}
+
+/* 只管這個練習裡的：樣式是全站共用的，別的練習的備註不受影響。 */
+.chunk .chunk-heard span,
+.chunk .drill-note span[lang] {
+  font-family: var(--serif);
+}
+
+/* 兩排一樣高：有按鈕、沒按鈕、只有一行字，位置都不變。 */
+.chunk-row {
+  min-height: var(--tap);
+}
+
+.chunk-gap {
+  flex: 1;
+  min-height: var(--tap);
+}
+
+.chunk-criterion {
+  flex: 1;
+  text-align: center;
+  color: var(--ink2);
+  font-size: 14px;
+}

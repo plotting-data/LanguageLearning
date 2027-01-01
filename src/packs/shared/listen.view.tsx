@@ -21,6 +21,8 @@ import './listen.css';
 export interface ListenViewOptions extends ListenOptions {
   /** 這個語言的代碼（fr、ja…），標在那一句上，瀏覽器才知道怎麼斷字、選字型。 */
   lang: string;
+  /** 語言首頁把這個練習依哪些條件分組列出（例如 sets：照類型）。沒寫就只列「全部」。 */
+  browseBy?: readonly string[];
 }
 
 function makeView(lang: string, label: string) {
@@ -94,5 +96,7 @@ function makeView(lang: string, label: string) {
 
 /** 一個語言的「聽懂」練習。語言包給 id、名字和語言代碼，其他都共用。 */
 export function listenDrill(options: ListenViewOptions): Drill<Phrase, ListenPayload, ListenResponse> {
-  return { ...listenLogic(options), render: makeView(options.lang, options.label) };
+  const drill: Drill<Phrase, ListenPayload, ListenResponse> = { ...listenLogic(options), render: makeView(options.lang, options.label) };
+  if (options.browseBy !== undefined) drill.browseBy = options.browseBy;
+  return drill;
 }

@@ -28,10 +28,12 @@ describe('首頁開什麼：語言包、站內的頁面、貼的舊頁面', () =
     expect(outsidePack('ja', { ja: 'javascript:alert(1)' }, no, none)).toEqual({ sitePage: undefined, oldPage: undefined });
   });
 
-  it('照現在的登記：德文走語言包，日文開行前八天，英文看貼的網址', () => {
-    const pasted = { de: 'https://example.com/de', ja: 'https://example.com/ja', en: 'https://example.com/en' };
+  it('照現在的登記：德文、英文走語言包，日文開行前八天，西文看貼的網址', () => {
+    const pasted = { de: 'https://example.com/de', ja: 'https://example.com/ja', en: 'https://example.com/en', es: 'https://example.com/es' };
     expect(outsidePack('de', pasted)).toEqual({ sitePage: undefined, oldPage: undefined });
     expect(outsidePack('ja', pasted)).toEqual({ sitePage: TRIP, oldPage: undefined });
-    expect(outsidePack('en', pasted)).toEqual({ sitePage: undefined, oldPage: 'https://example.com/en' });
+    // 英文有語言包了：之前貼的舊頁面網址留在設定裡，但首頁不拿來開。
+    expect(outsidePack('en', pasted)).toEqual({ sitePage: undefined, oldPage: undefined });
+    expect(outsidePack('es', pasted)).toEqual({ sitePage: undefined, oldPage: 'https://example.com/es' });
   });
 });

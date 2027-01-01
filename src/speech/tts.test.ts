@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FRENCH_VOICES, GERMAN_VOICES, createMockSpeech } from './mock';
-import { ROBOTIC_VOICES, createTts, guessVoice, isRoboticVoice, sameLocale, voiceGrade, voicesFor, type VoiceInfo } from './tts';
+import { ROBOTIC_VOICES, castVoices, createTts, guessVoice, isRoboticVoice, sameLocale, voiceGrade, voicesFor, type VoiceInfo } from './tts';
 
 const DE = { locale: 'de-DE', rate: 1 };
 const HINTS = { locale: 'de-DE', prefer: ['Anna', 'Petra', 'Helena'], avoid: ['Markus', 'Eddy', 'Grandpa'] };
@@ -414,5 +414,128 @@ describe('createTts', () => {
     off();
     mock.setVoices(GERMAN_VOICES, true);
     expect(onVoices).not.toHaveBeenCalled();
+  });
+});
+
+describe('castVoices：對話裡每個說話者一個聲音', () => {
+  const list = (names: [string, string][]) => voicesFor(names.map(([n, l]) => info(n, l)), 'en-GB');
+  const named = (voices: VoiceInfo[], name: string) => voices.find((v) => v.name === name);
+  const names = (voices: VoiceInfo[]) => voices.map((v) => v.name);
+  const CAST = ['Samantha', 'Daniel', 'Karen'];
+  // 蘋果裝置的英文清單照字母排：Albert、Eddy 不是人聲。
+  const APPLE: [string, string][] = [
+    ['Albert', 'en-US'],
+    ['Daniel', 'en-GB'],
+    ['Eddy (English (UK))', 'en-GB'],
+    ['Karen', 'en-AU'],
+    ['Moira', 'en-IE'],
+    ['Samantha', 'en-US'],
+  ];
+
+  it('第 0 個是主要的聲音；其他人照名單的順序挑別的人聲', () => {
+    const voices = list(APPLE);
+    expect(names(castVoices(voices, named(voices, 'Daniel'), CAST, 3))).toEqual(['Daniel', 'Samantha', 'Karen']);
+    // 主要的聲音換成 Samantha：名單上的下一個是 Daniel。
+    expect(names(castVoices(voices, named(voices, 'Samantha'), CAST, 3))).toEqual(['Samantha', 'Daniel', 'Karen']);
+  });
+
+  it('名單上沒有的人聲排在後面，照清單的順序；機械聲不挑', () => {
+    const voices = list(APPLE);
+    expect(names(castVoices(voices, named(voices, 'Daniel'), ['Serena'], 4))).toEqual(['Daniel', 'Karen', 'Moira', 'Samantha']);
+    expect(names(castVoices(voices, named(voices, 'Daniel'), CAST, 4))).toEqual(['Daniel', 'Samantha', 'Karen', 'Moira']);
+  });
+
+  it('同一個人的另一個版本不算第二個聲音；下載的高品質版本先挑', () => {
+    const voices = list([
+      ['Daniel', 'en-GB'],
+      ['Daniel (Enhanced)', 'en-GB'],
+      ['Samantha', 'en-US'],
+      ['Samantha（優化音質）', 'en-US'],
+    ]);
+    expect(names(castVoices(voices, named(voices, 'Daniel'), CAST, 2))).toEqual(['Daniel', 'Samantha（優化音質）']);
+    // 只有兩個人：第三個說話者輪回主要的聲音，不會拿同一個人的另一個版本來充數。
+    expect(names(castVoices(voices, named(voices, 'Daniel (Enhanced)'), CAST, 3))).toEqual(['Daniel (Enhanced)', 'Samantha（優化音質）', 'Daniel (Enhanced)']);
+  });
+
+  it('人聲不夠分就輪著用；只有主要的那一個時，每個人都是它', () => {
+    const two = list([['Daniel', 'en-GB'], ['Samantha', 'en-US'], ['Albert', 'en-US']]);
+    expect(names(castVoices(two, named(two, 'Daniel'), CAST, 4))).toEqual(['Daniel', 'Samantha', 'Daniel', 'Samantha']);
+    const one = list([['Daniel', 'en-GB'], ['Eddy (English (UK))', 'en-GB'], ['Albert', 'en-US']]);
+    expect(names(castVoices(one, named(one, 'Daniel'), CAST, 3))).toEqual(['Daniel', 'Daniel', 'Daniel']);
+  });
+
+  it('使用者自己選了機械聲當主要的：其他人還是人聲', () => {
+    const voices = list(APPLE);
+    expect(names(castVoices(voices, named(voices, 'Eddy (English (UK))'), CAST, 2))).toEqual(['Eddy (English (UK))', 'Samantha']);
+  });
+
+  it('沒有主要的聲音（清單還沒來、或這個語言沒有聲音）：空的', () => {
+    expect(castVoices([], undefined, CAST, 2)).toEqual([]);
+    expect(castVoices(list(APPLE), undefined, CAST, 2)).toEqual([]);
+    expect(castVoices(list(APPLE), named(list(APPLE), 'Daniel'), CAST, 0)).toEqual([]);
+  });
+});
+
+describe('createTts：對話裡其他說話者的聲音', () => {
+  const ENGLISH = [
+    { name: 'Albert', lang: 'en-US' },
+    { name: 'Daniel', lang: 'en-GB' },
+    { name: 'Eddy (English (UK))', lang: 'en-GB' },
+    { name: 'Karen', lang: 'en-AU' },
+    { name: 'Samantha', lang: 'en-US' },
+  ];
+  const EN = { locale: 'en-GB', rate: 1, hints: { prefer: ['Daniel'] } };
+  const CAST = ['Samantha', 'Karen'];
+
+  it('slot 是第幾個說話者：第 1 個起用別的人聲；第 0 個、或沒給，是主要的聲音', () => {
+    const mock = createMockSpeech(ENGLISH);
+    const tts = createTts(mock.env);
+    tts.speakNow('one', { ...EN, cast: CAST });
+    tts.speakNow('two', { ...EN, cast: CAST, slot: 0 });
+    tts.speakNow('three', { ...EN, cast: CAST, slot: 1 });
+    tts.speakNow('four', { ...EN, cast: CAST, slot: 2 });
+    expect(mock.spoken.map((u) => u.voice)).toEqual(['Daniel', 'Daniel', 'Samantha', 'Karen']);
+    // 每一句的語言都是語言包的那一個：換的只是聲音。
+    expect(new Set(mock.spoken.map((u) => u.lang))).toEqual(new Set(['en-GB']));
+  });
+
+  it('沒有給 cast：slot 不看，每一句都是主要的聲音（德文、法文就是這樣）', () => {
+    const mock = createMockSpeech(ENGLISH);
+    const tts = createTts(mock.env);
+    tts.speakNow('one', { ...EN, slot: 1 });
+    tts.speakNow('two', { ...EN, slot: 2 });
+    expect(mock.spoken.map((u) => u.voice)).toEqual(['Daniel', 'Daniel']);
+  });
+
+  it('使用者自己選的聲音是主要的：其他人讓開，不會和它同一個', () => {
+    const mock = createMockSpeech(ENGLISH);
+    const tts = createTts(mock.env);
+    tts.speakNow('one', { ...EN, voiceUri: 'uri:Samantha', cast: CAST });
+    tts.speakNow('two', { ...EN, voiceUri: 'uri:Samantha', cast: CAST, slot: 1 });
+    expect(mock.spoken.map((u) => u.voice)).toEqual(['Samantha', 'Karen']);
+  });
+
+  it('連播（enqueue）也照 slot 換聲音', () => {
+    const mock = createMockSpeech(ENGLISH);
+    const tts = createTts(mock.env);
+    tts.speakNow('one', { ...EN, cast: CAST, slot: 1 });
+    tts.enqueue('two', { ...EN, cast: CAST });
+    tts.enqueue('three', { ...EN, cast: CAST, slot: 1 });
+    expect(mock.spoken.map((u) => u.voice)).toEqual(['Samantha', 'Daniel', 'Samantha']);
+  });
+
+  it('這個語言只有一個人聲：每個說話者都是它，不會落到機械聲', () => {
+    const mock = createMockSpeech([{ name: 'Daniel', lang: 'en-GB' }, { name: 'Eddy (English (UK))', lang: 'en-GB' }, { name: 'Albert', lang: 'en-US' }]);
+    const tts = createTts(mock.env);
+    tts.speakNow('one', { ...EN, cast: CAST, slot: 1 });
+    tts.speakNow('two', { ...EN, cast: CAST, slot: 2 });
+    expect(mock.spoken.map((u) => u.voice)).toEqual(['Daniel', 'Daniel']);
+  });
+
+  it('voice 清單還沒載入：照念，讓瀏覽器依語言自己挑', () => {
+    const mock = createMockSpeech([]);
+    const tts = createTts(mock.env);
+    expect(tts.speakNow('one', { ...EN, cast: CAST, slot: 1 })).toBe('spoken');
+    expect(mock.spoken).toEqual([{ text: 'one', lang: 'en-GB', rate: 1, voice: null }]);
   });
 });

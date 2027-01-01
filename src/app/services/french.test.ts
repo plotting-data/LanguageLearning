@@ -40,7 +40,7 @@ describe('語言的登記', () => {
     expect(hasLangPack('fr')).toBe(true);
     expect(langName('fr')).toBe('法文');
     expect(LANGS.map((l) => l.id)).toEqual(['de', 'fr', 'en', 'ja', 'es']);
-    expect(AVAILABLE_LANGS.map((l) => l.id)).toEqual(['de', 'fr']);
+    expect(AVAILABLE_LANGS.map((l) => l.id)).toEqual(['de', 'fr', 'en']);
     const pack = await loadLangPack('fr');
     expect(pack).toMatchObject({ id: 'fr', name: '法文', mainMode: 'listen', coverage: false, glossRules: { split: true } });
     expect(pack.drills.map((d) => d.id)).toEqual(['fr.listen']);
@@ -269,7 +269,7 @@ describe('首頁要的資料：語言那一排', () => {
     expect(home.rows.map((row) => [row.lang, row.hasPack])).toEqual([
       ['de', true],
       ['fr', true],
-      ['en', false],
+      ['en', true],
       ['ja', false],
       ['es', false],
     ]);

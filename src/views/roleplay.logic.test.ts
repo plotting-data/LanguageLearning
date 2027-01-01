@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advanceRole, defaultRole, nextMine, speakersOf, startRole, type RoleLine } from './roleplay.logic';
+import { advanceRole, defaultRole, nextMine, speakersOf, startRole, voiceSlots, type RoleLine } from './roleplay.logic';
 
 const line = (speaker?: string): RoleLine => (speaker === undefined ? {} : { speaker });
 // 旁白、A、B、A、A、B、旁白
@@ -61,5 +61,24 @@ describe('「你來說」的流程', () => {
       }
       expect(seen, me).toEqual(LINES.map((_, i) => i));
     }
+  });
+});
+
+describe('對話裡每個說話者用第幾個聲音', () => {
+  it('使用者當的那個人是第 0 個（主要的聲音），其他人照出現的順序', () => {
+    expect([...voiceSlots(LINES, 'B')]).toEqual([['B', 0], ['A', 1]]);
+    expect([...voiceSlots(LINES, 'A')]).toEqual([['A', 0], ['B', 1]]);
+    expect([...voiceSlots([line('C'), line('A'), line('B')], 'B')]).toEqual([['B', 0], ['C', 1], ['A', 2]]);
+  });
+
+  it('沒有指定、或指定的人不在對話裡：全部照出現的順序', () => {
+    expect([...voiceSlots(LINES)]).toEqual([['A', 0], ['B', 1]]);
+    expect([...voiceSlots(LINES, 'Z')]).toEqual([['A', 0], ['B', 1]]);
+  });
+
+  it('旁白不在裡面；沒有說話者就是空的', () => {
+    // LINES 有七行，其中兩行是旁白：表裡只有兩個說話者。
+    expect([...voiceSlots(LINES, 'A').keys()]).toEqual(['A', 'B']);
+    expect(voiceSlots([line(), line()]).size).toBe(0);
   });
 });

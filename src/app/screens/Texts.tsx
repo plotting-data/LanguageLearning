@@ -50,9 +50,22 @@ export function TextsScreen({ lang }: { lang: LangId }) {
   }, [coverage]);
   if (loaded.status !== 'ready') return <ViewPending lang={lang} title={LIST_TITLE} state={loaded} />;
   const { pack, texts } = loaded.value;
+  // 照類型分組只給「每一篇都標了類型」的語言（英文）。labels.sets 在德文是動詞的分組名：
+  // 哪天有一篇德文的文章剛好標了同名的 sets，清單的分法也不會因此變。課堂的對話自己一組，不算在內。
+  const sets = pack.meta.labels.sets;
+  const own = texts.filter((text) => !hasPrivatePrefix(text.id));
+  const kinds = sets !== undefined && own.length > 0 && own.every((text) => text.sets?.[0] !== undefined && text.sets[0] in sets) ? sets : undefined;
   return (
     <ViewShell lang={lang} title={LIST_TITLE} langName={pack.def.name}>
-      <TextList texts={texts} hrefFor={(id) => hashFor([lang, 'text', id])} coverage={badges} isClass={hasPrivatePrefix} thisWeek={pack.lead[0]} />
+      <TextList
+        texts={texts}
+        hrefFor={(id) => hashFor([lang, 'text', id])}
+        coverage={badges}
+        isClass={hasPrivatePrefix}
+        thisWeek={pack.lead[0]}
+        glossless={pack.def.lexicon === undefined}
+        kinds={kinds}
+      />
     </ViewShell>
   );
 }
@@ -160,6 +173,8 @@ export function TextScreen({ lang, id, query }: { lang: LangId; id: string; quer
         mode={mode}
         modeHref={(next) => hashFor([lang, 'text', id], next === 'read' ? {} : { mode: next })}
         gloss={gloss}
+        glossless={loaded.value.pack.def.lexicon === undefined}
+        cast={loaded.value.pack.def.speech.cast !== undefined}
         onLookup={recorder(setSaveError)}
         onSpeak={speaker.speak}
         onPlayAll={speaker.playAll}

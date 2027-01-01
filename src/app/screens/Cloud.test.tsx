@@ -473,14 +473,19 @@ describe('回到前景', () => {
   it('設定頁打到一半切出去再回來：打的字還在（不管有沒有登入）', async () => {
     for (const s of [site(), await signedInSite()]) {
       await open(s, '#/settings');
-      // 第一次打開會自動選一個語音、存一次設定。等它做完再打字，這裡要看的是「回到前景」。
-      await waitFor(async () => expect((await s.storage.getSettings()).voices.de).toBeTruthy());
+      // 第一次打開會替每個有語言包的語言自動選一個語音，各存一次設定（假清單裡有德文和英文的聲音）。
+      // 等它們都做完再打字，這裡要看的是「回到前景」。
+      await waitFor(async () => {
+        const voices = (await s.storage.getSettings()).voices;
+        expect(voices.de).toBeTruthy();
+        expect(voices.en).toBeTruthy();
+      });
       await recomputed();
       const anchor = screen.getByPlaceholderText('例：早上咖啡之後做三步') as HTMLInputElement;
-      const oldPage = screen.getByLabelText('英文的舊頁面') as HTMLInputElement;
+      const oldPage = screen.getByLabelText('西文的舊頁面') as HTMLInputElement;
       // 打了字、還沒離開那一格，所以還沒存。
       anchor.value = '睡前刷牙之後';
-      oldPage.value = 'https://example.org/en';
+      oldPage.value = 'https://example.org/es';
       for (const type of ['focus', 'pageshow']) {
         await act(async () => {
           window.dispatchEvent(new Event(type));
@@ -488,7 +493,7 @@ describe('回到前景', () => {
         await recomputed();
       }
       expect(anchor.value).toBe('睡前刷牙之後');
-      expect(oldPage.value).toBe('https://example.org/en');
+      expect(oldPage.value).toBe('https://example.org/es');
       cleanup();
     }
   });

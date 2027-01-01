@@ -68,6 +68,11 @@ export interface DrillLogic<I extends ItemBase = ItemBase, P = unknown, R = unkn
    * prompt 回的不是 null，就表示這一題的題目是聲音（先播音再作答）：引擎負責播，見 docs/ARCHITECTURE.md 第 7 節。
    */
   say(q: Question<P>, when: 'prompt' | 'answer'): string | null;
+  /**
+   * 念那一句用第幾個聲音：0 是這個語言主要的聲音，1 起是對話裡其他人的聲音（docs/ARCHITECTURE.md 第 10 節）。
+   * 沒寫就一律用主要的聲音。先聽對方講一句再接話的題，對方那一句用 1，自己的示範用 0。
+   */
+  voice?(q: Question<P>, when: 'prompt' | 'answer'): number;
   /** 結算列顯示的題目與答案。 */
   summarize(q: Question<P>): { prompt: string; answer: string };
   /** 寫進作答紀錄的「我打的內容」。 */

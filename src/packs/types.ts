@@ -55,6 +55,13 @@ export interface SpeechHints {
   prefer: readonly string[];
   /** 盡量不要選的。 */
   avoid?: readonly string[];
+  /**
+   * 對話裡其他說話者用的聲音，照名字排先後（比對方式和 prefer 一樣）。
+   * 有寫的語言，對話裡每個人一個聲音：使用者當的那個人（文章的 role；沒寫就是第一個出現的人）用設定裡選的那個，
+   * 其他人從這台裝置別的人聲裡挑。
+   * 沒寫就是每一行都用同一個聲音。
+   */
+  cast?: readonly string[];
   /** 設定頁「試聽」念的句子。 */
   sample: string;
 }
@@ -83,6 +90,10 @@ export interface LangPack {
    * 不能當成「已經會的字」（法文還在初級，名詞、動詞都收在字表裡）。沒寫就是標。
    */
   coverage?: false;
+  /**
+   * 聽完那一篇「說說大意」用哪個語言說。target：用這個語言自己說（英文）。沒寫就是用中文說。
+   */
+  gist?: 'target';
   /** Phase 3：這個項目今天能不能出（英文「只練教過的」）。沒有就是全部能出。 */
   gate?(item: ItemBase, today: Day): boolean;
 }

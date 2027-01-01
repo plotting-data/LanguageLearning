@@ -1,6 +1,6 @@
 import type { LangId, Settings } from '../../core/types';
 import type { SpeechHints } from '../../packs/types';
-import { guessVoice, isRoboticVoice, sameLocale, voiceGrade, type SpeakOptions, type Tts, type VoiceInfo } from '../../speech/tts';
+import { castVoices, guessVoice, isRoboticVoice, sameLocale, voiceGrade, type SpeakOptions, type Tts, type VoiceInfo } from '../../speech/tts';
 import type { StorageAdapter } from '../../storage/adapter';
 
 // 語音和設定的接點：每個語言用哪個聲音。
@@ -108,12 +108,31 @@ export function chooseVoice(storage: StorageAdapter, lang: LangId, uri: string):
   });
 }
 
-/** 設定裡還沒有存這個語言的 voice（或存的那個不在這台裝置上）時，照語言包的線索挑，不是用清單的第一個。 */
-export function speakOptions(settings: Settings, lang: LangId, hints: SpeechHints): SpeakOptions {
+/**
+ * 設定裡還沒有存這個語言的 voice（或存的那個不在這台裝置上）時，照語言包的線索挑，不是用清單的第一個。
+ *
+ * slot：對話裡第幾個說話者（0 或沒給是主要的聲音）。語言包有列其他說話者的聲音（speech.cast）才有作用：
+ * 第 1 個起的人用別的人聲。沒列的語言（德文、法文）不管給什麼，每一句都是主要的聲音。
+ */
+export function speakOptions(settings: Settings, lang: LangId, hints: SpeechHints, slot?: number): SpeakOptions {
   return {
     locale: hints.locale,
     voiceUri: settings.voices[lang],
     rate: settings.rate,
     hints: { prefer: hints.prefer, ...(hints.avoid ? { avoid: hints.avoid } : {}) },
+    ...(hints.cast !== undefined && slot !== undefined && slot > 0 ? { cast: hints.cast, slot } : {}),
   };
+}
+
+/**
+ * 對話裡其他說話者現在會用哪幾個聲音（不含主要的那一個），最多 others 個。
+ * 語言包沒有列（speech.cast）就是空的；這台裝置只有一個人聲時也是空的。設定頁用它顯示。
+ */
+export function otherVoicesInUse(voices: readonly VoiceInfo[], saved: string | undefined, hints: SpeechHints, others = 2): VoiceInfo[] {
+  if (hints.cast === undefined) return [];
+  const main = voiceInUse(voices, saved, hints);
+  const all = castVoices(voices, main, hints.cast, others + 1).slice(1);
+  // 人聲不夠分的時候會輪回主要的那一個或重複：只列真的不一樣的。
+  const seen = new Set([main?.uri]);
+  return all.filter((v) => !seen.has(v.uri) && (seen.add(v.uri), true));
 }

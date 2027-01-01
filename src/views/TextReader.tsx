@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { TextItem, TextLine } from '../content/schema/shared';
 import { tokenizeLine, type GlossHit, type TextToken } from '../core/gloss';
-import { advanceRole, defaultRole, speakersOf, startRole } from './roleplay.logic';
+import { advanceRole, defaultRole, speakersOf, startRole, voiceSlots } from './roleplay.logic';
 import { spokenText, uncoveredPart } from './textpath.logic';
 import './views.css';
 
@@ -44,11 +44,21 @@ export interface ReaderCore {
   gloss(tokens: readonly TextToken[], at: number): GlossHit[];
   /** 使用者點開了一個字的註解。外面要記點字紀錄就接這個；檢視自己不存。 */
   onLookup?(tokens: readonly TextToken[], at: number): void;
-  /** 念一句。要在點擊的同步呼叫裡叫。 */
-  onSpeak(text: string): void;
-  /** 連播：照順序念這幾句。要在點擊的同步呼叫裡叫。 */
-  onPlayAll(texts: readonly string[], on: PlayHandlers): void;
+  /** 念一句。要在點擊的同步呼叫裡叫。voice 是對話裡第幾個說話者（只有 cast 開著時才會給）。 */
+  onSpeak(text: string, voice?: number): void;
+  /** 連播：照順序念這幾句。要在點擊的同步呼叫裡叫。voices 是每一句各是第幾個說話者（只有 cast 開著時才會給）。 */
+  onPlayAll(texts: readonly string[], on: PlayHandlers, voices?: readonly (number | undefined)[]): void;
   onStop(): void;
+  /**
+   * 這個語言的對話每個人一個聲音（語言包有列其他說話者的聲音，例如英文）：念一行時多告訴外面是第幾個說話者。
+   * 檢視只知道「第幾個」，哪個聲音由外面決定。沒給就是每一行同一個聲音，呼叫外面的方式和原本一模一樣。
+   */
+  cast?: boolean | undefined;
+  /**
+   * 這個語言沒有逐字的註解（語言包沒有詞條，例如英文）：點一行看到的是那一行的中文和說明。
+   * 畫面就不說「這個字沒有個別的註解」，每一個字都沒有，說了只是干擾。沒給就是有逐字的註解。
+   */
+  glossless?: boolean | undefined;
 }
 
 export interface TextReaderProps extends ReaderCore {
@@ -59,6 +69,28 @@ export interface TextReaderProps extends ReaderCore {
   onDone?(mode: 'read' | 'listen'): void;
   /** 今天已經記過的：讀、聽。按鈕會換成一行字。 */
   doneToday?: readonly ('read' | 'listen')[];
+}
+
+/** 這一行是第幾個說話者的聲音。旁白、或這個語言不分聲音，就沒有。 */
+export function lineVoice(
+  props: { cast?: boolean | undefined; text: { lines: readonly { speaker?: string | undefined }[]; role?: string | undefined } },
+  line: { speaker?: string | undefined },
+): number | undefined {
+  if (props.cast !== true || line.speaker === undefined) return undefined;
+  return voiceSlots(props.text.lines, props.text.role).get(line.speaker);
+}
+
+/** 念一行。每個人一個聲音的語言多帶「第幾個說話者」；其他語言照舊只給字。 */
+export function speakLine(props: ReaderCore, line: TextLine): void {
+  if (props.cast === true) props.onSpeak(spokenText(line), lineVoice(props, line));
+  else props.onSpeak(spokenText(line));
+}
+
+/** 連播幾行。每個人一個聲音的語言多帶每一行是第幾個說話者；其他語言照舊。 */
+export function playLines(props: ReaderCore, lines: readonly TextLine[], on: PlayHandlers): void {
+  const texts = lines.map(spokenText);
+  if (props.cast === true) props.onPlayAll(texts, on, lines.map((line) => lineVoice(props, line)));
+  else props.onPlayAll(texts, on);
 }
 
 /** 這篇能不能「你來說」：要是對話，而且至少兩個說話者。 */
@@ -112,9 +144,11 @@ interface LineRowProps {
   onSay?: ((text: string) => void) | undefined;
   /** 播這一行的按鈕叫什麼。沒給就是「播第 N 句」。 */
   playLabel?: string | undefined;
+  /** 這個語言沒有逐字的註解：不說「這個字沒有個別的註解」。 */
+  glossless?: boolean | undefined;
 }
 
-export function LineRow({ lang, line, index, shown, withZh, playing, selected, onSelect, onReveal, onPlay, gloss, onLookup, onSay, playLabel }: LineRowProps) {
+export function LineRow({ lang, line, index, shown, withZh, playing, selected, onSelect, onReveal, onPlay, gloss, onLookup, onSay, playLabel, glossless }: LineRowProps) {
   const tokens = tokenizeLine(line.text);
   const word = selected !== null ? tokens[selected]?.text : undefined;
   const hits = selected !== null && word !== undefined ? gloss(tokens, selected) : [];
@@ -194,7 +228,7 @@ export function LineRow({ lang, line, index, shown, withZh, playing, selected, o
                 )}
               </p>
             ))}
-            {missing !== '' && <p class="view-note">「{missing}」沒有個別的註解，看整句的意思：</p>}
+            {missing !== '' && glossless !== true && <p class="view-note">「{missing}」沒有個別的註解，看整句的意思：</p>}
             <p class="tzh">{line.zh}</p>
             {line.spoken !== undefined && <p class="tzh">口語：{line.spoken}</p>}
             {line.note !== undefined && <p class="tzh">備註：{line.note}</p>}
@@ -231,6 +265,7 @@ export function IntroLines({ props, withZh }: { props: ReaderCore; withZh: boole
           onReveal={() => undefined}
           onPlay={() => props.onSpeak(spokenText(line))}
           gloss={props.gloss}
+          glossless={props.glossless}
           onLookup={props.onLookup}
           onSay={props.onSpeak}
           playLabel={`播大意第 ${index + 1} 句`}
@@ -253,10 +288,7 @@ function Lines({ props, masked }: { props: ReaderCore; masked: boolean }) {
   useStopWhenRemoved(props.onStop);
 
   const playAll = () => {
-    props.onPlayAll(
-      lines.map(spokenText),
-      { line: setPlaying, done: () => setPlaying(null) },
-    );
+    playLines(props, lines, { line: setPlaying, done: () => setPlaying(null) });
   };
   const stop = () => {
     props.onStop();
@@ -264,7 +296,7 @@ function Lines({ props, masked }: { props: ReaderCore; masked: boolean }) {
   };
   const playOne = (index: number) => {
     setPlaying(null);
-    props.onSpeak(spokenText(lines[index] as TextLine));
+    speakLine(props, lines[index] as TextLine);
   };
 
   return (
@@ -305,6 +337,7 @@ function Lines({ props, masked }: { props: ReaderCore; masked: boolean }) {
             onReveal={() => setRevealed(new Set([...revealed, index]))}
             onPlay={() => playOne(index)}
             gloss={props.gloss}
+            glossless={props.glossless}
             onLookup={props.onLookup}
             onSay={masked ? undefined : props.onSpeak}
           />
@@ -348,7 +381,10 @@ export function Retell({ props }: { props: ReaderCore }) {
 export function Roleplay({ props, onFinished }: { props: ReaderCore; onFinished?: () => void }) {
   const lines = props.text.lines;
   const speakers = speakersOf(lines);
-  const [me, setMe] = useState(defaultRole(lines) ?? '');
+  const [me, setMe] = useState(defaultRole(lines, props.text.role) ?? '');
+  // 現在選的這個人的台詞有寫情境（cue）：輪到自己時顯示的是「這一句要做什麼」，不是中文翻譯。
+  // 看的是選的那個人：英文的對話只替使用者當的那個人寫情境，換成當對方時看到的是中文。
+  const cued = lines.some((line) => line.speaker === me && line.cue !== undefined);
   // 現在停在哪一行等我說。null 是還沒開始；等於行數是說完了。
   const [at, setAt] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
@@ -362,9 +398,9 @@ export function Roleplay({ props, onFinished }: { props: ReaderCore; onFinished?
 
   /** 自動播對方的台詞和旁白。 */
   const play = (from: number, to: number) => {
-    const texts = lines.slice(from, to).map(spokenText);
-    if (texts.length === 0) return;
-    props.onPlayAll(texts, { line: (i) => setPlaying(from + i), done: () => setPlaying(null) });
+    const part = lines.slice(from, to);
+    if (part.length === 0) return;
+    playLines(props, part, { line: (i) => setPlaying(from + i), done: () => setPlaying(null) });
   };
 
   const start = () => {
@@ -378,7 +414,7 @@ export function Roleplay({ props, onFinished }: { props: ReaderCore; onFinished?
     if (at === null || at >= lines.length) return;
     setRevealed(true);
     setPlaying(null);
-    props.onSpeak(spokenText(lines[at] as TextLine));
+    speakLine(props, lines[at] as TextLine);
   };
   const next = () => {
     if (at === null) return;
@@ -398,7 +434,11 @@ export function Roleplay({ props, onFinished }: { props: ReaderCore; onFinished?
   if (at === null) {
     return (
       <>
-        <p class="view-note">選自己是誰。對方的台詞會自動播出來；輪到自己時只給中文，先說出來，再按「看答案」。</p>
+        <p class="view-note">
+          {cued
+            ? '選自己是誰。對方的台詞會自動播出來；輪到自己時只給情境，先說出來，再按「看答案」。'
+            : '選自己是誰。對方的台詞會自動播出來；輪到自己時只給中文，先說出來，再按「看答案」。'}
+        </p>
         <div class="row">
           <span>我是</span>
           <div class="seg" role="group" aria-label="我是哪個說話者">
@@ -438,12 +478,14 @@ export function Roleplay({ props, onFinished }: { props: ReaderCore; onFinished?
           <li ref={currentRef} class="tline mine" aria-current="true">
             <span class="tspeaker me">{mine.speaker}</span>
             <div class="tbody">
-              <p>{mine.zh}</p>
+              <p>{mine.cue ?? mine.zh}</p>
               {revealed && (
                 <p class="ttext" lang={props.lang}>
                   {mine.text}
                 </p>
               )}
+              {/* 題目是情境的那一行：看答案時才看到中文。 */}
+              {revealed && mine.cue !== undefined && <p class="tzh">{mine.zh}</p>}
             </div>
           </li>
         )}

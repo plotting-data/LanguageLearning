@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "lang": "en",
+  "name": "英文",
+  "themes": [],
+  "tags": {},
+  "labels": {
+    "sets": {
+      "teach": "教課",
+      "meet": "開會"
+    }
+  },
+  "core": {
+    "limit": 60,
+    "ids": ["k101", "k102", "k103", "k104", "k105", "k106", "k107", "k108", "k109", "k110", "k111", "k112", "k113", "k114", "k115", "k116", "k117", "k118", "k119", "k120", "k121", "k122", "k123", "k124", "k125"]
+  },
+  "review": {
+    "size": 10,
+    "newPerRound": 3,
+    "afterText": true
+  },
+  "resources": {
+    "hosts": ["www.youtube.com", "www.bbc.co.uk", "www.teachingenglish.org.uk"],
+    "items": [
+      {
+        "title": "Better Speaking Podcast（BBC Learning English 的播放清單）",
+        "url": "https://www.youtube.com/playlist?list=PLcetZ6gSk96_DQhz4aXs_nJTgNegwoTs9",
+        "note": "每集十幾分鐘，講怎麼說得更流利、怎麼把話說得有條理、怎麼表達意見。"
+      },
+      {
+        "title": "What to say（British Council 的播放清單）",
+        "url": "https://www.youtube.com/playlist?list=PLm7J5yZ2yc3nGd7QOvSC-7wCVR1iD5L8r",
+        "note": "幾分鐘的短片，每支講一種場合該怎麼說，例如怎麼表示有興趣、怎麼回應對方說的事、怎麼讓對話繼續下去。"
+      },
+      {
+        "title": "The Teachers' Room（BBC Learning English 的播放清單）",
+        "url": "https://www.youtube.com/playlist?list=PLcetZ6gSk96_hBP8SRx02wg3H3xAwqjXu",
+        "note": "給英文老師的短片，每支講一個上課的做法，例如怎麼交代活動、怎麼糾正錯誤。影片比較舊。"
+      },
+      {
+        "title": "Teaching one-to-one（British Council TeachingEnglish 的文章）",
+        "url": "https://www.teachingenglish.org.uk/professional-development/teachers/managing-lesson/teaching-one-one",
+        "note": "談一對一上課：和帶一班有什麼不同、好處和難處、可以怎麼做。"
+      },
+      {
+        "title": "Office English（BBC Learning English）",
+        "url": "https://www.bbc.co.uk/learningenglish/english/features/office-english",
+        "note": "談職場溝通的節目，開會、談判、出了錯怎麼處理、起了衝突怎麼辦，各有一集。網站標的程度是 Upper intermediate，每一集有逐字稿。"
+      },
+      {
+        "title": "Learning English for Work（BBC Learning English 的播放清單）",
+        "url": "https://www.youtube.com/playlist?list=PLcetZ6gSk96-PF8EvW5280NI79fUWilWD",
+        "note": "Office English 前十集的影片版，每集十幾分鐘。"
+      }
+    ]
+  }
+}
