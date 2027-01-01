@@ -48,7 +48,7 @@ const TRIP = 'trip/ja/index.html';
 const TRIP_FILE = join(PUBLIC, TRIP);
 
 /** 這一頁的指紋（SHA-256）。內容變了任何一個位元組都會不一樣。 */
-const TRIP_SHA256 = '41f233637b543dcb9eea1021c61c98d0e45bfe953e0e98c1cf7418520116c881';
+const TRIP_SHA256 = 'be493584be74519c6aa739c45ceee07b1e7ba6e30bfdef34b9a66168e55721e1';
 
 const CHANGED =
   'public/trip/ja/index.html 的內容變了。它的正本在本機的 out/ja-trip/index.html，claude.ai 上還有同一份；' +
@@ -99,18 +99,21 @@ interface TripRun {
   field: { value: string };
   /** 寫進 localStorage 的每一筆：鍵、值。 */
   writes: [string, string][];
+  /** 這一頁用 createElement 做出來的元素（沒有聲音時的提示是這樣做的）。 */
+  created: { textContent?: string }[];
 }
 
 /**
  * 用假的 DOM 把這一頁的程式跑起來，像它在站裡被打開那樣：沒有 claude.ai 的東西，沒有存過的進度，也沒有語音。
  * 可以照 data-a 按它的按鈕，看它畫了什麼、往 localStorage 寫了什麼。
  */
-function runTrip(html: string): TripRun {
+function runTrip(html: string, options: { stored?: string; breakHome?: boolean } = {}): TripRun {
   const script = /<script>\n([\s\S]*?)<\/script>/.exec(html)?.[1];
   if (script === undefined) throw new Error('找不到這一頁的程式');
   let screen = '';
   let onClick: ((event: unknown) => void) | undefined;
   const writes: [string, string][] = [];
+  const created: { textContent?: string }[] = [];
   const field = { value: '', focus() {} };
   const app = {
     set innerHTML(value: string) {
@@ -124,14 +127,22 @@ function runTrip(html: string): TripRun {
     document: {
       getElementById: (id: string) => (id === 'app' ? app : id === 'num' ? field : null),
       querySelector: () => null,
-      createElement: () => ({ setAttribute() {} }),
+      createElement: () => {
+        const element: { textContent?: string; setAttribute(): void } = { setAttribute() {} };
+        created.push(element);
+        return element;
+      },
     },
     localStorage: {
-      getItem: (key: string) => writes.findLast(([k]) => k === key)?.[1] ?? null,
+      // 之前存過的那一份（options.stored）只在 ski8 這個鍵底下。
+      getItem: (key: string) => writes.findLast(([k]) => k === key)?.[1] ?? (key === 'ski8' ? (options.stored ?? null) : null),
       setItem: (key: string, value: string) => void writes.push([key, value]),
     },
     addEventListener() {},
-    scrollTo() {},
+    // 首頁畫完會捲回最上面；讓這一步出錯，就是「首頁畫到一半出錯」。
+    scrollTo() {
+      if (options.breakHome) throw new Error('畫到一半出錯');
+    },
   };
   sandbox.window = sandbox;
   runInContext(script, createContext(sandbox));
@@ -139,7 +150,7 @@ function runTrip(html: string): TripRun {
     if (!onClick) throw new Error('這一頁沒有掛上按鈕的處理');
     onClick({ target: { closest: () => ({ dataset: { a: action, ...data } }) } });
   };
-  return { api: sandbox.__t as TripApi, screen: () => screen, press, field, writes };
+  return { api: sandbox.__t as TripApi, screen: () => screen, press, field, writes, created };
 }
 
 /** 把某一天的某一步從頭做到完，每一張都按「會」。 */
@@ -279,6 +290,47 @@ describe('日文「雪場行前八天」（public/trip/ja/index.html）', () => 
         const page = new URL(TRIP, `https://example.test${base}`);
         expect(new URL(back as string, page).pathname, base).toBe(base);
       }
+    });
+
+    it('程式還沒跑、或跑不起來時，頁面上本來就有一個寫死的「回語言練習」，和程式畫的指到同一個地方', () => {
+      // 加到主畫面的 app 沒有上一頁按鈕：程式在這台裝置上跑不起來的話，沒有這個連結就只能整個關掉重開。
+      const shell = /<div id="app">([\s\S]*?)<\/div>/.exec(html())?.[1] ?? '';
+      const fixed = /<a href="([^"]+)">回語言練習<\/a>/.exec(shell)?.[1];
+      expect(fixed).toBe('../../');
+      expect(/const SITE=window\.claude\?'':'([^']+)';/.exec(html())?.[1]).toBe(fixed);
+    });
+
+    it('存的進度壞掉：照樣畫得出第 1 天和回站的連結，而且載入時什麼都不寫', () => {
+      const broken = ['{"v":1,"done":null,"weak":null}', '{"v":1,"done":{"1":"x","9":[0]},"weak":[1],"rate":"fast","at":"now"}', '{"v":2}', '[]', 'null', '不是 JSON'];
+      for (const stored of broken) {
+        const run = runTrip(html(), { stored });
+        expect(run.screen(), stored).toContain('第 1 天：餐廳');
+        expect(run.screen(), stored).toContain('<a class="back" href="../../">回語言練習</a>');
+        expect(run.writes, stored).toEqual([]);
+      }
+    });
+
+    it('存的進度是好的：接著上次做到的那一步', () => {
+      const run = runTrip(html(), { stored: '{"v":1,"done":{"1":[0]},"weak":{},"rate":1,"at":1}' });
+      expect(run.screen()).toContain('接著第 2 步');
+      expect(run.writes).toEqual([]);
+    });
+
+    it('首頁畫到一半出錯：顯示一句話和回站的連結，不寫任何東西', () => {
+      const run = runTrip(html(), { breakHome: true });
+      expect(run.screen()).toContain('這一頁現在畫不出來。進度沒有動到。');
+      expect(run.screen()).toContain('<a class="btn" href="../../">回語言練習</a>');
+      expect(run.writes).toEqual([]);
+    });
+
+    it('沒有聲音時的提示：在站裡不叫人改用別的瀏覽器', () => {
+      // 從加到主畫面的 app 改用瀏覽器開，會是另一份儲存：進度和離線快取都不在那邊。
+      const run = runTrip(html());
+      run.press('test');
+      const hint = run.created.map((element) => element.textContent ?? '').join('');
+      expect(hint).toContain('沒有聽到聲音嗎？');
+      expect(hint).toContain('先看著字念也可以練');
+      expect(hint).not.toMatch(/Safari|Chrome|瀏覽器/);
     });
 
     it('做完第 1 天：進度只寫進 ski8 這一個鍵；做完的畫面也有「回語言練習」', () => {

@@ -83,7 +83,8 @@ input.num{font-size:30px;text-align:center;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
-<div id="app"></div>
+<!-- 底下的程式萬一在這台裝置上跑不起來，至少有這個連結回得去站裡；畫面一畫出來就會蓋掉。 -->
+<div id="app"><p style="padding:24px"><a href="../../">回語言練習</a></p></div>
 <script>
 {
 /* ---------- 內容 ----------
@@ -371,7 +372,7 @@ function loadV(){const all=synth?synth.getVoices():[];if(all.length)seen=true;
 (async()=>{try{T=await window.claude?.use?.('tts')||null}catch{}})();
 function warn(){if(document.getElementById('mute'))return;
  const p=document.createElement('p');p.id='mute';p.className='warn';p.setAttribute('role','status');
- p.textContent='沒有聽到聲音嗎？先看手機是不是靜音、音量夠不夠。如果是在 Claude 的 app 裡開的，改用手機的 Safari 或 Chrome 開這一頁。';
+ p.textContent='沒有聽到聲音嗎？先看手機是不是靜音、音量夠不夠。'+(SITE?'還是沒有的話，這台裝置可能沒有日文的聲音；先看著字念也可以練。':'如果是在 Claude 的 app 裡開的，改用手機的 Safari 或 Chrome 開這一頁。');
  (document.querySelector('.card')||document.querySelector('main'))?.prepend(p)}
 const heard=()=>document.getElementById('mute')?.remove();
 async function viaT(items,r,my){try{
@@ -398,18 +399,26 @@ function hush(){tick++;try{if(synth&&(synth.speaking||synth.pending))synth.cance
 const KEY='ski8';
 let S={v:1,done:{},weak:{},rate:1,at:0},doc=null,writing=false,dirty=false,view='home';
 const count=s=>Object.values(s?.done||{}).reduce((n,a)=>n+(a?.length||0),0);
+/* 存的東西只收認得的形狀：有一塊壞了就當那一塊沒有，其他照留，頁面照樣畫得出來。 */
+const isObj=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+const clean=o=>{if(!isObj(o)||o.v!==1)return null;
+ const c={v:1,done:{},weak:{},rate:o.rate===.8?.8:1,at:Number.isFinite(o.at)&&o.at>0?o.at:0};
+ if(o.done&&typeof o.done==='object')for(let d=1;d<=8;d++){const a=Array.isArray(o.done[d])?[...new Set(o.done[d].filter(i=>Number.isInteger(i)&&i>=0&&i<20))].sort():[];if(a.length)c.done[d]=a}
+ if(isObj(o.weak))for(const k in o.weak)if(Number.isInteger(o.weak[k])&&o.weak[k]>=1&&o.weak[k]<=8)c.weak[k]=o.weak[k];
+ if(typeof o.voice==='string'&&o.voice)c.voice=o.voice.slice(0,120);
+ return c};
 const merge=(a,b)=>{const o={...a,voice:a.voice,done:{...a.done},weak:{...(b.weak||{}),...a.weak},at:Math.max(a.at||0,b.at||0)};
  for(const d in b.done||{})o.done[d]=[...new Set([...(a.done[d]||[]),...b.done[d]])].sort();return o};
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
-try{const o=JSON.parse(localStorage.getItem(KEY));if(o?.v===1)S={...S,...o}}catch{}
+try{const o=clean(JSON.parse(localStorage.getItem(KEY)));if(o)S=o}catch{}
 if(synth){loadV();synth.addEventListener?.('voiceschanged',()=>{loadV();if(view==='home')home()})}
 async function push(){if(!doc)return;if(writing){dirty=true;return}writing=true;
- try{const s=await doc.get(),r=s.exists&&s.data();if(r?.v===1){S=merge(S,r);store()}
+ try{const s=await doc.get(),r=clean(s.exists&&s.data());if(r){S=merge(S,r);store()}
   await doc.set(JSON.parse(JSON.stringify(S)))}catch{}
  writing=false;if(dirty){dirty=false;push()}}
 function save(){S.at=Date.now();store();push()}
 (async()=>{try{const db=await window.claude?.use?.('db');if(!db)return;doc=db.doc('progress/main');
- const s=await doc.get(),r=s.exists&&s.data();if(r?.v!==1)return;
+ const s=await doc.get(),r=clean(s.exists&&s.data());if(!r)return;
  const n=count(S);S=merge(S,r);store();if(count(S)!==n&&view==='home')home()}catch{}})();
 
 /* ---------- 每天的步驟 ----------
@@ -561,8 +570,8 @@ app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)retu
 app.addEventListener('input',e=>{if(e.target.id==='q'){F.q=e.target.value;document.getElementById('rows').innerHTML=rows()}});
 addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='num'){e.preventDefault();check()}else if(e.key==='Escape')document.getElementById('over')&&(hush(),document.getElementById('over').remove())});
 addEventListener('pagehide',hush);
-home();
-window.__t={steps,numbers,SAY,HEAR,READ,DLG,S:()=>S,P:()=>P};
+try{home()}catch{app.innerHTML=`<main class="play"><section class="card"><p>這一頁現在畫不出來。進度沒有動到。</p>${SITE?`<a class="btn" href="${SITE}">回語言練習</a>`:''}</section></main>`}
+window.__t={steps,numbers,SAY,HEAR,READ,DLG,S:()=>S,P:()=>P,clean};
 }
 </script>
 </body>
