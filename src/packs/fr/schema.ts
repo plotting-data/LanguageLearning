@@ -302,6 +302,10 @@ export function validateFr(files: Record<string, unknown>): { issues: Issue[]; c
       issues.push({ file, id: t.id, path: 'lines', message: '短文（prose）的行不寫 speaker；有人對話的話 kind 寫 dialogue' });
     }
 
+    // 關掉站自己那一行「這一次怎麼看」的，要自己寫怎麼看：不然畫面上沒有任何提示。
+    if (t.out?.hint === false && t.out.how === undefined) {
+      issues.push({ file, id: t.id, path: 'out.how', message: '寫了 "hint": false，站的那一行提示不會顯示，所以要自己寫 how（怎麼看）' });
+    }
     // 站外的連結：公開的內容只連官方的來源，主機要列在 pack.json 的 out.hosts。
     if (t.out?.url !== undefined) {
       const host = hostOf(t.out.url);

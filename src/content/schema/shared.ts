@@ -141,6 +141,11 @@ export const TextOutSchema = z.strictObject({
   url: HttpsUrl.optional(),
   /** 怎麼看，一句話。 */
   how: TextSchema.optional(),
+  /**
+   * 站自己會照第幾次去看換一行提示（先靠字幕看懂、再只看這個語言的字幕、最後不看字幕）。
+   * 那一行不適用時寫 false：影片沒有字幕，或這一步要照 how 寫的看法。那一行就不顯示，所以 how 一定要寫。
+   */
+  hint: z.literal(false).optional(),
 });
 
 export const TextItemSchema = itemSchema('text', {

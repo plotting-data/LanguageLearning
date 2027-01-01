@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Phrase, TextItem, Word } from '../../src/content/schema/shared';
 import { countWords, unmatchedWords } from '../../src/core/coverage';
@@ -28,11 +29,20 @@ describe('content/fr：真正的內容', () => {
     expect(result.issues).toEqual([]);
   });
 
-  it('一個單元一篇對話，id 和順序是連著的', () => {
+  it('一個單元一篇對話；id 照檔案的順序連著排；order 是開新單元的順序，每個號碼剛好用一次', () => {
     expect(texts.length).toBeGreaterThanOrEqual(6);
     expect(texts.map((t) => t.id)).toEqual(texts.map((_, i) => `tx${String(i + 1).padStart(3, '0')}`));
-    expect(texts.map((t) => t.order)).toEqual(texts.map((_, i) => i + 1));
+    // order 可以和檔案的順序不一樣：後來才寫的單元，可以排到還沒開的單元前面（docs/CONTENT.md「法文」）。
+    // 今天的路、文章清單、語言首頁列影片，看的都是 order，不是檔案裡的位置。
+    expect(texts.map((t) => t.order).sort((a, b) => a - b)).toEqual(texts.map((_, i) => i + 1));
     expect(texts.every((t) => t.kind === 'dialogue')).toBe(true);
+  });
+
+  it('開新單元的順序：看表演之前的五個準備單元排在還沒開的三個單元前面', () => {
+    // 法文一週只排到一兩天，一個單元要走一到兩週。照寫的先後接在最後面的話，站會先開第一批剩下的三個單元，
+    // 準備單元來不及用上。之後要再調順序，改的是 texts.json 的 order 和這一串（docs/ARCHITECTURE.md 第 22 節）。
+    const opening = [...texts].sort((a, b) => a.order - b.order).map((t) => t.id);
+    expect(opening.slice(0, 11)).toEqual(['tx001', 'tx002', 'tx003', 'tx007', 'tx008', 'tx009', 'tx010', 'tx011', 'tx004', 'tx005', 'tx006']);
   });
 
   it('每一段對話 60 到 90 個字；大意三到五句、每句不超過 15 個字', () => {
@@ -141,17 +151,25 @@ describe('content/fr：真正的內容', () => {
     expect(found[1]).toBeGreaterThanOrEqual(3);
   });
 
-  it('每個單元有三到四個小句子，都出自那一篇；小句子全部在核心名單上，順序跟著單元', () => {
+  it('每個單元有三到四個小句子，都出自那一篇；小句子全部在核心名單上，名單跟著單元開的順序', () => {
     for (const t of texts) {
       const own = phrases.filter((p) => p.from === t.id);
       expect(own.length, t.id).toBeGreaterThanOrEqual(3);
       expect(own.length, t.id).toBeLessThanOrEqual(4);
     }
     expect(phrases.every((p) => p.from !== undefined)).toBe(true);
-    expect(pack.core.ids).toEqual(phrases.map((p) => p.id));
-    // 名單的順序就是新題進來的順序：先是第一個單元的，再來是第二個單元的。
-    const order = phrases.map((p) => texts.findIndex((t) => t.id === p.from));
-    expect(order).toEqual([...order].sort((a, b) => a - b));
+    // 檔案裡照 id 連著排，同一個單元的排在一起。
+    expect(phrases.map((p) => p.id)).toEqual(phrases.map((_, i) => `ph${String(i + 1).padStart(3, '0')}`));
+    const fileOrder = phrases.map((p) => texts.findIndex((t) => t.id === p.from));
+    expect(fileOrder).toEqual([...fileOrder].sort((a, b) => a - b));
+    // 名單的順序就是新題進來的順序：跟著單元開的順序（文章的 order），同一個單元的照檔案的順序。
+    // 這樣一個單元的小句子，會在那個單元輪到的前後進複習，不會等到後面的單元都進來了才出現。
+    const openingOf = new Map(texts.map((t) => [t.id, t.order]));
+    const byOpening = phrases
+      .map((p, i) => ({ id: p.id, opening: openingOf.get(p.from ?? '') ?? 0, i }))
+      .sort((a, b) => a.opening - b.opening || a.i - b.i)
+      .map((p) => p.id);
+    expect(pack.core.ids).toEqual(byOpening);
   });
 
   it('小句子的那一句真的出現在它出自的那一篇裡（照字比，不管大小寫和標點）', () => {
@@ -185,6 +203,19 @@ describe('content/fr：真正的內容', () => {
     expect(pack.out.hosts).toEqual(['www.youtube.com']);
     // 一個單元一支，不重複。
     expect(new Set(texts.map((t) => t.out?.url)).size).toBe(texts.length);
+  });
+
+  it('站外那一步的說明提到畫面上的字：畫面上真的有那幾個字；關掉站的提示的單元都自己寫了怎麼看', () => {
+    // 最後一個準備單元請使用者到法文首頁最下面的「每個單元配的影片」找創作日誌第一集。
+    // 那一列在 src/views/Resources.tsx：哪天改名，這一句要跟著改。
+    const label = '每個單元配的影片';
+    const mention = texts.filter((t) => t.out?.how?.includes(label)).map((t) => t.id);
+    expect(mention).toEqual(['tx011']);
+    expect(readFileSync(resolve('src/views/Resources.tsx'), 'utf8')).toContain(`>${label}<`);
+    // 配的影片沒有字幕的單元關掉了站自己那一行提示（"hint": false）：它的 how 就是畫面上唯一的一句怎麼看。
+    const own = texts.filter((t) => (t.out as { hint?: false } | undefined)?.hint === false);
+    expect(own.map((t) => t.id)).toEqual(['tx011']);
+    for (const t of own) expect(t.out?.how?.trim(), t.id).toBeTruthy();
   });
 
   it('字表：和英文長得像的字有標；標了的那個字本身不是那個英文字的話才需要念法的提醒', () => {

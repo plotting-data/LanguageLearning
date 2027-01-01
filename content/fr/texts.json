@@ -137,9 +137,9 @@
       "url": "https://www.youtube.com/watch?v=ZKnn-l4mLLQ",
       "how": "給初學者的慢速法文；頻道說明寫著：影片附法文和英文字幕。不用看完，看三到五分鐘就好。"
     },
-    "order": 4,
+    "order": 9,
     "addedOn": "2027-01-01",
-    "rev": 1,
+    "rev": 2,
     "checkedOn": "2027-01-01"
   },
   {
@@ -172,9 +172,9 @@
       "url": "https://www.youtube.com/watch?v=GgrP95Y29Cs",
       "how": "給初學者的慢速法文；頻道說明寫著：影片附法文和英文字幕。不用看完，看三到五分鐘就好。"
     },
-    "order": 5,
+    "order": 10,
     "addedOn": "2027-01-01",
-    "rev": 1,
+    "rev": 2,
     "checkedOn": "2027-01-01"
   },
   {
@@ -209,9 +209,189 @@
       "url": "https://www.youtube.com/watch?v=MMaaxi85n1M",
       "how": "給初學者的慢速法文；頻道說明寫著：影片附法文和英文字幕。這支不長，可以整支看完。"
     },
-    "order": 6,
+    "order": 11,
     "addedOn": "2027-01-01",
-    "rev": 1,
+    "rev": 2,
     "checkedOn": "2027-01-01"
+  },
+  {
+    "id": "tx007",
+    "type": "text",
+    "title": "去看一場舞",
+    "kind": "dialogue",
+    "level": 1,
+    "intro": [
+      {"text": "Léa a deux places pour un spectacle de danse.", "zh": "Léa 有兩張舞蹈表演的票。"},
+      {"text": "Elle invite Hugo à venir avec elle.", "zh": "她邀 Hugo 跟她一起去。"},
+      {"text": "Le spectacle parle des gens qu'on a perdus et de la mémoire.", "zh": "這場表演在講我們失去的人，還有記憶。"},
+      {"text": "Hugo trouve que c'est triste, mais pour Léa, c'est beau aussi.", "zh": "Hugo 覺得很悲傷，可是對 Léa 來說，那也很美。"},
+      {"text": "Hugo ne connaît pas le chorégraphe, alors Léa lui montre une vidéo.", "zh": "Hugo 不認識這位編舞家，所以 Léa 給他看一支影片。"}
+    ],
+    "lines": [
+      {"text": "J'ai deux places pour un spectacle de danse. Tu viens avec moi ?", "zh": "我有兩張舞蹈表演的票。你要跟我去嗎？", "speaker": "A", "note": "A＝Léa，B＝Hugo，兩個朋友。une place＝座位、一張票。un spectacle＝一場表演。"},
+      {"text": "De la danse ? Bonne idée ! Ça parle de quoi ?", "zh": "舞蹈？好主意！是在講什麼的？", "speaker": "B", "spoken": "疑問詞 quoi 放在句尾，是口語的問法。完整的問句是 De quoi est-ce que ça parle ?", "note": "Ça parle de…＝（這部作品）在講…。問電影、影集、書在講什麼，都是這一句。"},
+      {"text": "Ça parle des gens qu'on a perdus. Ils sont toujours là, avec nous.", "zh": "在講我們失去的那些人。他們一直都在，陪著我們。", "speaker": "A", "note": "perdre＝失去；on a perdu＝我們失去了。perdus 多一個 s 是配合前面的 les gens，念起來一樣。toujours＝一直、還是。"},
+      {"text": "C'est-à-dire ?", "zh": "什麼意思？", "speaker": "B", "note": "c'est-à-dire＝也就是說。單獨拿來問，是請對方講清楚一點。"},
+      {"text": "On pense à eux, on se souvient d'eux. Ça parle aussi de la mémoire.", "zh": "我們會想到他們、記得他們。這個作品也在講記憶。", "speaker": "A", "note": "penser à…＝想到、想著…。eux＝他們（放在介詞後面）。se souvenir de…＝記得…；名詞是 un souvenir（回憶）。"},
+      {"text": "C'est triste, non ?", "zh": "這很悲傷吧？", "speaker": "B", "note": "句尾加 non ? 是「…吧？」「不是嗎？」"},
+      {"text": "Un peu. Mais en même temps, c'est beau.", "zh": "有一點。不過同時也很美。", "speaker": "A", "note": "en même temps＝同時；另一方面。口語裡很常用，用來補上另一面。"},
+      {"text": "Et c'est qui, le chorégraphe ?", "zh": "那編舞的人是誰？", "speaker": "B", "spoken": "疑問詞 qui 放在 c'est 後面，是口語的問法。完整的問句是 Qui est le chorégraphe ?", "note": "le chorégraphe＝編舞家。"},
+      {"text": "Rachid Ouramdane. Il dirige un grand théâtre à Paris.", "zh": "Rachid Ouramdane。他是巴黎一家大劇院的總監。", "speaker": "A", "say": "Rachid Ourammdane. Il dirige un grand théâtre à Paris.", "note": "diriger＝主持、領導。他是巴黎夏佑國家舞蹈劇院（Chaillot）的總監，劇院的官網這樣介紹他。"},
+      {"text": "Je connais pas.", "zh": "沒聽過。", "speaker": "B", "spoken": "完整的寫法是 Je ne le connais pas（我不認識他）。口語裡 ne 和受詞 le 都常常不說。"},
+      {"text": "C'est pas grave. Regarde, y a une vidéo.", "zh": "沒關係。你看，有一支影片。", "speaker": "A", "spoken": "完整的寫法是 Ce n'est pas grave。y a 是 il y a：Il y a une vidéo。"}
+    ],
+    "keywords": ["un spectacle de danse", "Ça parle de quoi ?", "C'est-à-dire ?", "la mémoire", "en même temps", "le chorégraphe", "Je connais pas"],
+    "out": {
+      "title": "夏佑國家舞蹈劇院：《Contre-nature》創作日誌 1/4「L'inspiration」（約 3 分鐘）",
+      "url": "https://www.youtube.com/watch?v=qzNNAN187p4",
+      "how": "編舞家談這個作品從哪裡來。劇院上傳了法文和英文字幕。他講得比這一篇難很多：聽得出 mémoire、souvenirs、en même temps 就算數。"
+    },
+    "order": 4,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "tx008",
+    "type": "text",
+    "title": "舞者和特技演員",
+    "kind": "dialogue",
+    "level": 1,
+    "intro": [
+      {"text": "Léa et Hugo regardent une vidéo du spectacle.", "zh": "Léa 和 Hugo 在看這場表演的一支影片。"},
+      {"text": "Dans le spectacle, il y a des danseurs et des acrobates.", "zh": "表演裡有舞者，也有特技演員。"},
+      {"text": "Ils tournent très vite et ils portent une danseuse.", "zh": "他們轉得很快，還把一位女舞者舉起來。"},
+      {"text": "Hugo ne comprend pas comment ils font.", "zh": "Hugo 不懂他們是怎麼做到的。"},
+      {"text": "Il a hâte de voir le spectacle.", "zh": "他等不及要看這場表演。"}
+    ],
+    "lines": [
+      {"text": "Attends, ils sont danseurs ou acrobates ?", "zh": "等等，他們是舞者還是特技演員？", "speaker": "B", "note": "A＝Léa，B＝Hugo，兩個人在看那支影片。ou＝或者、還是（沒有重音符號；où 是「哪裡」）。"},
+      {"text": "Les deux ! Y a des danseurs, et des gens qui viennent du cirque.", "zh": "都有！有舞者，也有馬戲出身的人。", "speaker": "A", "spoken": "Y a 是 il y a：完整的寫法是 Il y a des danseurs。", "note": "les deux＝兩個都是。venir de…＝來自…。"},
+      {"text": "Regarde, ils tournent super vite !", "zh": "妳看，他們轉得超快！", "speaker": "B", "note": "tourner＝轉、旋轉（問路時的「轉彎」也是它）。super 放在別的字前面是「超、非常」（口語）。"},
+      {"text": "Oui ! Et regarde, elle monte, elle monte…", "zh": "對！你看，她一直往上、一直往上…", "speaker": "A", "note": "monter＝往上、升高。同一句說兩次，是「一直…、越來越…」的口氣。"},
+      {"text": "Et là, elle vole ! Je comprends pas comment ils font.", "zh": "然後這裡，她飛起來了！我不懂他們是怎麼做到的。", "speaker": "B", "spoken": "完整的寫法是 Je ne comprends pas comment ils font。", "note": "voler＝飛。Et là＝然後這裡、這時候。"},
+      {"text": "Ils la portent. Mais des fois, on voit pas qui porte qui.", "zh": "他們把她舉起來。不過有時候，看不出是誰在舉誰。", "speaker": "A", "spoken": "完整的寫法是 on ne voit pas。", "note": "porter＝舉、抬；拿。la＝她（受詞，放在動詞前面）。des fois＝有時候（口語；比較正式的說法是 parfois）。"},
+      {"text": "C'est ça qui est beau. On dirait que c'est facile.", "zh": "美就美在這裡。看起來好像很容易。", "speaker": "B", "note": "c'est ça qui…＝就是這一點…。on dirait que…＝看起來好像…。"},
+      {"text": "Mais c'est pas facile du tout. Ils ont beaucoup répété.", "zh": "可是一點都不容易。他們排練了很多次。", "speaker": "A", "spoken": "完整的寫法是 ce n'est pas facile du tout。", "note": "pas du tout＝一點也不。répéter＝排練（也是「重複」）。"},
+      {"text": "J'ai hâte de voir ça en vrai !", "zh": "我等不及要看現場了！", "speaker": "B", "note": "avoir hâte de…＝等不及、很期待。en vrai＝實際上、親眼看到（口語）。"}
+    ],
+    "keywords": ["des danseurs et des acrobates", "ils tournent", "elle vole", "Je comprends pas", "qui porte qui", "On dirait que…", "J'ai hâte"],
+    "out": {
+      "title": "夏佑國家舞蹈劇院：《Contre-nature》創作日誌 2/4「Le mouvement」（約 3 分半）",
+      "url": "https://www.youtube.com/watch?v=Zvv4mnm0s1I",
+      "how": "舞者和特技演員講他們怎麼一起找動作。劇院上傳了法文和英文字幕；法文有兩條，選沒有寫「自動產生」的那一條。聽得出 danseurs、acrobates、tourner、porter 就算數。"
+    },
+    "order": 5,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "tx009",
+    "type": "text",
+    "title": "舞台上有什麼",
+    "kind": "dialogue",
+    "level": 1,
+    "intro": [
+      {"text": "Hugo veut savoir ce qu'il y a sur scène.", "zh": "Hugo 想知道舞台上有什麼。"},
+      {"text": "La scène est presque vide : le sol est blanc et le fond est noir.", "zh": "舞台幾乎是空的：地板是白的，背景是黑的。"},
+      {"text": "Mais il y a de la lumière, de la fumée et des images.", "zh": "不過有燈光、煙霧和影像。"},
+      {"text": "Les images apparaissent et disparaissent, comme des souvenirs.", "zh": "影像出現又消失，就像回憶一樣。"},
+      {"text": "Hugo n'a jamais vu ça.", "zh": "Hugo 從來沒看過這種的。"}
+    ],
+    "lines": [
+      {"text": "Et sur scène, y a quoi ? On voit pas bien dans la vidéo.", "zh": "那舞台上有什麼？影片裡看不太清楚。", "speaker": "B", "spoken": "y a quoi 是 il y a quoi 的口語說法，完整的問句是 Qu'est-ce qu'il y a sur scène ? 後半句完整的寫法是 On ne voit pas bien。", "note": "A＝Léa，B＝Hugo。sur scène＝在舞台上。"},
+      {"text": "Presque rien. La scène est vide : un sol blanc, un fond noir.", "zh": "幾乎什麼都沒有。舞台是空的：白色的地板、黑色的背景。", "speaker": "A", "note": "presque＝幾乎。le sol＝地板、地面。le fond＝背景；底部。"},
+      {"text": "Ah bon ? Y a que les danseurs ?", "zh": "是喔？只有舞者嗎？", "speaker": "B", "spoken": "完整的寫法是 Il n'y a que les danseurs ? ne … que＝只有。口語省掉 il 和 ne，只剩 y a que。"},
+      {"text": "Non, y a aussi de la lumière, de la fumée et des images.", "zh": "不是，還有燈光、煙霧和影像。", "speaker": "A", "spoken": "y a 是 il y a：完整的寫法是 Il y a aussi de la lumière…"},
+      {"text": "Des images de quoi ?", "zh": "是什麼的影像？", "speaker": "B"},
+      {"text": "Des visages, des paysages… Ça apparaît, et ça disparaît.", "zh": "臉、風景…出現了，又消失。", "speaker": "A", "note": "un visage＝臉。un paysage＝風景。apparaître＝出現，disparaître＝消失。"},
+      {"text": "Comme des souvenirs, du coup.", "zh": "所以就像回憶一樣。", "speaker": "B", "note": "un souvenir＝回憶（動詞 se souvenir 是「記得」）。du coup＝所以、那麼。"},
+      {"text": "Voilà, c'est ça ! On dirait un rêve.", "zh": "對，就是這樣！看起來像一場夢。", "speaker": "A", "note": "Voilà, c'est ça＝對，就是這樣（對方說中了）。on dirait 後面接名詞＝看起來像…。"},
+      {"text": "J'ai jamais vu ça. Ça a l'air trop beau.", "zh": "我從來沒看過這種的。看起來超美。", "speaker": "B", "spoken": "完整的寫法是 Je n'ai jamais vu ça。ne … jamais＝從來沒有。", "note": "avoir l'air＝看起來。trop 在口語裡是「超」。"},
+      {"text": "Tu vois ! Ça va te plaire.", "zh": "你看吧！你會喜歡的。", "speaker": "A", "note": "ça va te plaire＝你會喜歡（字面是「這會讓你喜歡」）。plaire 就是 s'il vous plaît 裡的那個字。"}
+    ],
+    "keywords": ["sur scène", "vide", "la lumière", "des images", "Ça apparaît, ça disparaît", "des souvenirs", "On dirait un rêve"],
+    "out": {
+      "title": "夏佑國家舞蹈劇院：《Contre-nature》創作日誌 3/4「Enjeux techniques」（3 分鐘）",
+      "url": "https://www.youtube.com/watch?v=6w4yPWvww3U",
+      "how": "做燈光、影像、舞台的人講他們怎麼把回憶變成看得見的東西。劇院上傳了法文和英文字幕。聽得出 images、lumière、souvenir、sur scène 就算數。"
+    },
+    "order": 6,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "tx010",
+    "type": "text",
+    "title": "演出前一天",
+    "kind": "dialogue",
+    "level": 1,
+    "intro": [
+      {"text": "Le spectacle est demain soir, à vingt heures.", "zh": "表演是明天晚上八點。"},
+      {"text": "Léa et Hugo se retrouvent avant, devant le théâtre.", "zh": "Léa 和 Hugo 約好先在劇院前面碰面。"},
+      {"text": "Le spectacle dure une heure et il n'y a pas d'entracte.", "zh": "表演長度是一個小時，沒有中場休息。"},
+      {"text": "La compagnie vient de Paris et ce soir, c'est la dernière répétition.", "zh": "舞團從巴黎來，今天晚上是最後一次排練。"},
+      {"text": "Hugo n'a pas vu de spectacle depuis longtemps.", "zh": "Hugo 已經很久沒看表演了。"}
+    ],
+    "lines": [
+      {"text": "C'est demain, le spectacle ! Ça commence à quelle heure ?", "zh": "表演就是明天了！幾點開始？", "speaker": "B", "spoken": "疑問詞放在句尾，是口語的問法。完整的問句是 À quelle heure est-ce que ça commence ?", "note": "A＝Léa，B＝Hugo。commencer＝開始。"},
+      {"text": "À vingt heures. Mais on se retrouve avant, devant le théâtre ?", "zh": "晚上八點。不過我們先在劇院前面碰面好嗎？", "speaker": "A", "note": "avant＝之前、先（時間）。devant＝在…前面（地方）。"},
+      {"text": "Ça marche. Et ça dure combien de temps ?", "zh": "沒問題。那要演多久？", "speaker": "B", "spoken": "疑問詞放在句尾，是口語的問法。完整的問句是 Combien de temps est-ce que ça dure ?", "note": "durer＝持續。combien de temps＝多久。"},
+      {"text": "Une heure. Y a pas d'entracte.", "zh": "一個小時。沒有中場休息。", "speaker": "A", "spoken": "完整的寫法是 Il n'y a pas d'entracte。", "note": "un entracte＝中場休息。"},
+      {"text": "Tant mieux. Et les danseurs, ils viennent d'où ?", "zh": "那更好。那舞者呢，他們是從哪裡來的？", "speaker": "B", "spoken": "疑問詞放在句尾，是口語的問法。完整的問句是 D'où est-ce qu'ils viennent ?", "note": "tant mieux＝那更好、太好了。venir de…＝來自…；d'où＝從哪裡。"},
+      {"text": "De Paris. La compagnie est en tournée. Ce soir, c'est déjà la dernière répétition.", "zh": "從巴黎來的。舞團在巡演。今天晚上已經是最後一次排練了。", "speaker": "A", "note": "la compagnie＝舞團、劇團。en tournée＝在巡迴演出。déjà＝已經。une répétition＝排練。dernière＝最後的。"},
+      {"text": "Ça fait longtemps que j'ai pas vu de spectacle.", "zh": "我好久沒看表演了。", "speaker": "B", "spoken": "完整的寫法是 que je n'ai pas vu de spectacle。", "note": "ça fait longtemps que…＝已經很久…。"},
+      {"text": "Moi aussi. J'ai vraiment hâte !", "zh": "我也是。我真的很期待！", "speaker": "A"},
+      {"text": "Allez, à demain. Et merci pour la place !", "zh": "好啦，明天見。謝謝妳的票！", "speaker": "B", "note": "Allez 在這裡是「好啦」（要收尾、道別的時候說）。"},
+      {"text": "De rien. À demain !", "zh": "不客氣。明天見！", "speaker": "A"}
+    ],
+    "keywords": ["Ça commence à quelle heure ?", "devant le théâtre", "Ça dure combien de temps ?", "un entracte", "la compagnie", "en tournée", "la dernière répétition", "À demain"],
+    "out": {
+      "title": "夏佑國家舞蹈劇院：《Contre-nature》創作日誌 4/4「Dernières répétitions」（2 分鐘）",
+      "url": "https://www.youtube.com/watch?v=NG23raXN9jA",
+      "how": "編舞家講舞團和首演前最後幾次排練。劇院上傳了法文和英文字幕；法文有兩條，選沒有寫「自動產生」的那一條。聽得出 répétitions、spectacle、compagnie、travailler 就算數。"
+    },
+    "order": 7,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "tx011",
+    "type": "text",
+    "title": "看完之後",
+    "kind": "dialogue",
+    "level": 1,
+    "intro": [
+      {"text": "Léa et Hugo ont vu le spectacle.", "zh": "Léa 和 Hugo 看完了表演。"},
+      {"text": "Hugo a adoré le spectacle, mais il n'a pas tout compris.", "zh": "Hugo 非常喜歡這場表演，可是他沒有全部看懂。"},
+      {"text": "Léa a pleuré à la fin.", "zh": "Léa 在最後哭了。"},
+      {"text": "Son moment préféré, c'est quand les danseurs tournent ensemble.", "zh": "她最喜歡的一段，是舞者一起旋轉的時候。"},
+      {"text": "Après, ils vont boire un verre pour en parler.", "zh": "之後，他們去喝一杯，聊聊這場表演。"}
+    ],
+    "lines": [
+      {"text": "Alors, c'était comment ? T'as aimé ?", "zh": "那，怎麼樣？你喜歡嗎？", "speaker": "A", "spoken": "T'as 是 Tu as：完整的寫法是 Tu as aimé ? 疑問詞 comment 放在句尾，是口語的問法；也可以說 Comment c'était ?", "note": "A＝Léa，B＝Hugo，剛看完表演走出來。c'était 是 c'est 的過去：（剛剛那個）是…。"},
+      {"text": "J'ai adoré ! J'ai pas tout compris, mais c'était magnifique.", "zh": "我超喜歡！我沒有全部看懂，可是非常美。", "speaker": "B", "spoken": "完整的寫法是 Je n'ai pas tout compris。", "note": "adorer＝非常喜歡。j'ai compris＝我懂了（comprendre 的過去）。"},
+      {"text": "Moi, j'ai pleuré à la fin.", "zh": "我啊，最後哭了。", "speaker": "A", "note": "pleurer＝哭。à la fin＝最後。"},
+      {"text": "Ah oui ? C'est quoi, ton moment préféré ?", "zh": "是喔？妳最喜歡哪一段？", "speaker": "B", "spoken": "C'est quoi… 是口語的問法。完整的問句是 Quel est ton moment préféré ?", "note": "préféré＝最喜歡的。"},
+      {"text": "Quand ils tournent ensemble, très vite.", "zh": "他們一起轉、轉得很快的那一段。", "speaker": "A", "note": "ensemble＝一起。"},
+      {"text": "Ah oui, c'était fort. Et la musique, t'as aimé ?", "zh": "對啊，那一段很震撼。那音樂呢，妳喜歡嗎？", "speaker": "B", "spoken": "t'as 是 tu as：完整的寫法是 tu as aimé ?", "note": "fort＝強烈、震撼（也是「很厲害」「大聲」）。"},
+      {"text": "Oui, beaucoup. Ça m'a vraiment touchée.", "zh": "喜歡，很喜歡。我真的很感動。", "speaker": "A", "note": "ça m'a touché＝我很感動（字面是「這碰到我了」）。touchée 多一個 e 是因為說話的是女生，念起來一樣。"},
+      {"text": "Moi aussi. On va boire un verre ? J'ai envie d'en parler.", "zh": "我也是。我們去喝一杯好嗎？我想聊聊這場表演。", "speaker": "B", "note": "avoir envie de…＝想要…。en parler＝談這件事（en 代替剛才那場表演）。"},
+      {"text": "Bonne idée. On y va !", "zh": "好主意。走吧！", "speaker": "A", "note": "On y va＝走吧。"}
+    ],
+    "keywords": ["C'était comment ?", "T'as aimé ?", "J'ai adoré", "J'ai pas tout compris", "ton moment préféré", "Ça m'a touchée", "J'ai envie d'en parler"],
+    "out": {
+      "title": "夏佑國家舞蹈劇院：《Contre-nature》的預告（不到 1 分鐘）",
+      "url": "https://www.youtube.com/watch?v=r5bAhDTdGtk",
+      "how": "劇院放的預告，沒有字幕。看完回去再看一次創作日誌第一集（法文首頁最下面「每個單元配的影片」裡有），這一次先不開字幕：能跟上多少，就是這幾個單元的成果。",
+      "hint": false
+    },
+    "order": 8,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
   }
 ]
