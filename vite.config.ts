@@ -122,12 +122,14 @@ export default defineConfig({
       },
       workbox: {
         // 程式、樣式、字型、圖示放進 precache，離線也能開。
+        // public/trip/ 底下的獨立靜態頁（日文的行前八天，docs/ARCHITECTURE.md 第 19 節）是 html，也在裡面。
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // content/ 不放進 precache：它走 network-first，改了內容不必等程式改版。
         globIgnores: ['content/**'],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
-        navigateFallbackDenylist: [new RegExp(`^${escapeRegExp(base)}content/`)],
+        // 這兩個資料夾底下的網址，precache 對不到時去問網路，不要換成站的 index.html。
+        navigateFallbackDenylist: [new RegExp(`^${escapeRegExp(base)}content/`), new RegExp(`^${escapeRegExp(base)}trip/`)],
         runtimeCaching: [
           {
             urlPattern: new RegExp(`${escapeRegExp(base)}content/.+\\.json$`),

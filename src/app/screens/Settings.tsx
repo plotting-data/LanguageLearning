@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef, useState } from 'preact/hooks';
 import { toDay } from '../../core/day';
 import { countData, type DataCounts, type ExportFile, type ImportMode, type ImportReport } from '../../core/transfer';
 import { SPEECH_RATES, type LangId, type Settings as SettingsData, type ThemeChoice } from '../../core/types';
-import { AVAILABLE_LANGS, LANGS, hasLangPack, loadLangPack } from '../../packs/registry';
+import { AVAILABLE_LANGS, LANGS, hasLangPack, loadLangPack, sitePageOf } from '../../packs/registry';
 import type { LangPack } from '../../packs/types';
 import { useApp } from '../context';
 import { useLoad, useSettings } from '../hooks';
@@ -39,12 +39,16 @@ function CountList({ counts }: { counts: DataCounts }) {
  * 首頁用的兩樣東西：
  * - 自己寫的那一句（每天＿＿之後做三步）。事先講好什麼時候做，顯示在「開始」下面。
  * - 還沒有語言包的語言，舊頁面的網址。只存在這台裝置上（和匯出檔裡），不進公開的 repo。
+ *   站裡已經有一頁可以開的語言（日文的行前八天，docs/ARCHITECTURE.md 第 19 節）沒有這一格：
+ *   首頁開的是站內那一頁，貼了也用不到。之前存的網址不動，那一行說明裡留一個連結開得到。
  * 打完離開那一格（或按 Enter）才存。
  */
 function HomeSetting({ settings, patch }: { settings: SettingsData; patch(change: Partial<SettingsData>): void }) {
   // 打了但不合格、所以沒有存的網址。留在格子裡讓使用者改，不要一按就清掉。
   const [rejected, setRejected] = useState<Partial<Record<LangId, string>>>({});
   const others = LANGS.filter((l) => !hasLangPack(l.id));
+  const pasted = others.filter((l) => sitePageOf(l.id) === undefined);
+  const inSite = others.filter((l) => sitePageOf(l.id) !== undefined);
 
   const saveOldPage = (lang: LangId, raw: string) => {
     const value = raw.trim();
@@ -82,10 +86,12 @@ function HomeSetting({ settings, patch }: { settings: SettingsData; patch(change
       </label>
       {others.length > 0 && (
         <div class="stack">
-          <span class="small muted">
-            還在舊頁面練的語言：貼上舊頁面的網址，首頁就能直接開。網址只存在這台裝置上。
-          </span>
-          {others.map((l) => (
+          {pasted.length > 0 && (
+            <span class="small muted">
+              還在舊頁面練的語言：貼上舊頁面的網址，首頁就能直接開。網址只存在這台裝置上。
+            </span>
+          )}
+          {pasted.map((l) => (
             <div key={l.id} class="stack">
               <label class="stack">
                 <span>{l.name}的舊頁面</span>
@@ -111,6 +117,22 @@ function HomeSetting({ settings, patch }: { settings: SettingsData; patch(change
               )}
             </div>
           ))}
+          {inSite.map((l) => {
+            const saved = safeOldPage(settings.oldPages[l.id]);
+            return (
+              <p key={l.id} class="small muted">
+                {l.name}不用貼：首頁直接開站裡的「{sitePageOf(l.id)?.label}」。
+                {saved !== undefined && (
+                  <>
+                    之前貼的網址還留著，從這裡開：
+                    <a href={saved} target="_blank" rel="noopener noreferrer">
+                      {l.name}的舊頁面
+                    </a>
+                  </>
+                )}
+              </p>
+            );
+          })}
         </div>
       )}
     </section>
