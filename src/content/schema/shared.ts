@@ -59,6 +59,57 @@ export type Phrase = z.infer<typeof PhraseSchema>;
 /** 一個小句子最多幾個字。再長就不是「一聽就要認得」的說法了。 */
 export const PHRASE_MAX_WORDS = 8;
 
+// ───────── 說法（chunk）─────────
+//
+// 要說得出口的說法：「說出口」的練習用（src/packs/shared/chunk.logic.ts）。
+// 項目是說法本身，不是某一句話。它配幾個用得到的場合，一題出一個場合，輪著出：
+// 複習的單位是說法，所以同一個說法下次遇到的是另一個情境。對回 LEARNING.md 的「語塊」「情境線索」。
+
+/** 對方先說的那一句。有寫的場合是「先聽再接話」：題目是聲音。 */
+export const ChunkHeardSchema = z.strictObject({
+  /** 看答案時顯示的那一句。 */
+  text: TextSchema,
+  /** 合成語音照 text 念不對時，另外寫要念的字。 */
+  say: TextSchema.optional(),
+});
+
+/** 一個說法用得到的一個場合。 */
+export const ChunkUseSchema = z.strictObject({
+  /** 情境：用中文寫場合和要做的事，不是翻譯。 */
+  cue: TextSchema,
+  /** 對方先說的那一句。沒寫就是只看情境。 */
+  heard: ChunkHeardSchema.optional(),
+  /**
+   * 示範的那一句。要練的那一塊用星號標起來（src/core/mark.ts）：Sorry, *can I just jump in* here?
+   * 畫面上那一塊加粗，自評只問那一塊說出來了沒。
+   */
+  text: TextSchema,
+  zh: TextSchema,
+  /** 合成語音照 text 念不對時，另外寫要念的字（不含星號）。 */
+  say: TextSchema.optional(),
+  /** 直白也可以的說法。示範是更到位的那一種，兩種都顯示。 */
+  plain: TextSchema.optional(),
+});
+
+/** 一個說法最多配幾個場合。 */
+export const CHUNK_MAX_USES = 4;
+
+export const ChunkSchema = itemSchema('chunk', {
+  /** 說法本身：can I just jump in、run it past。 */
+  text: TextSchema,
+  /** 它的意思或作用，一句中文。 */
+  zh: TextSchema,
+  /**
+   * 用得到的場合。順序定了就不要改，只能往後加：每個場合上次說出來了沒，是照第幾個記的（src/core/variants.ts）。
+   * 第一個通常是它出自的那一篇裡的場合。
+   */
+  uses: z.array(ChunkUseSchema).min(1).max(CHUNK_MAX_USES),
+  /** 出自哪一篇文章。 */
+  from: IdSchema.optional(),
+});
+export type Chunk = z.infer<typeof ChunkSchema>;
+export type ChunkUse = z.infer<typeof ChunkUseSchema>;
+
 // ───────── 文法卡 ─────────
 
 export const GrammarSchema = itemSchema('grammar', {
@@ -116,6 +167,11 @@ export const TextLineSchema = z.strictObject({
    * 只在聽得出差別的時候寫：念錯會變成另一個意思的字（法文句尾的 plus）。
    */
   say: TextSchema.optional(),
+  /**
+   * 「你來說」輪到這一行時顯示的情境：用中文寫這一句要做什麼（「不同意，但要客氣，給一個理由」），不是翻譯。
+   * 有寫就只顯示它，看答案才看到那一句和中文；沒寫的照舊顯示中文。
+   */
+  cue: TextSchema.optional(),
 });
 
 /** 大意的一行：沒有說話者。 */
@@ -174,6 +230,8 @@ export const TextItemSchema = itemSchema('text', {
   intro: z.array(TextIntroLineSchema).min(1).max(TEXT_MAX_INTRO).optional(),
   /** 站外的那一步：這一篇配的是去看什麼。第三步是「去看一段」的語言才用得到。 */
   out: TextOutSchema.optional(),
+  /** 「你來說」預設當哪一個說話者（A、B…）。沒寫就是第二個出現的那一個，讓對方先開口。 */
+  role: z.string().regex(/^\S{1,12}$/, '說話者寫短短的代號，例如 A').optional(),
 });
 export type TextItem = z.infer<typeof TextItemSchema>;
 export type TextLine = z.infer<typeof TextLineSchema>;
@@ -281,8 +339,18 @@ export const PackSchema = z.strictObject({
    * 沒寫就用程式裡的預設（95、85）。只用來標示，不當門檻。
    */
   coverage: z.strictObject({ easy: z.number().min(1).max(100), some: z.number().min(0).max(100) }).optional(),
-  /** 複習一輪最多幾題、一輪最多幾題新的。沒寫就是程式裡的預設（10 和 3）。 */
-  review: z.strictObject({ size: z.number().int().min(1).max(ROUND_MAX), newPerRound: z.number().int().min(0).max(ROUND_MAX) }).optional(),
+  /**
+   * 複習一輪最多幾題、一輪最多幾題新的。沒寫就是程式裡的預設（10 和 3）。
+   * afterText：新的題要等它出自的那一篇（from）在今天之前聽讀過，才會進今天的複習。
+   * 先在對話裡遇到、之後才提取（docs/ARCHITECTURE.md 23.5）。沒寫 from 的題不受影響。
+   */
+  review: z
+    .strictObject({
+      size: z.number().int().min(1).max(ROUND_MAX),
+      newPerRound: z.number().int().min(0).max(ROUND_MAX),
+      afterText: z.literal(true).optional(),
+    })
+    .optional(),
   /**
    * 站外的那一步：title、how 給沒有自己寫 out 的文章用；
    * hosts 是連結可以連到的主機（公開的內容只連官方的來源，清單寫在這裡）。

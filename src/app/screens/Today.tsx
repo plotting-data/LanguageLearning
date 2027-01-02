@@ -103,6 +103,12 @@ export function TodayScreen({ lang }: { lang: LangId }) {
   const { texts, text, plan } = loaded.value;
   const langName = loaded.value.pack.def.name;
   const stageNote = plan.produce ? STAGE_NOTE : QUIET_STAGE_NOTE;
+  // 聽完說大意用哪個語言說：語言包開了「用這個語言說」就給它的名字。
+  const gistIn = loaded.value.pack.def.gist === 'target' ? langName : undefined;
+  // 沒有詞條的語言（英文）：點一行看到的是那一行的中文和說明，不是逐字的註解。
+  const glossless = loaded.value.pack.def.lexicon === undefined;
+  // 語言包列了其他說話者的聲音（英文）：對話裡每個人一個聲音。
+  const cast = loaded.value.pack.def.speech.cast !== undefined;
   const nextNote = plan.produce ? NEXT_NOTE : QUIET_NEXT_NOTE;
   const find = (id: string): TextItem | undefined => texts.find((t) => t.id === id);
 
@@ -142,7 +148,10 @@ export function TodayScreen({ lang }: { lang: LangId }) {
           text={before}
           stage="retell"
           produce={plan.produce}
+          gistIn={gistIn}
           gloss={gloss}
+          glossless={glossless}
+          cast={cast}
           onLookup={onLookup}
           onSpeak={speaker.speak}
           onPlayAll={speaker.playAll}
@@ -164,7 +173,10 @@ export function TodayScreen({ lang }: { lang: LangId }) {
           text={mainText}
           stage={main.stage}
           produce={plan.produce}
+          gistIn={gistIn}
           gloss={gloss}
+          glossless={glossless}
+          cast={cast}
           onLookup={onLookup}
           onSpeak={speaker.speak}
           onPlayAll={speaker.playAll}
@@ -181,6 +193,7 @@ export function TodayScreen({ lang }: { lang: LangId }) {
       <SayStep
         lang={lang}
         text={mainText}
+        cast={cast}
         onSpeak={speaker.speak}
         onDone={() => save(recordSaid(storage, clock, lang, mainText.id, today, main.stage))}
       />,

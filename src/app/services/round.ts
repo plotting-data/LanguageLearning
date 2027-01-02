@@ -22,6 +22,7 @@ import { stateKey, type Attempt, type ItemState, type LangId, type RoundSource, 
 import type { Drill } from '../../packs/types';
 import type { StorageAdapter } from '../../storage/adapter';
 import type { LoadedPack } from './content';
+import { loadTextLogs } from './reading';
 
 // 回合引擎和儲存的接點。
 // drill 只管出題與判題；這裡負責抽題、算到期、寫紀錄、結算、重測、標記。
@@ -101,6 +102,33 @@ export function allCandidates(pack: LoadedPack, today: string): Candidate[] {
   const main = pathPlan(pack.def.mainMode).axis;
   const drills = [...pack.def.drills].sort((a, b) => Number(a.axis !== main) - Number(b.axis !== main));
   return drills.flatMap((drill) => candidatesFor(pack, drill, today));
+}
+
+/**
+ * 還沒練過的題能不能進今天的複習（pack.json 的 review.afterText）。
+ *
+ * 開了的語言（英文）：新的題要等它出自的那一篇（from）在今天之前聽讀過，先在對話裡遇到、之後才提取。
+ * 沒寫 from 的題不受影響。沒開的語言回 undefined：每一題都可以進來，取題和原本一模一樣。
+ *
+ * 看的是「今天之前」，不是「聽讀過」：當天聽讀完那一篇，今天的題數不會變，
+ * 首頁不會出現「第二步做完了，第一步又多出題目」。自己從文章清單打開、按了讀完或聽完的也算聽讀過。
+ */
+export async function newItemReady(storage: StorageAdapter, pack: LoadedPack, today: string): Promise<((itemId: string) => boolean) | undefined> {
+  if (pack.meta.review?.afterText !== true) return undefined;
+  const opened = new Set<string>();
+  for (const [textId, log] of await loadTextLogs(storage, pack.def.id)) {
+    if (log.seen.some((entry) => entry.day < today)) opened.add(textId);
+  }
+  return (itemId) => {
+    const from = (pack.byId.get(itemId) as { from?: unknown } | undefined)?.from;
+    return typeof from !== 'string' || opened.has(from);
+  };
+}
+
+/** 已經練過的題照舊都在；還沒練過的只留可以進來的。ready 沒給就是全部都留。 */
+function readyOnly(candidates: Candidate[], states: ReadonlyMap<string, ItemState>, ready: ((itemId: string) => boolean) | undefined): Candidate[] {
+  if (!ready) return candidates;
+  return candidates.filter((c) => states.has(stateKey(c.itemId, c.axis)) || ready(c.itemId));
 }
 
 /** 這個語言一輪最多幾題、一輪最多幾題新的：pack.json 的 review，沒寫就是 10 和 3。 */
@@ -295,11 +323,12 @@ export async function prepareRound(deps: RoundDeps, pack: LoadedPack, request: R
   if (request.kind === 'due') {
     source = 'due';
     label = DUE_ROUND_LABEL;
+    const ready = await newItemReady(deps.storage, pack, today);
     picked = planRound({
       mode: 'due',
-      candidates: allCandidates(pack, today),
+      candidates: readyOnly(allCandidates(pack, today), states, ready),
       core: pack.meta.core?.ids ?? [],
-      fill: await fillCandidates(deps.storage, pack, today),
+      fill: readyOnly(await fillCandidates(deps.storage, pack, today), states, ready),
       newLimit: limits.newPerRound,
       limit: limits.size,
       states,
@@ -353,11 +382,12 @@ export async function prepareRound(deps: RoundDeps, pack: LoadedPack, request: R
 export async function countDueRound(storage: StorageAdapter, pack: LoadedPack, today: string): Promise<number> {
   const states = new Map((await storage.getItemStates(pack.def.id)).map((s) => [stateKey(s.itemId, s.axis), s]));
   const limits = roundLimits(pack);
+  const ready = await newItemReady(storage, pack, today);
   return planRound({
     mode: 'due',
-    candidates: allCandidates(pack, today),
+    candidates: readyOnly(allCandidates(pack, today), states, ready),
     core: pack.meta.core?.ids ?? [],
-    fill: await fillCandidates(storage, pack, today),
+    fill: readyOnly(await fillCandidates(storage, pack, today), states, ready),
     newLimit: limits.newPerRound,
     limit: limits.size,
     states,

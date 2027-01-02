@@ -7,7 +7,7 @@ import type { LangPack } from '../../packs/types';
 import { useApp } from '../context';
 import { useLoad, useSettings } from '../hooks';
 import { hashFor } from '../router';
-import { chooseVoice, ensureDefaultVoice, speakOptions, voiceInUse } from '../services/speech';
+import { chooseVoice, ensureDefaultVoice, otherVoicesInUse, speakOptions, voiceInUse } from '../services/speech';
 import { isRoboticVoice, voiceGrade } from '../../speech/tts';
 import { safeOldPage } from '../services/today';
 import { buildExport, downloadText, readImport, shareText } from '../services/transfer';
@@ -168,6 +168,9 @@ function VoiceSetting({ lang, pack, settings }: { lang: LangId; pack: LangPack; 
   // 選單顯示的是這一個，所以看到的永遠是按試聽會聽到的。
   const inUse = voiceInUse(listed, settings.voices[lang], pack.speech);
   const hasHuman = voices.some((v) => !isRoboticVoice(v));
+  // 對話裡每個人一個聲音的語言（語言包有列 speech.cast；現在是英文）：上面選的是使用者當的那個人，
+  // 其他人的聲音是站從別的人聲裡挑的。這裡只寫出來是哪幾個，不另外給選單。
+  const others = pack.speech.cast !== undefined && hasHuman ? otherVoicesInUse(listed, settings.voices[lang], pack.speech) : undefined;
 
   if (!tts.supported) return <p class="notice">這個瀏覽器不支援語音。</p>;
   if (voices.length === 0) {
@@ -205,6 +208,13 @@ function VoiceSetting({ lang, pack, settings }: { lang: LangId; pack: LangPack; 
           {hasHuman
             ? '現在選的是機械聲。清單裡沒有標「機械聲」的是人聲，換一個再按試聽。'
             : `這台裝置上${pack.name}只有機械聲。要聽到人聲，先到${VOICE_SETTINGS_PATH}下載${pack.name}的聲音，再回來選。`}
+        </p>
+      )}
+      {others !== undefined && (
+        <p class="small muted">
+          {others.length > 0
+            ? `對話裡其他人的聲音：${others.map((v) => v.name).join('、')}。`
+            : `這台裝置上${pack.name}只有一個人聲，所以對話裡每個人都是同一個聲音。到${VOICE_SETTINGS_PATH}再下載一個${pack.name}的聲音，對方就會換成另一個。`}
         </p>
       )}
       <div class="row">

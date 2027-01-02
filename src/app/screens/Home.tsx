@@ -112,11 +112,16 @@ function PathBody({ model, foreground }: { model: HomeModel; foreground: number 
   }
 
   const { path } = loaded.value;
+  // 新題要等那一篇聽讀過的語言（pack.json 的 review.afterText；英文）：沒有題可以複習是常態，第一天就是。
+  // 第一步照規則直接算做完，但今天什麼都還沒做的時候不說「今天算數了」：做了聽讀才說。
+  // 沒有開這一條的語言（德文、法文）照舊。
+  const nothingYet =
+    loaded.value.pack.meta.review?.afterText === true && !loaded.value.reviewedToday && loaded.value.text?.main?.done !== true;
   return (
     <>
       <Steps path={loaded.value} />
       {path.allDone && <p class="notice good">今天做完了。</p>}
-      {!path.allDone && path.counted && path.next !== 'review' && <p class="notice good">今天算數了。</p>}
+      {!path.allDone && path.counted && path.next !== 'review' && !nothingYet && <p class="notice good">今天算數了。</p>}
       {path.next === 'review' && (
         <a class="btn pri big" href={review}>
           開始

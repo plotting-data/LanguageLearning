@@ -101,10 +101,11 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
 
   /** 念一句。回傳有沒有真的送出去念。 */
   const speak = useCallback(
-    (text: string | null): boolean => {
+    (text: string | null, voice?: number): boolean => {
       const current = settingsRef.current;
       if (!text || !current || !pack) return false;
-      const result = tts.speakNow(text, speakOptions(current, lang, pack.def.speech));
+      // voice：對話裡第幾個說話者的聲音（先聽對方講一句再接話的題，對方那一句用第二個聲音）。
+      const result = tts.speakNow(text, speakOptions(current, lang, pack.def.speech, voice));
       if (result === 'no-voice' || result === 'unsupported') setSilent(result);
       return result === 'spoken';
     },
@@ -134,7 +135,7 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
     const text = next ? next.drill.say(next.question, 'prompt') : null;
     if (!next || !text) return;
     // 沒念出去（沒有語音）就不算播過：畫面不會寫「聽到了什麼？」。
-    if (speak(text)) setPrompted(next.question.qid);
+    if (speak(text, next.drill.voice?.(next.question, 'prompt'))) setPrompted(next.question.qid);
   }, [session, speak]);
 
   /**
@@ -153,7 +154,7 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
         // 自評的練習判完就已經到下一題了。
         holdKeyboard(item);
         playNextPrompt();
-      } else if (settingsRef.current?.speakAnswer) speak(item.drill.say(item.question, 'answer'));
+      } else if (settingsRef.current?.speakAnswer) speak(item.drill.say(item.question, 'answer'), item.drill.voice?.(item.question, 'answer'));
       saved.catch((error: unknown) => setSaveError(messageOf(error)));
       rerender(0);
     },
@@ -167,7 +168,7 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
   const onListen = useCallback((): boolean => {
     const item = session?.current;
     if (!session || !item || session.state.phase !== 'ask') return false;
-    return speak(item.drill.say(item.question, 'prompt'));
+    return speak(item.drill.say(item.question, 'prompt'), item.drill.voice?.(item.question, 'prompt'));
   }, [session, speak]);
 
   /**
@@ -178,7 +179,7 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
     const item = session?.current;
     if (!session || !item || session.state.phase !== 'ask') return;
     setRevealed(item.question.qid);
-    if (settingsRef.current?.speakAnswer) speak(item.drill.say(item.question, 'answer'));
+    if (settingsRef.current?.speakAnswer) speak(item.drill.say(item.question, 'answer'), item.drill.voice?.(item.question, 'answer'));
   }, [session, speak]);
 
   const onNext = useCallback(() => {
@@ -249,9 +250,12 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
           </a>
         </header>
         <p class="empty">
-          {stage.request.kind === 'due'
-            ? '今天沒有到期的題目，目前這一段也沒有還沒練過的。'
-            : '這個範圍裡沒有可以出的題目。'}
+          {stage.request.kind !== 'due'
+            ? '這個範圍裡沒有可以出的題目。'
+            : stage.pack.meta.review?.afterText === true
+              ? // 新題要等它出自的那一篇聽讀過的語言（英文）：沒有題目多半是因為還沒聽讀，寫明要做什麼。
+                '今天沒有到期的題目。一篇聽讀過之後，隔天起那一篇的新題才會進來。'
+              : '今天沒有到期的題目，目前這一段也沒有還沒練過的。'}
         </p>
         {path ? (
           <PathButtons path={path} />
@@ -333,7 +337,12 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
         />
         {answerShown && (
           <div class="row">
-            <button type="button" class="btn icon" aria-label="再念一次" onClick={() => speak(item.drill.say(item.question, 'answer'))}>
+            <button
+              type="button"
+              class="btn icon"
+              aria-label="再念一次"
+              onClick={() => speak(item.drill.say(item.question, 'answer'), item.drill.voice?.(item.question, 'answer'))}
+            >
               🔊
             </button>
           </div>
@@ -344,7 +353,7 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
               type="button"
               class="btn icon"
               aria-label="再念一次"
-              onClick={() => speak(item.drill.say(item.question, 'answer'))}
+              onClick={() => speak(item.drill.say(item.question, 'answer'), item.drill.voice?.(item.question, 'answer'))}
             >
               🔊
             </button>
@@ -431,8 +440,18 @@ function Summary({ lang, pack, session, saveError, path, onMark, onRetest, onAga
   const { correct, total } = roundScore(session.state);
   const fresh = newItemScore(session.state);
   const wrong = session.wrongItems().length;
-  // 整輪都是只用按的自評題（聽懂）：沒有「打錯字」這回事。
+  // 整輪都是只用按的自評題（聽懂、說出口）：沒有「打錯字」這回事。說法照這一輪出的是哪一種題：
+  // 聽得懂就好的（read 那一軸）是聽懂了沒，要會用的（say 那一軸）是說出來了沒。
   const tapOnly = session.items.every((item) => item.drill.input === 'tap');
+  const heardOnly = session.items.every((item) => item.drill.axis === 'read');
+  const saidOnly = session.items.every((item) => item.drill.axis === 'say');
+  const relabelHint = !tapOnly
+    ? '打錯字的可以改標「會」，猜對的可以改標「弱」。'
+    : heardOnly
+      ? '按錯的可以在這裡改：聽懂的標「會」，沒聽懂的標「弱」。'
+      : saidOnly
+        ? '按錯的可以在這裡改：說出來的標「會」，沒說出來的標「弱」。'
+        : '按錯的可以在這裡改：說出來、聽懂的標「會」，沒有的標「弱」。';
   const headingRef = useRef<HTMLHeadingElement>(null);
   const textLang = pack.def.speech.locale.split('-')[0];
 
@@ -466,7 +485,7 @@ function Summary({ lang, pack, session, saveError, path, onMark, onRetest, onAga
               {fresh.later > 0 && `，再問一次會了 ${fresh.later} 題`}。
             </p>
           )}
-          <p class="muted small">{tapOnly ? '按錯的可以在這裡改：聽懂的標「會」，沒聽懂的標「弱」。' : '打錯字的可以改標「會」，猜對的可以改標「弱」。'}</p>
+          <p class="muted small">{relabelHint}</p>
         </section>
 
         <div class="list">

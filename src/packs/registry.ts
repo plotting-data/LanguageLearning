@@ -7,6 +7,7 @@ import type { LangPack } from './types';
 const LOADERS: Partial<Record<LangId, () => Promise<{ default: LangPack }>>> = {
   de: () => import('./de/index'),
   fr: () => import('./fr/index'),
+  en: () => import('./en/index'),
 };
 
 /**
@@ -16,6 +17,8 @@ const LOADERS: Partial<Record<LangId, () => Promise<{ default: LangPack }>>> = {
 export const AVAILABLE_LANGS: readonly { id: LangId; name: string; cloud?: true }[] = [
   { id: 'de', name: '德文', cloud: true },
   { id: 'fr', name: '法文' },
+  // 英文現在全部是公開的內容；比較私人的那一包之後才接（docs/ARCHITECTURE.md 23.8），到時候在這裡標 cloud。
+  { id: 'en', name: '英文' },
 ];
 
 /** 要去問雲端的語言。 */

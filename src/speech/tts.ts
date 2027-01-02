@@ -25,6 +25,13 @@ export interface SpeakOptions {
    * 不然會落到清單的第一個，蘋果裝置上那常常是很機械的聲音。
    */
   hints?: Pick<VoiceHints, 'prefer' | 'avoid'> | undefined;
+  /**
+   * 對話裡第幾個說話者的聲音：0（或沒給）是上面決定的那個主要的聲音；1 起是其他人，
+   * 從這個語言別的人聲裡挑（castVoices）。要一起給 cast 才有作用。
+   */
+  slot?: number | undefined;
+  /** 其他說話者用的聲音，照名字排先後。沒給的話 slot 不看，每一句都用主要的聲音。 */
+  cast?: readonly string[] | undefined;
   /** 0.75／1／1.25。 */
   rate: number;
   /** 這一句開始念了。連播時用來標出念到哪一行。 */
@@ -195,6 +202,38 @@ export function guessVoice(voices: readonly VoiceInfo[], hints: VoiceHints): Voi
   return exact[0] ?? voices[0];
 }
 
+/** 同一個聲音的不同版本（一般的、下載的高品質版）算同一個人：名字在括號前面的那一段。 */
+function persona(voice: VoiceInfo): string {
+  return voice.name.replace(/\s*[（(].*$/u, '').trim().toLowerCase();
+}
+
+/**
+ * 對話裡每個說話者用哪個聲音。回傳 count 個：第 0 個是主要的聲音（main），其他人從這個語言別的人聲裡挑。
+ * voices 要先用 voicesFor() 排好。
+ *
+ * - 先照 cast 的名字順序（比對方式和偏好名單一樣）；再來是清單上其他的人聲。同一個名字有幾個版本時品質好的先。
+ * - 機械聲不挑。和已經分出去的聲音是同一個人的（同名的另一個版本）也不挑：兩個人聽起來會一樣。
+ * - 人聲不夠分就輪著用；只有主要的那一個時，每個人都是它。
+ */
+export function castVoices(voices: readonly VoiceInfo[], main: VoiceInfo | undefined, cast: readonly string[], count: number): VoiceInfo[] {
+  if (main === undefined || count <= 0) return [];
+  const picked: VoiceInfo[] = [main];
+  const taken = new Set([persona(main)]);
+  const take = (voice: VoiceInfo) => {
+    if (taken.has(persona(voice))) return;
+    taken.add(persona(voice));
+    picked.push(voice);
+  };
+  // sort 是穩定的：同一級的照清單原本的順序。
+  const human = [...voices.filter((v) => !isRoboticVoice(v))].sort((x, y) => voiceGrade(x) - voiceGrade(y));
+  for (const name of cast) {
+    const hit = human.find((v) => !taken.has(persona(v)) && v.name.toLowerCase().includes(name.toLowerCase()));
+    if (hit) take(hit);
+  }
+  for (const voice of human) take(voice);
+  return Array.from({ length: count }, (_, i) => picked[i % picked.length] as VoiceInfo);
+}
+
 const POLL_MS = 250;
 const POLL_TIMES = 12;
 
@@ -258,7 +297,10 @@ export function createTts(env: SpeechEnv): Tts {
     utterance.rate = options.rate;
     // 指定的 voice 要是這個語言的才用；不然照名字的線索挑，沒有線索就用這個語言的第一個。
     const fallback = options.hints ? guessVoice(candidates, { locale: options.locale, ...options.hints }) : candidates[0];
-    const chosen = candidates.find((v) => v.uri === options.voiceUri)?.uri ?? fallback?.uri;
+    const main = candidates.find((v) => v.uri === options.voiceUri) ?? fallback;
+    // 對話裡的其他說話者：從主要的聲音以外的人聲裡挑。沒有給 cast、或是第 0 個，就是主要的聲音。
+    const slot = options.cast !== undefined && options.slot !== undefined && options.slot > 0 ? Math.floor(options.slot) : 0;
+    const chosen = (slot > 0 ? castVoices(candidates, main, options.cast ?? [], slot + 1)[slot] : main)?.uri;
     const voice = chosen === undefined ? undefined : all.find((v) => (v.voiceURI || v.name) === chosen);
     if (voice) utterance.voice = voice;
 

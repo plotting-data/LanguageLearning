@@ -174,6 +174,8 @@ describe('首頁：今天', () => {
     // 三格排成一排，每一格只放得下幾個字：寫短的。
     expect(steps()[0]).toBe('✓ 沒有到期（做完了）');
     expect(screen.getByRole('link', { name: '接著聽今天這一篇' })).toBeTruthy();
+    // 第一步算做完，所以照規則寫「今天算數了」。英文（新題要等那一篇聽讀過）不一樣：screens/English.test.tsx。
+    expect(screen.getByText('今天算數了。')).toBeTruthy();
   });
 
   it('自己寫的那一句顯示在按鈕下面；沒寫就沒有', async () => {
@@ -186,28 +188,28 @@ describe('首頁：今天', () => {
 });
 
 describe('首頁：還沒有語言包的語言', () => {
-  it('今天排到英文、還沒貼網址：按鈕帶去設定', async () => {
+  it('今天排到西文、還沒貼網址：按鈕帶去設定', async () => {
     const s = services();
-    await s.storage.patchSettings({ schedule: { '3': 'en' } });
+    await s.storage.patchSettings({ schedule: { '3': 'es' } });
     await shown(s);
-    expect(screen.getByRole('heading', { name: '今天：英文' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '今天：西文' })).toBeTruthy();
     expect(document.querySelector('.steps')).toBeNull();
     expect(screen.getByRole('link', { name: '到設定貼上舊頁面的網址' }).getAttribute('href')).toBe('#/settings');
   });
 
   it('貼了網址：開舊頁面（開新分頁）；不用先按過「開」就可以記成今天碰過', async () => {
     const s = services();
-    await s.storage.patchSettings({ schedule: { '3': 'en' }, oldPages: { en: 'https://example.com/english' } });
+    await s.storage.patchSettings({ schedule: { '3': 'es' }, oldPages: { es: 'https://example.com/spanish' } });
     await shown(s);
     const open = screen.getByRole('link', { name: '開舊頁面' });
-    expect(open.getAttribute('href')).toBe('https://example.com/english');
+    expect(open.getAttribute('href')).toBe('https://example.com/spanish');
     expect(open.getAttribute('target')).toBe('_blank');
     expect(open.getAttribute('rel')).toBe('noopener noreferrer');
 
     // 舊頁面是另一個分頁：練完回來時站常常是重新載入的，記不得剛剛按過「開」。所以這一顆一直都在。
     fireEvent.click(screen.getByRole('button', { name: '記成今天碰過' }));
     expect(await screen.findByText('今天碰過了。')).toBeTruthy();
-    expect(await s.storage.listTouches('en')).toMatchObject([{ lang: 'en', day: TODAY, how: 'tick' }]);
+    expect(await s.storage.listTouches('es')).toMatchObject([{ lang: 'es', day: TODAY, how: 'tick' }]);
     expect(screen.queryByRole('button', { name: '記成今天碰過' })).toBeNull();
     // 「今天碰過了」那一行和那顆按鈕一樣高（home.css 的 .touched），按了之後下面不會動。
     expect(screen.getByText('今天碰過了。').classList.contains('touched')).toBe(true);
@@ -429,14 +431,14 @@ describe('首頁：站裡有一頁可以開的語言（日文的行前八天）'
 });
 
 describe('首頁：這週與語言', () => {
-  it('語言是一排五個小格，永遠同樣五個、同樣的順序：有語言包的到語言首頁，日文開站裡的行前八天，英文和西文是舊頁面', async () => {
+  it('語言是一排五個小格，永遠同樣五個、同樣的順序：有語言包的（德文、法文、英文）到語言首頁，日文開站裡的行前八天，西文是舊頁面', async () => {
     const s = services();
     await s.storage.patchSettings({ oldPages: { es: 'https://example.com/es' } });
     await shown(s);
     expect(chipNames()).toEqual(['德文', '法文', '英文', '日文', '西文']);
     // 還沒有紀錄的語言包：下面那一行是空的；沒有語言包的寫它開的是什麼。
-    expect(chipNotes()).toEqual(['', '', '舊頁面', '行前八天', '舊頁面']);
-    expect(chips().map((chip) => chip.getAttribute('href'))).toEqual(['#/de', '#/fr', '#/settings', `${import.meta.env.BASE_URL}trip/ja/index.html`, 'https://example.com/es']);
+    expect(chipNotes()).toEqual(['', '', '', '行前八天', '舊頁面']);
+    expect(chips().map((chip) => chip.getAttribute('href'))).toEqual(['#/de', '#/fr', '#/en', `${import.meta.env.BASE_URL}trip/ja/index.html`, 'https://example.com/es']);
     // 貼的舊頁面是別的站，照舊開新分頁；站裡的頁面留在同一個視窗。
     expect(chips().map((chip) => chip.getAttribute('target'))).toEqual([null, null, null, null, '_blank']);
     expect(chips()[4]?.getAttribute('rel')).toBe('noopener noreferrer');
@@ -471,20 +473,20 @@ describe('首頁：這週與語言', () => {
     await s.storage.touch({ lang: 'ja', day: '2026-12-29', how: 'tick', at: '2026-12-29T20:00:00.000Z' });
     await shown(s);
     // 每一行最多四個中文字的寬度：一格很窄。
-    expect(chipNotes()).toEqual(['3 天前', '', '舊頁面', '行前八天', '舊頁面']);
+    expect(chipNotes()).toEqual(['3 天前', '', '', '行前八天', '舊頁面']);
     expect(chips().map((chip) => chip.classList.contains('on'))).toEqual([false, false, false, false, false]);
     // 小格是連結，裡面沒有按鈕；「今天碰過」只在今天那張卡上記。
     expect(document.querySelector('.lang-chips button')).toBeNull();
 
     // 今天有紀錄（在別的地方記的）：那一格寫今天碰過、塗色。
     await s.storage.touch({ lang: 'es', day: TODAY, how: 'tick', at: `${TODAY}T08:00:00.000Z` });
-    await waitFor(() => expect(chipNotes()).toEqual(['3 天前', '', '舊頁面', '行前八天', '今天碰過']));
+    await waitFor(() => expect(chipNotes()).toEqual(['3 天前', '', '', '行前八天', '今天碰過']));
     expect(chips().map((chip) => chip.classList.contains('on'))).toEqual([false, false, false, false, true]);
     // 讀螢幕的人聽到的是完整的一句：語言、碰過沒有、按了會開什麼。
     expect(chips().map((chip) => chip.getAttribute('aria-label'))).toEqual([
       '德文，上次是 3 天前',
       '法文',
-      '英文，到設定貼上舊頁面的網址',
+      '英文',
       '日文，開行前八天',
       '西文，今天碰過，到設定貼上舊頁面的網址',
     ]);
@@ -592,18 +594,18 @@ describe('首頁：週表（和「這週」同一張）', () => {
     expect(today().classList.contains('held')).toBe(true);
     expect(today().innerHTML).toBe(before);
 
-    // 把今天（週三）從彈性一路點到英文：每一下都存了，七格也跟著換，但今天那張卡一個字都沒變。
+    // 把今天（週三）從彈性一路點到西文（還沒有語言包的那一個）：每一下都存了，七格也跟著換，但今天那張卡一個字都沒變。
     // 今天是哪個語言一換，那張卡的高度就不一樣；跟著換的話，正在點的那七格會往上或往下跑。
-    for (const slot of ['德', '法', '英']) {
+    for (const slot of ['德', '法', '英', '日', '西']) {
       fireEvent.click(screen.getByRole('button', { name: /^週三：/ }));
       await waitFor(() => expect(scheduleText()[2]).toBe(`三${slot}`));
       expect(today().innerHTML).toBe(before);
       expect(screen.getByRole('heading', { name: '今天：德文' })).toBeTruthy();
     }
-    expect((await s.storage.getSettings()).schedule).toEqual({ '3': 'en' });
+    expect((await s.storage.getSettings()).schedule).toEqual({ '3': 'es' });
 
     fireEvent.click(screen.getByRole('button', { name: '改好了' }));
-    expect(await screen.findByRole('heading', { name: '今天：英文' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: '今天：西文' })).toBeTruthy();
     expect(today().hasAttribute('inert')).toBe(false);
     expect(today().classList.contains('held')).toBe(false);
     expect(document.querySelector('.steps')).toBeNull();

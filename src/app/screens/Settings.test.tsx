@@ -32,7 +32,7 @@ describe('設定：語音', () => {
   it('列出這台裝置的德文 voice，預設用名字猜的那個', async () => {
     const services = makeServices();
     await shown(services);
-    const select = (await screen.findByRole('combobox')) as HTMLSelectElement;
+    const select = (await screen.findByRole('combobox', { name: '德文的聲音' })) as HTMLSelectElement;
     await waitFor(() => expect(select.value).toBe('uri:Anna'));
     // 機械聲排到最後，名字後面標出來。
     expect(Array.from(select.options).map((o) => o.textContent)).toEqual([
@@ -54,7 +54,7 @@ describe('設定：語音', () => {
     const services = makeServices();
     await services.storage.patchSettings({ voices: { de: EDDY } });
     await shown(services);
-    const select = (await screen.findByRole('combobox')) as HTMLSelectElement;
+    const select = (await screen.findByRole('combobox', { name: '德文的聲音' })) as HTMLSelectElement;
     await waitFor(() => expect(select.value).toBe('uri:Anna'));
     expect((await services.storage.getSettings()).voices.de).toBe('uri:Anna');
     expect(await chosenHere(services)).toBeUndefined();
@@ -63,7 +63,7 @@ describe('設定：語音', () => {
   it('自己選了機械聲：有一行說明；站之後不會把它換掉（聲音的清單再來一次也一樣）', async () => {
     const services = makeServices();
     await shown(services);
-    const select = (await screen.findByRole('combobox')) as HTMLSelectElement;
+    const select = (await screen.findByRole('combobox', { name: '德文的聲音' })) as HTMLSelectElement;
     // 新的裝置：剛挑完預設（Anna），使用者當場自己選了機械聲。
     await waitFor(async () => expect((await services.storage.getSettings()).voices.de).toBe('uri:Anna'));
     fireEvent.change(select, { target: { value: EDDY } });
@@ -89,7 +89,7 @@ describe('設定：語音', () => {
         '這台裝置上德文只有機械聲。要聽到人聲，先到手機的「設定」>「輔助使用」>「閱讀與朗讀」（舊一點的系統叫「語音內容」）>「聲音」下載德文的聲音，再回來選。',
       ),
     ).toBeTruthy();
-    const select = screen.getByRole('combobox') as HTMLSelectElement;
+    const select = screen.getByRole('combobox', { name: '德文的聲音' }) as HTMLSelectElement;
     expect(select.value).toBe(EDDY);
     expect((await services.storage.getSettings()).voices).toEqual({});
 
@@ -137,9 +137,10 @@ describe('設定：語音', () => {
     const services = makeServices();
     await services.storage.patchSettings({ voices: { de: 'uri:別台的' } });
     await shown(services);
-    const select = (await screen.findByRole('combobox')) as HTMLSelectElement;
+    const select = (await screen.findByRole('combobox', { name: '德文的聲音' })) as HTMLSelectElement;
     await waitFor(() => expect(select.value).toBe('uri:Anna'));
-    fireEvent.click(screen.getByRole('button', { name: /試聽/ }));
+    // 第一顆「試聽」是德文那一列的。
+    fireEvent.click(screen.getAllByRole('button', { name: /試聽/ })[0] as HTMLElement);
     expect(services.speech.spoken.at(-1)).toMatchObject({ voice: 'Anna' });
     expect((await services.storage.getSettings()).voices.de).toBe('uri:別台的');
   });
@@ -147,7 +148,7 @@ describe('設定：語音', () => {
   it('自己選的會記住，也記下是在這台裝置選的', async () => {
     const services = makeServices();
     await shown(services);
-    const select = (await screen.findByRole('combobox')) as HTMLSelectElement;
+    const select = (await screen.findByRole('combobox', { name: '德文的聲音' })) as HTMLSelectElement;
     await waitFor(() => expect(select.value).toBe('uri:Anna'));
     fireEvent.change(select, { target: { value: 'uri:Markus' } });
     await waitFor(async () => expect((await services.storage.getSettings()).voices.de).toBe('uri:Markus'));
@@ -159,8 +160,8 @@ describe('設定：語音', () => {
     await services.storage.patchSettings({ rate: 1.25 });
     await shown(services);
     await waitFor(async () => expect((await services.storage.getSettings()).voices.de).toBe('uri:Anna'));
-    await waitFor(() => expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('uri:Anna'));
-    fireEvent.click(screen.getByRole('button', { name: /試聽/ }));
+    await waitFor(() => expect((screen.getByRole('combobox', { name: '德文的聲音' }) as HTMLSelectElement).value).toBe('uri:Anna'));
+    fireEvent.click(screen.getAllByRole('button', { name: /試聽/ })[0] as HTMLElement);
     expect(services.speech.spoken).toEqual([{ text: dePack.speech.sample, lang: 'de-DE', rate: 1.25, voice: 'Anna' }]);
   });
 
@@ -168,18 +169,19 @@ describe('設定：語音', () => {
     const services = makeServices({ voices: [{ name: 'Samantha', lang: 'en-US' }] });
     await shown(services);
     expect(await screen.findByText(/這台裝置沒有德文語音/)).toBeTruthy();
-    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('combobox', { name: '德文的聲音' })).toBeNull();
   });
 
   it('voice 清單晚一點才來：來了就出現', async () => {
     const services = makeServices({ voices: [] });
     await shown(services);
-    // 有語言包的語言各一列（德文、法文），都還在等清單。
-    expect(await screen.findAllByText(/正在讀取這台裝置的語音/)).toHaveLength(2);
+    // 有語言包的語言各一列（德文、法文、英文），都還在等清單。
+    expect(await screen.findAllByText(/正在讀取這台裝置的語音/)).toHaveLength(3);
     services.speech.setVoices([{ name: 'Anna', lang: 'de-DE' }], true);
-    // 只有德文的語音：德文那一列出現選單，法文那一列說這台裝置沒有法文語音。
+    // 只有德文的語音：德文那一列出現選單，法文、英文那兩列說這台裝置沒有那個語言的語音。
     await waitFor(() => expect(screen.getByRole('combobox')).toBeTruthy());
     expect(await screen.findByText(/這台裝置沒有法文語音/)).toBeTruthy();
+    expect(await screen.findByText(/這台裝置沒有英文語音/)).toBeTruthy();
     await waitFor(async () => expect((await services.storage.getSettings()).voices.de).toBe('uri:Anna'));
   });
 
@@ -315,15 +317,12 @@ describe('設定：首頁', () => {
     await waitFor(async () => expect((await services.storage.getSettings()).anchor).toBe('睡前刷牙之後做三步'));
   });
 
-  it('舊頁面的網址：還在舊頁面練的語言各一格（英文、西文）；https 開頭才存', async () => {
+  it('舊頁面的網址：還在舊頁面練的語言各一格（現在只有西文）；https 開頭才存', async () => {
     const services = makeServices();
     await shown(services);
-    const labels = ['英文的舊頁面', '西文的舊頁面'];
-    for (const label of labels) expect(screen.getByLabelText(label)).toBeTruthy();
-    expect(screen.queryByLabelText('德文的舊頁面')).toBeNull();
-
-    fireEvent.change(screen.getByLabelText('英文的舊頁面'), { target: { value: ' https://example.com/en ' } });
-    await waitFor(async () => expect((await services.storage.getSettings()).oldPages).toEqual({ en: 'https://example.com/en' }));
+    expect(screen.getByLabelText('西文的舊頁面')).toBeTruthy();
+    // 有語言包的語言沒有這一格。
+    for (const label of ['德文的舊頁面', '法文的舊頁面', '英文的舊頁面']) expect(screen.queryByLabelText(label)).toBeNull();
 
     fireEvent.change(screen.getByLabelText('西文的舊頁面'), { target: { value: 'javascript:alert(1)' } });
     expect(await screen.findByText(/網址要以 https:\/\/ 開頭/)).toBeTruthy();
@@ -331,24 +330,23 @@ describe('設定：首頁', () => {
     expect((screen.getByLabelText('西文的舊頁面') as HTMLInputElement).value).toBe('javascript:alert(1)');
     expect(screen.getByLabelText('西文的舊頁面').getAttribute('aria-invalid')).toBe('true');
     fireEvent.change(screen.getByLabelText('西文的舊頁面'), { target: { value: 'http://example.com/es' } });
-    expect((await services.storage.getSettings()).oldPages).toEqual({ en: 'https://example.com/en' });
+    expect((await services.storage.getSettings()).oldPages).toEqual({});
 
-    // 改對了：存起來，錯誤訊息消失。
-    fireEvent.change(screen.getByLabelText('西文的舊頁面'), { target: { value: 'https://example.com/es' } });
-    await waitFor(async () =>
-      expect((await services.storage.getSettings()).oldPages).toEqual({ en: 'https://example.com/en', es: 'https://example.com/es' }),
-    );
+    // 改對了：存起來（前後的空白不算），錯誤訊息消失。
+    fireEvent.change(screen.getByLabelText('西文的舊頁面'), { target: { value: ' https://example.com/es ' } });
+    await waitFor(async () => expect((await services.storage.getSettings()).oldPages).toEqual({ es: 'https://example.com/es' }));
     expect(screen.queryByText(/網址要以 https:\/\/ 開頭/)).toBeNull();
     expect(screen.getByLabelText('西文的舊頁面').getAttribute('aria-invalid')).toBe('false');
   });
 
-  it('把網址清空就是拿掉；其他語言的不動', async () => {
+  it('把網址清空就是拿掉；其他語言的不動（英文進站之前貼的網址留著，雖然已經沒有那一格）', async () => {
     const services = makeServices();
     await services.storage.patchSettings({ oldPages: { en: 'https://example.com/en', es: 'https://example.com/es' } });
     await shown(services);
+    expect(screen.queryByLabelText('英文的舊頁面')).toBeNull();
     expect((screen.getByLabelText('西文的舊頁面') as HTMLInputElement).value).toBe('https://example.com/es');
-    fireEvent.change(screen.getByLabelText('英文的舊頁面'), { target: { value: '' } });
-    await waitFor(async () => expect((await services.storage.getSettings()).oldPages).toEqual({ es: 'https://example.com/es' }));
+    fireEvent.change(screen.getByLabelText('西文的舊頁面'), { target: { value: '' } });
+    await waitFor(async () => expect((await services.storage.getSettings()).oldPages).toEqual({ en: 'https://example.com/en' }));
   });
 
   // 日文在站裡有一頁「行前八天」（docs/ARCHITECTURE.md 第 19 節）：首頁開的是它，貼網址用不到。
@@ -364,7 +362,7 @@ describe('設定：首頁', () => {
 
   it('之前存的日文網址不動：說明裡多一個連結開得到，改別的格子也不會把它弄掉', async () => {
     const services = makeServices();
-    await services.storage.patchSettings({ oldPages: { en: 'https://example.com/en', ja: 'https://example.com/ja' } });
+    await services.storage.patchSettings({ oldPages: { es: 'https://example.com/es', ja: 'https://example.com/ja' } });
     await shown(services);
     expect(screen.queryByLabelText('日文的舊頁面')).toBeNull();
     expect(screen.getByText(/日文不用貼/).textContent).toBe('日文不用貼：首頁直接開站裡的「行前八天」。之前貼的網址還留著，從這裡開：日文的舊頁面');
@@ -373,9 +371,9 @@ describe('設定：首頁', () => {
     expect(old.getAttribute('href')).toBe('https://example.com/ja');
     expect(old.getAttribute('target')).toBe('_blank');
     expect(old.getAttribute('rel')).toBe('noopener noreferrer');
-    expect((await services.storage.getSettings()).oldPages).toEqual({ en: 'https://example.com/en', ja: 'https://example.com/ja' });
+    expect((await services.storage.getSettings()).oldPages).toEqual({ es: 'https://example.com/es', ja: 'https://example.com/ja' });
 
-    fireEvent.change(screen.getByLabelText('英文的舊頁面'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('西文的舊頁面'), { target: { value: '' } });
     await waitFor(async () => expect((await services.storage.getSettings()).oldPages).toEqual({ ja: 'https://example.com/ja' }));
     fireEvent.change(screen.getByLabelText('西文的舊頁面'), { target: { value: 'https://example.com/es' } });
     await waitFor(async () =>
