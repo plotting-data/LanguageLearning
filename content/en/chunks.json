@@ -448,5 +448,545 @@
     "addedOn": "2027-01-02",
     "rev": 1,
     "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k126",
+    "type": "chunk",
+    "text": "lucky you",
+    "zh": "聽到對方的好運，替他高興",
+    "uses": [
+      {"cue": "學生說姊姊幫他們弄到了演唱會的票。先表示驚訝，再說他運氣真好。", "text": "Oh, really? *Lucky you*!", "zh": "真的嗎？你運氣真好！", "plain": "You're so lucky!"},
+      {"cue": "聽學生說了什麼。說他運氣真好，再問他有什麼計畫。", "heard": {"text": "I've got three weeks off in August."}, "text": "Three weeks? *Lucky you*! Any plans?", "zh": "三個星期？真好！有什麼計畫嗎？"},
+      {"cue": "學生說他家走路五分鐘就到海邊。說他運氣真好，再問他常不常去。", "text": "Five minutes from the beach? *Lucky you*! Do you go often?", "zh": "走五分鐘就到海邊？真好！你常去嗎？"}
+    ],
+    "from": "tx107",
+    "note": "替對方高興，帶一點羨慕。口氣要真心；平平地說可能像在酸他。",
+    "sets": ["teach"],
+    "order": 126,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k127",
+    "type": "chunk",
+    "text": "what did you think of",
+    "zh": "問對方對一件事的看法",
+    "uses": [
+      {"cue": "學生說他星期六去聽了演唱會。問他的看法：他覺得那場演唱會怎麼樣。", "text": "And *what did you think of* the concert?", "zh": "那你覺得那場演唱會怎麼樣？", "plain": "Did you like the concert?"},
+      {"cue": "聽學生說了什麼。先有點反應，再問他的看法。", "heard": {"text": "I finally watched that film you told me about."}, "text": "Oh, good! *What did you think of* it?", "zh": "喔，太好了！你覺得怎麼樣？"},
+      {"cue": "學生上週去了一家新開的餐廳。先提起那家餐廳，再問他對那裡的菜有什麼看法。", "text": "So, the new restaurant. *What did you think of* the food?", "zh": "那家新餐廳，你覺得菜怎麼樣？"}
+    ],
+    "from": "tx107",
+    "note": "問看法時 think 配的是 what，不是 how（What did you think of it?）。How was it? 也對。",
+    "sets": ["teach"],
+    "order": 127,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k128",
+    "type": "chunk",
+    "text": "what happened next",
+    "zh": "問接下來發生了什麼事，請對方講下去",
+    "uses": [
+      {"cue": "學生說聽完演唱會，他們沒趕上最後一班車。先有點反應，再問後來怎麼了。", "text": "Oh no! *What happened next*?", "zh": "唉呀！後來呢？", "plain": "And then?"},
+      {"cue": "聽學生說了什麼。重複讓你意外的那一點，再問後來怎麼了。", "heard": {"text": "I opened the door, and there was a strange cat on my bed."}, "text": "A strange cat? *What happened next*?", "zh": "一隻不認識的貓？後來呢？"},
+      {"cue": "學生講到他在機場發現護照不見了，就停住了。先有點反應，再問後來怎麼了。", "text": "Your passport! *What happened next*?", "zh": "你的護照！後來呢？"}
+    ],
+    "from": "tx107",
+    "note": "對方講到一半停下來的時候問。先對他剛說的那一點有反應，再問這一句。",
+    "sets": ["teach"],
+    "order": 128,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k129",
+    "type": "chunk",
+    "text": "I'm sorry to hear that",
+    "zh": "聽到不好的消息，表示難過",
+    "uses": [
+      {"cue": "學生說星期天他媽媽生病了。先表示難過，再問她好一點了沒。", "text": "Oh, *I'm sorry to hear that*. Is she feeling better now?", "zh": "喔，聽了真難過。她現在好一點了嗎？"},
+      {"cue": "聽學生說了什麼。先表示難過，再問是不是又卡在停車。", "heard": {"text": "I failed my driving test again."}, "text": "Oh, *I'm sorry to hear that*. Was it the parking again?", "zh": "喔，真遺憾。又是停車那一關嗎？"},
+      {"cue": "學生說他整個假期都在感冒，哪裡都沒去。表示難過，再問他現在好了沒。", "text": "*I'm sorry to hear that*. Are you better now?", "zh": "聽了真難過。你現在好了嗎？"}
+    ],
+    "from": "tx107",
+    "note": "對方說了壞消息的時候用。只說 Sorry 像在為自己做的事道歉。後面再問一句，話才接得下去。",
+    "sets": ["teach"],
+    "order": 129,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k130",
+    "type": "chunk",
+    "text": "what a shame",
+    "zh": "事情不如意，表示可惜",
+    "uses": [
+      {"cue": "學生說健行取消了。說真可惜，再提議下個週末。", "text": "*What a shame*. Maybe next weekend?", "zh": "真可惜。也許下個週末？"},
+      {"cue": "聽學生說了什麼。說真可惜，再問是什麼蛋糕。", "heard": {"text": "I made you a cake, but I left it on the bus."}, "text": "Oh, *what a shame*! What kind of cake was it?", "zh": "喔，真可惜！是什麼蛋糕？"},
+      {"cue": "學生說他想看的那場表演，票賣完了。說真可惜，問他有沒有別的場次。", "text": "Oh, *what a shame*. Are there any other dates?", "zh": "喔，真可惜。還有別的場次嗎？"}
+    ],
+    "from": "tx107",
+    "note": "shame 在這裡是「可惜」，不是「丟臉」。覺得可惜就說；生病、過世這種壞消息說 I'm sorry to hear that。",
+    "sets": ["teach"],
+    "order": 130,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k131",
+    "type": "chunk",
+    "text": "go on",
+    "zh": "請對方繼續說下去",
+    "uses": [
+      {"cue": "學生說這個故事很長，才講了開頭。表示你在聽，請他繼續。", "text": "Uh-huh. *Go on*.", "zh": "嗯哼。繼續說。", "plain": "Please continue."},
+      {"cue": "聽學生說了什麼。他怕你覺得無聊：說一點也不會，請他繼續，說你很想聽。", "heard": {"text": "Something strange happened. But maybe it's boring for you."}, "text": "Not at all. *Go on*, I'd love to hear it.", "zh": "一點也不會。繼續說，我很想聽。"},
+      {"cue": "學生講到一半停下來，說抱歉講太久了。說不會、很有趣，請他繼續。", "text": "No, it's interesting. *Go on*.", "zh": "不會，很有趣。繼續說。"}
+    ],
+    "from": "tx108",
+    "note": "請對方繼續講。說得輕一點；說重了會像在催他。",
+    "sets": ["teach"],
+    "order": 131,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k132",
+    "type": "chunk",
+    "text": "that must have been",
+    "zh": "說那件事當時一定很怎麼樣，後面接形容詞",
+    "uses": [
+      {"cue": "學生說半夜進不了旅館，手機又沒電。先嘆一聲，再說那種情況一定壓力很大。", "text": "Oh dear. *That must have been* stressful.", "zh": "唉呀。那一定壓力很大。", "plain": "How stressful!"},
+      {"cue": "聽學生說了什麼。說那一定很可怕，再問他走丟了多久。", "heard": {"text": "When I was ten, I got lost in a department store."}, "text": "Oh, *that must have been* scary. How long were you lost?", "zh": "喔，那一定很可怕。你走丟了多久？"},
+      {"cue": "學生說他去年第一次一個人出國旅行。說那一定很刺激。", "text": "All on your own? *That must have been* exciting.", "zh": "完全一個人？那一定很刺激。"}
+    ],
+    "from": "tx108",
+    "note": "must have been＝（當時）一定很…。回應已經發生的事，表示你體會得到他的感受。",
+    "sets": ["teach"],
+    "order": 132,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k133",
+    "type": "chunk",
+    "text": "I didn't catch",
+    "zh": "說自己沒聽清楚某一段",
+    "uses": [
+      {"cue": "學生一口氣講了很長一句，最後那一段你沒聽清楚。道歉，說沒聽清楚最後那一段。", "text": "Sorry, *I didn't catch* the last part.", "zh": "抱歉，最後那一段我沒聽清楚。", "plain": "Sorry, can you say that again?"},
+      {"cue": "聽學生說了什麼。數字你沒聽清楚，fifteen 和 fifty 很像：說沒聽清楚，再問是哪一個。", "heard": {"text": "It cost fifty pounds."}, "text": "Sorry, *I didn't catch* the number. Fifteen or fifty?", "zh": "抱歉，數字我沒聽清楚。十五還是五十？"},
+      {"cue": "線上上課，學生的畫面卡住了一下，你沒聽到他的問題。說他剛才卡住了，你沒聽清楚他的問題。", "text": "Sorry, you froze for a second. *I didn't catch* your question.", "zh": "抱歉，你剛才卡住了一下。我沒聽清楚你的問題。"}
+    ],
+    "from": "tx108",
+    "note": "catch 在這裡是「聽清楚」。說的是自己沒聽到；後面接沒聽到的是哪一段。",
+    "sets": ["teach"],
+    "order": 133,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k134",
+    "type": "chunk",
+    "text": "what happened in the end",
+    "zh": "問事情最後怎麼樣",
+    "uses": [
+      {"cue": "學生說鑰匙在窗戶下面的盒子裡。你聽懂了；問他事情最後怎麼樣。", "text": "I see! So *what happened in the end*?", "zh": "原來如此！那最後怎麼樣了？", "plain": "How did it end?"},
+      {"cue": "聽學生說了什麼。先嘆一聲，再問最後怎麼樣。", "heard": {"text": "My brother and I both wanted the car on Saturday."}, "text": "Oh dear. So *what happened in the end*?", "zh": "唉呀。那最後怎麼樣？"},
+      {"cue": "學生上週說他回程的班機被取消了，還在等通知。這週提起這件事，問他最後怎麼樣。", "text": "Last week your flight was cancelled. *What happened in the end*?", "zh": "上週你的班機被取消了。最後怎麼樣了？"}
+    ],
+    "from": "tx108",
+    "note": "in the end＝最後、結果。at the end 是「在…的結尾」，常接 of…（at the end of the film）。",
+    "sets": ["teach"],
+    "order": 134,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k135",
+    "type": "chunk",
+    "text": "have I got that right",
+    "zh": "把聽到的重說一次，確認自己聽對了",
+    "uses": [
+      {"cue": "學生講完了。用一句話把重點重說一次（門鎖著、鄰居幫了忙），再問你有沒有聽對。", "text": "So the door was locked, and a neighbour helped you. *Have I got that right*?", "zh": "所以門鎖著，然後一位鄰居幫了你們。我這樣說對嗎？", "plain": "Is that right?"},
+      {"cue": "聽學生說了什麼。把他有空的時間重說一次，確認你聽對了。", "heard": {"text": "I'm free on Monday and Wednesday, but only after lunch."}, "text": "So Monday or Wednesday afternoon. *Have I got that right*?", "zh": "所以是星期一或星期三的下午。我這樣說對嗎？"},
+      {"cue": "學生解釋他家過年的順序：先拜拜，再吃飯，最後發紅包。重說一次順序，確認你聽對了。", "text": "So first you pray, then you eat, then the red envelopes. *Have I got that right*?", "zh": "所以先拜拜，再吃飯，最後是紅包。我這樣說對嗎？"}
+    ],
+    "from": "tx108",
+    "note": "先用自己的話把重點說一次，再問這一句。have got 是英式常用的說法；也可以說 Did I get that right?",
+    "sets": ["teach"],
+    "order": 135,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k136",
+    "type": "chunk",
+    "text": "me neither",
+    "zh": "對方說了否定的事，表示自己也一樣",
+    "uses": [
+      {"cue": "學生說他不喜歡做菜。你也一樣：先附和，再說一點自己的（你只會煮麵）。", "text": "*Me neither*! I can only make noodles.", "zh": "我也不喜歡！我只會煮麵。", "plain": "I don't like it either."},
+      {"cue": "聽學生說了什麼。你也一樣：附和，再說一點自己的（你都整晚看電影）。", "heard": {"text": "I can't sleep on planes."}, "text": "*Me neither*. I just watch films all night.", "zh": "我也睡不著。我都整晚看電影。"},
+      {"cue": "學生說他從來沒去過歐洲。你也沒去過：附和，再問他最想去哪裡。", "text": "*Me neither*. Where would you most like to go?", "zh": "我也沒去過。你最想去哪裡？"}
+    ],
+    "from": "tx109",
+    "note": "對方的句子是否定的（don't、can't、never），附和說 Me neither（口語），不是 Me too。",
+    "sets": ["teach"],
+    "order": 136,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k137",
+    "type": "chunk",
+    "text": "let me think",
+    "zh": "被問到一時答不出來，先爭取一點時間",
+    "uses": [
+      {"cue": "學生反過來問你最拿手的菜是什麼。你一時想不出來：先爭取一點時間（我想一下）。", "text": "Hmm, *let me think*.", "zh": "嗯，我想一下。"},
+      {"cue": "聽學生問了什麼。先說這是個好問題，爭取一點時間（我想一下），再回答（也許是 cosy）。", "heard": {"text": "What's your favourite English word?"}, "text": "Oh, good question. *Let me think*. Maybe 'cosy'.", "zh": "喔，好問題。我想一下。也許是 cosy。"},
+      {"cue": "學生問 job 和 work 差在哪裡。你需要幾秒鐘整理：先說這是個好問題，再爭取一點時間（我想一下）。", "text": "Good question. *Let me think* for a second.", "zh": "問得好。讓我想一下。"}
+    ],
+    "from": "tx109",
+    "note": "一時答不出來就先說這一句，不用沉默，也不用道歉。",
+    "sets": ["teach"],
+    "order": 137,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k138",
+    "type": "chunk",
+    "text": "how do you say that",
+    "zh": "想不到一個字怎麼說，或請對方用英文說",
+    "uses": [
+      {"cue": "學生問你最拿手的菜。你要說番茄炒蛋，講到「炒」想不到英文：把卡住說出口（那個怎麼說），再接上 stir-fry。", "text": "Probably tomato and egg… *how do you say that*… stir-fry.", "zh": "大概是番茄和蛋的…那個怎麼說…炒菜。"},
+      {"cue": "聽學生問了什麼。你要回答火鍋，一時想不到英文：把卡住說出口（那個怎麼說），再接上 hot pot。", "heard": {"text": "What did you have for dinner last night?"}, "text": "A kind of… *how do you say that*… hot pot!", "zh": "一種…那個怎麼說…火鍋！"},
+      {"cue": "學生講到一半夾了一個中文的詞，那個字他學過。請他用英文說。", "text": "OK. And *how do you say that* in English?", "zh": "好。那個用英文怎麼說？"}
+    ],
+    "from": "tx109",
+    "note": "問句要有 do you（How do you say that?）。How to say that? 不是完整的問句。",
+    "sets": ["teach"],
+    "order": 138,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k139",
+    "type": "chunk",
+    "text": "that reminds me",
+    "zh": "對方的話讓你想到一件事，順著帶出來",
+    "uses": [
+      {"cue": "學生說他媽媽也會做這道菜。這讓你想到一件事：先說出來，再問他媽媽是不是傳了一道食譜給他。", "text": "*That reminds me*. Didn't your mum pass on one of her recipes to you?", "zh": "這讓我想到一件事。你媽媽不是傳了一道她的食譜給你嗎？"},
+      {"cue": "聽學生說了什麼。這讓你想到他在讀的那本書：先說出來，再問他讀完了沒。", "heard": {"text": "I love rainy days. I stay in and read."}, "text": "*That reminds me*. Have you finished that book about Iceland?", "zh": "這讓我想到一件事。那本講冰島的書你讀完了嗎？"},
+      {"cue": "學生聊到他的貓。這讓你想到鄰居那隻貓的照片：說你一定要給他看。", "text": "Oh, *that reminds me*. I must show you a photo of my neighbour's cat.", "zh": "喔，這讓我想到，我一定要給你看我鄰居那隻貓的照片。"}
+    ],
+    "from": "tx109",
+    "note": "順著對方的話帶出一件相關的事。有了這一句，新的話題是從他的話接過去的，不是突然換的。",
+    "sets": ["teach"],
+    "order": 139,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k140",
+    "type": "chunk",
+    "text": "let me put it another way",
+    "zh": "對方沒聽懂，換一個說法再說一次",
+    "uses": [
+      {"cue": "學生聽不懂你問的 pass on。說你換個說法，再用簡單的字重問：媽媽有沒有教他做菜。", "text": "*Let me put it another way*. Did your mum teach you how to cook something?", "zh": "我換個說法。你媽媽有沒有教你做什麼菜？", "plain": "I mean, did your mum teach you how to cook something?"},
+      {"cue": "聽學生問了什麼。說你換個說法，再用簡單的字重問：他和妹妹感情好不好。", "heard": {"text": "Sorry, what is 'get on with'?"}, "text": "*Let me put it another way*. Are you and your sister good friends?", "zh": "我換個說法。你和妹妹感情好嗎？"},
+      {"cue": "你問學生 What are you up to this weekend? 他愣住了。說你換個說法，再用簡單的字問他週末的計畫。", "text": "*Let me put it another way*. What are your plans for this weekend?", "zh": "我換個說法。你這個週末有什麼計畫？"}
+    ],
+    "from": "tx109",
+    "note": "put 在這裡是「表達」。對方不懂的是字，同一句再說一次幫助不大：先說這一句，再用簡單的字重說。",
+    "sets": ["teach"],
+    "order": 140,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k141",
+    "type": "chunk",
+    "text": "do you mean",
+    "zh": "不確定對方要說哪一個，說出來讓他選",
+    "uses": [
+      {"cue": "學生說 I was very boring。你不確定他要說哪一個字：先說抱歉，把兩個字都說出來讓他選。", "text": "Sorry, *do you mean* 'bored' or 'boring'?", "zh": "抱歉，你是說 bored 還是 boring？（他要說的是 bored）", "plain": "Bored or boring?"},
+      {"cue": "聽學生說了什麼。他的時間前後對不上：把兩種可能用對的說法說出來，問他是哪一個。", "heard": {"text": "I will go to Japan last year."}, "text": "Sorry, *do you mean* you went last year, or you're going next year?", "zh": "抱歉，你是說去年去了，還是明年要去？"},
+      {"cue": "學生先說星期二要出國，後來又說星期四。你不確定是哪一天：把兩天都說出來，問他指的是哪一天。", "text": "*Do you mean* Tuesday or Thursday?", "zh": "你是說星期二還是星期四？"}
+    ],
+    "from": "tx110",
+    "note": "聽不出對方要說哪一個的時候用。把兩個可能都說出來讓他選，對的那一個由他自己說出口。",
+    "sets": ["teach"],
+    "order": 141,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k142",
+    "type": "chunk",
+    "text": "easy to mix up",
+    "zh": "告訴對方這兩個本來就容易搞混",
+    "uses": [
+      {"cue": "學生分清楚 bored 和 boring 了。肯定他，再讓他安心：這兩個字本來就容易搞混。", "text": "Exactly. Those two are *easy to mix up*.", "zh": "沒錯。這兩個很容易搞混。", "plain": "Those two are confusing."},
+      {"cue": "聽學生說了什麼。讓他安心：講得快的時候本來就容易搞混。", "heard": {"text": "Sorry! I always say 'he' when I mean 'she'."}, "text": "Don't worry. They're *easy to mix up* when you speak fast.", "zh": "別擔心。講得快的時候很容易搞混。"},
+      {"cue": "學生把 kitchen 說成 chicken，很不好意思。讓他安心：這兩個字很容易搞混。", "text": "It's fine. 'Kitchen' and 'chicken' are *easy to mix up*.", "zh": "沒關係。kitchen 和 chicken 很容易搞混。"}
+    ],
+    "from": "tx110",
+    "note": "mix up＝搞混。對方弄錯的時候說，意思是「這很平常」。",
+    "sets": ["teach"],
+    "order": 142,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k143",
+    "type": "chunk",
+    "text": "needs … after it",
+    "zh": "用一句話解釋：這個字後面一定要接什麼",
+    "uses": [
+      {"cue": "學生問 he said me 還是 he told me。給答案，再用一句話解釋：tell 後面要有人。", "text": "It's 'he told me'. 'Tell' *needs* a person *after it*.", "zh": "是 he told me。tell 後面要接人。"},
+      {"cue": "聽學生說了什麼。先用對的說法回一次，再用一句話解釋：哪個字後面要接什麼。", "heard": {"text": "I'm waiting my friend."}, "text": "Waiting for your friend? 'Wait' *needs* 'for' *after it*.", "zh": "在等你的朋友？wait 後面要接 for。", "say": "Waiting for your friend? 'Wait' needs 'four' after it."},
+      {"cue": "學生寫 I listen music every day。差一點就對了：用一句話解釋 listen 後面要接什麼。", "text": "Nearly. 'Listen' *needs* 'to' *after it*.", "zh": "差一點。listen 後面要接 to。", "say": "Nearly. 'Listen' needs 'too' after it."}
+    ],
+    "from": "tx110",
+    "note": "解釋少了介系詞或受詞的錯，一句就夠：哪個字後面要接什麼。",
+    "sets": ["teach"],
+    "order": 143,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k144",
+    "type": "chunk",
+    "text": "I'd say",
+    "zh": "說出自己會怎麼說，不把話說死",
+    "uses": [
+      {"cue": "學生問 in the weekend 還是 at the weekend。你不是百分之百確定：先肯定這個問題，再說你自己會怎麼說。", "text": "Good question. *I'd say* 'at the weekend'.", "zh": "問得好。我會說 at the weekend。", "plain": "I think it's 'at the weekend'."},
+      {"cue": "聽學生問了什麼。有人這樣說，但你自己會用 really：說出你會怎麼說。", "heard": {"text": "Can I say 'very delicious'?"}, "text": "People do, but *I'd say* 'really delicious'.", "zh": "有人這樣說，不過我會說 really delicious。"},
+      {"cue": "學生問寫信給老師，結尾用 Best regards 還是 Cheers。說你自己會用哪一個。", "text": "To a teacher, *I'd say* 'Best regards'.", "zh": "寫給老師的話，我會說 Best regards。"}
+    ],
+    "from": "tx110",
+    "note": "I'd＝I would。答案不只一個、或不是百分之百確定的時候，用它說出自己的選擇。",
+    "sets": ["teach"],
+    "order": 144,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k145",
+    "type": "chunk",
+    "text": "let's check",
+    "zh": "不確定的時候，提議一起查",
+    "uses": [
+      {"cue": "你剛說了你會怎麼說，但不是百分之百確定。提議查一下。", "text": "*Let's check*, though.", "zh": "不過我們查一下。"},
+      {"cue": "聽學生問了什麼。你覺得兩個都可以，但不確定：先說你的想法，再提議一起查。", "heard": {"text": "Is it 'dreamed' or 'dreamt'?"}, "text": "Both, I think, but *let's check*.", "zh": "我想兩個都可以，不過我們查一下。（兩個都對）"},
+      {"cue": "你改學生的作文，不確定 different to 這個說法對不對。不要猜：說你不確定，提議現在查。", "text": "I'm not sure about this one. *Let's check* now.", "zh": "這個我不確定。我們現在查一下。（different to 英式可以說；different from 兩邊都通）"}
+    ],
+    "from": "tx110",
+    "note": "不確定就說這一句，不用硬答，也不用道歉。查到之後把結果說出來。",
+    "sets": ["teach"],
+    "order": 145,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k146",
+    "type": "chunk",
+    "text": "let's get started",
+    "zh": "準備好了，開始上課或做正事",
+    "uses": [
+      {"cue": "你們坐下來，要一起看他寫的短文。說開始吧。", "text": "Right, *let's get started*.", "zh": "好，我們開始吧。", "plain": "Let's start."},
+      {"cue": "聽學生說了什麼。他遲到了，很不好意思：說完全沒關係，請他坐下，開始上課。", "heard": {"text": "Sorry I'm late! My bus didn't come."}, "text": "No problem at all. Take a seat, and *let's get started*.", "zh": "完全沒關係。請坐，我們開始吧。"},
+      {"cue": "線上上課，學生的麥克風終於修好了。說你聽得到他了，開始上課。", "text": "Great, I can hear you now. *Let's get started*.", "zh": "太好了，我聽得到你了。我們開始吧。"}
+    ],
+    "from": "tx111",
+    "note": "開始做正事的時候說。也可以說 Let's start，意思一樣。句首的 Right 是「好，那麼」。",
+    "sets": ["teach"],
+    "order": 146,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k147",
+    "type": "chunk",
+    "text": "there's a word missing",
+    "zh": "告訴對方句子裡少了一個字，讓他自己找",
+    "uses": [
+      {"cue": "你們一起看他寫的短文。第一句少了一個字：只告訴他少了一個字，不說是哪一個。", "text": "First sentence: *there's a word missing*.", "zh": "第一句：少了一個字。", "plain": "You forgot a word."},
+      {"cue": "聽學生念了什麼。差一點就對了：告訴他哪個字後面少了一個字，不說少的是哪個字。", "heard": {"text": "'She is afraid dogs.' Is that right?", "say": "'She is afraid dogs'. Is that right?"}, "text": "Nearly. *There's a word missing* after 'afraid'.", "zh": "差一點。afraid 後面少了一個字（of）。"},
+      {"cue": "學生寫 We arrived the airport at six。請他慢慢再讀一次，告訴他哪個字後面少了一個字，不說少的是哪個字。", "text": "Read it again slowly. *There's a word missing* after 'arrived'.", "zh": "慢慢再讀一次。arrived 後面少了一個字（at）。"}
+    ],
+    "from": "tx111",
+    "note": "只說少了一個字，讓他自己回頭找。找不到再告訴他在哪個字後面。",
+    "sets": ["teach"],
+    "order": 147,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k148",
+    "type": "chunk",
+    "text": "well spotted",
+    "zh": "對方發現了錯，稱讚他看出來了",
+    "uses": [
+      {"cue": "學生自己找到少的那個字了。稱讚他看出來了，再把對的說一次（stayed in）。", "text": "*Well spotted*! 'Stayed in'.", "zh": "好眼力！是 stayed in。", "plain": "That's right!"},
+      {"cue": "聽學生說了什麼。稱讚他自己看出來、自己改好了。", "heard": {"text": "Wait. I wrote 'childs'. It should be 'children'."}, "text": "*Well spotted*! You fixed it yourself.", "zh": "好眼力！你自己改好了。"},
+      {"cue": "學生發現你在講義上打錯了一個字。說他說得對，稱讚他眼尖，謝謝他。", "text": "Oh, you're right. *Well spotted*, thank you!", "zh": "喔，你說得對。好眼力，謝謝你！"}
+    ],
+    "from": "tx111",
+    "note": "spot＝注意到、發現。稱讚的是「你自己看出來了」。",
+    "sets": ["teach"],
+    "order": 148,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k149",
+    "type": "chunk",
+    "text": "fine as it is",
+    "zh": "告訴對方這個不用改",
+    "uses": [
+      {"cue": "學生問第二句有沒有問題。那一句是對的：告訴他照現在這樣就好，不用改。", "text": "That one's *fine as it is*.", "zh": "那一句這樣就很好，不用改。", "plain": "That one is correct."},
+      {"cue": "聽學生問了什麼。你會留著不動：告訴他現在這樣就可以。", "heard": {"text": "Should I make this sentence longer?"}, "text": "No, I'd leave it. It's *fine as it is*.", "zh": "不用，我會留著。現在這樣就很好。"},
+      {"cue": "學生想把信的開頭改得更正式，其實現在這樣就很好。告訴他你不會改。", "text": "I wouldn't change the opening. It's *fine as it is*.", "zh": "開頭我不會改。現在這樣就很好。"}
+    ],
+    "from": "tx111",
+    "note": "as it is＝照現在這樣。對的句子就說不用改；自己不確定的先查，不要順手改掉。",
+    "sets": ["teach"],
+    "order": 149,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k150",
+    "type": "chunk",
+    "text": "we'd normally say",
+    "zh": "對方的句子不自然，給他平常的說法",
+    "uses": [
+      {"cue": "學生寫 In the evening I played with my friends。文法沒錯，但大人不這樣說：先說不算錯，再給平常的說法（spent the evening with）。", "text": "It's not wrong, but *we'd normally say* 'I spent the evening with my friends'.", "zh": "這不算錯，不過我們通常會說「I spent the evening with my friends」。", "plain": "It's better to say 'I spent the evening with my friends'."},
+      {"cue": "聽學生說了什麼。你聽得懂，但英文不這樣說：給他平常的說法。", "heard": {"text": "My home has four people."}, "text": "I see what you mean, but *we'd normally say* 'there are four of us'.", "zh": "我懂你的意思，不過我們通常會說「there are four of us」。"},
+      {"cue": "學生說 I ate medicine。聽得懂，但平常不這樣說：給他平常的說法，告訴他不用 ate。", "text": "OK! *We'd normally say* 'I took some medicine', not 'ate'.", "zh": "好！我們通常會說「I took some medicine」，不說 ate。"}
+    ],
+    "from": "tx111",
+    "note": "we'd＝we would。文法沒錯、只是不自然的時候用：先說它不算錯，再給平常的說法。",
+    "sets": ["teach"],
+    "order": 150,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k151",
+    "type": "chunk",
+    "text": "sorry to keep you waiting",
+    "zh": "讓對方等了之後道歉",
+    "uses": [
+      {"cue": "你找一張學習單，讓學生等了一下。道歉讓他久等，說學習單找到了。", "text": "*Sorry to keep you waiting*. I've found the worksheet now.", "zh": "抱歉讓你久等了。學習單我找到了。", "plain": "Sorry about that."},
+      {"cue": "聽學生問了什麼。線上上課你晚了幾分鐘才連上：說你上線了，道歉讓他久等。", "heard": {"text": "Hello? Can you hear me?"}, "text": "Yes, I'm here now. *Sorry to keep you waiting*.", "zh": "聽得到，我上線了。抱歉讓你久等了。"},
+      {"cue": "你遲到了五分鐘，學生已經在等。一進門先道歉讓他久等，說路上塞車。", "text": "*Sorry to keep you waiting*! The traffic was terrible.", "zh": "抱歉讓你久等了！路上塞得很嚴重。"}
+    ],
+    "from": "tx112",
+    "note": "讓人等了就說這一句：找東西、接電話、遲到都可以。後面接一句發生了什麼事。",
+    "sets": ["teach"],
+    "order": 151,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k152",
+    "type": "chunk",
+    "text": "five more minutes",
+    "zh": "說還有幾分鐘，或再多幾分鐘",
+    "uses": [
+      {"cue": "學生問還有沒有時間。告訴他：再五分鐘。", "text": "We have *five more minutes*.", "zh": "我們還有五分鐘。", "plain": "We have five minutes left."},
+      {"cue": "聽學生問了什麼。時間不夠了：婉拒，告訴他只有五分鐘了（再五分鐘）。", "heard": {"text": "Can we do one more exercise?"}, "text": "I'm afraid not. We only have *five more minutes*.", "zh": "恐怕不行。我們只剩五分鐘了。"},
+      {"cue": "學生下週要考試，想多練一下。你可以多留五分鐘：請他放心，告訴他。", "text": "Don't worry. I can stay for *five more minutes*.", "zh": "別擔心。我可以多留五分鐘。"}
+    ],
+    "from": "tx112",
+    "note": "more 放在數字後面：five more minutes、two more questions。不說 more five minutes。",
+    "sets": ["teach"],
+    "order": 152,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k153",
+    "type": "chunk",
+    "text": "for homework this week",
+    "zh": "先說這是這週的功課，再一次講完",
+    "uses": [
+      {"cue": "學生舉了一個很好的例子。先肯定，再交代這週的功課：準備一分鐘的口頭分享，講那家咖啡店。", "text": "Lovely. *For homework this week*, please prepare a one-minute talk about that coffee shop.", "zh": "很棒。這週的功課，請準備一分鐘的口頭分享，講那家咖啡店。", "plain": "Please prepare a one-minute talk about that coffee shop."},
+      {"cue": "聽學生問了什麼。這週的功課是看一支短片、寫下五個新的字：一句話講完。", "heard": {"text": "So what do I need to do this week?"}, "text": "*For homework this week*, please watch one short video and write down five new words.", "zh": "這週的功課，請看一支短片，寫下五個新的字。"},
+      {"cue": "這週你想出兩樣功課：讀那篇文章，再回答三個問題。用一句話一次講完。", "text": "*For homework this week*, please read the article and answer the three questions.", "zh": "這週的功課，請讀那篇文章，並回答那三個問題。"}
+    ],
+    "from": "tx112",
+    "note": "先說這一句，對方知道接下來是功課；要做的事一句話講完。homework 不可數，不加 s。",
+    "sets": ["teach"],
+    "order": 153,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k154",
+    "type": "chunk",
+    "text": "let's stop here",
+    "zh": "結束今天的課",
+    "uses": [
+      {"cue": "學生問還有沒有別的功課。沒有了：說就這樣，今天上到這裡。", "text": "No, that's all. *Let's stop here* for today.", "zh": "沒有，就這樣。我們今天就上到這裡。"},
+      {"cue": "聽學生說了什麼。時間到了：先說可惜時間到了，再說今天到這裡，下週從他的問題開始。", "heard": {"text": "Sorry, I have one more long question."}, "text": "We're out of time, I'm afraid. *Let's stop here* and start with it next week.", "zh": "恐怕時間到了。我們今天到這裡，下週從這一題開始。"},
+      {"cue": "學生看起來很累，也剛好講完一個段落。說這裡剛好可以收尾，今天就到這裡。", "text": "You look tired, and this is a good place to finish. *Let's stop here*.", "zh": "你看起來累了，這裡也剛好可以收尾。我們今天就到這裡。"}
+    ],
+    "from": "tx112",
+    "note": "要結束的時候說；不一定要找理由。口語也說 Let's call it a day。",
+    "sets": ["teach"],
+    "order": 154,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "k155",
+    "type": "chunk",
+    "text": "same time next week",
+    "zh": "確認下次上課是同一個時間",
+    "uses": [
+      {"cue": "下課了。謝謝他，確認下週同一個時間上課。", "text": "Thank you. *Same time next week*?", "zh": "謝謝你。下週同一個時間？", "plain": "Shall we meet at the same time next week?"},
+      {"cue": "聽學生問了什麼。告訴他照舊，再問他方不方便。", "heard": {"text": "When is our next lesson?"}, "text": "*Same time next week*, if that works for you.", "zh": "下週同一個時間，如果你方便的話。"},
+      {"cue": "學生問下週要不要改時間。不用改：告訴他照舊。", "text": "No need to change. *Same time next week* is fine.", "zh": "不用改。下週同一個時間就可以。"}
+    ],
+    "from": "tx112",
+    "note": "整句是 Shall we meet at the same time next week? 句尾上揚是在問，往下是在告訴對方。",
+    "sets": ["teach"],
+    "order": 155,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
   }
 ]

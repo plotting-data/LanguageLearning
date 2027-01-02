@@ -4,6 +4,7 @@ import type { Chunk, Phrase, TextItem } from '../../src/content/schema/shared';
 import { countWords } from '../../src/core/coverage';
 import { lineWords } from '../../src/core/gloss';
 import { unmarked } from '../../src/core/mark';
+import { pickToday, type TextLog } from '../../src/core/reading';
 import { enSpeechPitfalls, lineHasChunk, validateEn } from '../../src/packs/en/schema';
 import { readPackDir } from './content-fs';
 
@@ -41,16 +42,42 @@ describe('content/en：真正的內容', () => {
     expect(result.issues).toEqual([]);
   });
 
-  it('一個單元一篇對話；同一種類型的 id 和順序是連著的，order 就是 id 的號碼', () => {
-    expect(texts.length).toBeGreaterThanOrEqual(6);
+  it('一個單元一篇對話；檔案裡照 id 排，新的接在最後面；同一種類型的 order 是連著的號碼', () => {
+    expect(texts.length).toBeGreaterThanOrEqual(12);
     expect(texts.every((t) => t.kind === 'dialogue')).toBe(true);
-    for (const t of texts) expect(t.order, t.id).toBe(Number(t.id.replace(/^tx/, '')));
-    const orders = texts.map((t) => t.order);
-    expect(orders).toEqual([...orders].sort((a, b) => a - b));
+    const ids = texts.map((t) => Number(t.id.replace(/^tx/, '')));
+    expect(ids).toEqual([...ids].sort((a, b) => a - b));
     for (const kind of Object.keys(pack.labels.sets)) {
-      const list = texts.filter((t) => t.sets?.[0] === kind).map((t) => t.order);
+      const list = texts.filter((t) => t.sets?.[0] === kind).map((t) => t.order).sort((a, b) => a - b);
       expect(list, kind).toEqual(list.map((_, i) => (list[0] as number) + i));
     }
+  });
+
+  // 第二批排在第一批還沒開始的單元前面（docs/ARCHITECTURE.md 第 14 節第 47 點、23.12）：
+  // 今天的路照 order 開新的一篇，所以 order 和 id 的順序不一樣。
+  it('今天的路開新單元的順序：第一批的第一個、第二批的六個、第一批其餘的', () => {
+    const path = texts
+      .filter((t) => t.sets?.[0] === 'teach')
+      .sort((a, b) => a.order - b.order)
+      .map((t) => t.id);
+    expect(path).toEqual(['tx101', 'tx107', 'tx108', 'tx109', 'tx110', 'tx111', 'tx112', 'tx102', 'tx103', 'tx104', 'tx105', 'tx106']);
+    expect(texts.every((t) => t.listOnly !== true)).toBe(true);
+  });
+
+  // 第二批上線時，使用者的手機上已經聽讀過第一批的第一個單元。
+  // 開始過的那一篇照紀錄接著做，不看 order；之後開的新單元才是第二批的第一個。
+  it('已經聽讀過 tx101 的人：先把它的第二次做完，下一個新單元是 tx107，不是 tx102', () => {
+    const logs = new Map<string, TextLog>([['tx101', { seen: [{ day: '2026-11-02', stage: 'first' }] }]]);
+    expect(pickToday(texts, logs, '2026-11-09').main).toMatchObject({ id: 'tx101', stage: 'again' });
+    logs.set('tx101', { seen: [{ day: '2026-11-02', stage: 'first' }, { day: '2026-11-09', stage: 'again' }] });
+    const next = pickToday(texts, logs, '2026-11-16');
+    expect(next.main).toMatchObject({ id: 'tx107', stage: 'first' });
+    // 同一天，tx101 到了該重述的時候，排在新的一篇前面先做。
+    expect(next.before).toMatchObject({ id: 'tx101', stage: 'retell' });
+  });
+
+  it('什麼都還沒聽讀過的人：從 tx101 開始', () => {
+    expect(pickToday(texts, new Map(), '2026-11-02').main).toMatchObject({ id: 'tx101', stage: 'first' });
   });
 
   it('每一段對話 85 到 140 個字', () => {
@@ -98,7 +125,8 @@ describe('content/en：真正的內容', () => {
       // 說法的類型和它出自的那一篇一樣。
       for (const c of own) expect(c.sets, c.id).toEqual(t.sets);
     }
-    const rank = new Map(texts.map((t, i) => [t.id, i]));
+    // 名單照今天的路開單元的順序（order），不是檔案裡的順序。
+    const rank = new Map(texts.map((t) => [t.id, t.order]));
     const order = pack.core.ids.map((id) => rank.get((chunks.find((c) => c.id === id) ?? phrases.find((p) => p.id === id))?.from ?? '') ?? -1);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(pack.core.ids.length).toBeLessThanOrEqual(pack.core.limit);
@@ -167,5 +195,20 @@ describe('content/en：語音會念錯的寫法都另外寫了念法', () => {
 
   it('每一句都過', () => {
     for (const line of spoken) expect(enSpeechPitfalls(line.text, line.say), `${line.where}「${line.text}」`).toEqual([]);
+  });
+
+  // 2027-01-02 寫教課第二批時查到的（docs/CONTENT.md「英文」的語音那一節）：
+  // 句號在後引號裡面、後面還有句子時，語音把那個句號念成逗號，兩句連在一起。
+  // 畫面上的寫法不變；另外寫的念法只把句號移到引號外面。
+  it('句號在後引號裡面、後面還有句子的，另外寫了念法把句號移到引號外面', () => {
+    const inside = /\.'\s+\S/;
+    const hit = spoken.filter((line) => inside.test(line.text));
+    expect(hit.length).toBeGreaterThan(0);
+    for (const line of hit) {
+      expect(line.say, `${line.where}「${line.text}」`).toBeDefined();
+      expect(inside.test(line.say ?? ''), `${line.where} 的念法「${line.say}」`).toBe(false);
+      // 字一個都沒有換：只動了標點。
+      expect(lineWords(line.say ?? ''), line.where).toEqual(lineWords(line.text));
+    }
   });
 });
