@@ -63,7 +63,7 @@
 {"id": "wd062", "type": "word", "text": "und", "zh": "和、而且", "pos": "conj", "order": 62, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
 {"id": "wd063", "type": "word", "text": "oder", "zh": "或者", "pos": "conj", "order": 63, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
 {"id": "wd064", "type": "word", "text": "aber", "zh": "但是", "pos": "conj", "order": 64, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
-{"id": "wd065", "type": "word", "text": "denn", "zh": "因為（後面的語序不變）", "pos": "conj", "order": 65, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
+{"id": "wd065", "type": "word", "text": "denn", "zh": "因為（後面的語序不變）；問句裡是語氣詞：那…呢", "pos": "conj", "order": 65, "addedOn": "2026-12-31", "rev": 2, "checkedOn": "2027-01-02"},
 {"id": "wd066", "type": "word", "text": "weil", "zh": "因為（動詞放在子句最後）", "pos": "conj", "order": 66, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
 {"id": "wd067", "type": "word", "text": "als", "zh": "作為、當作（als Vorspeise＝當前菜）；比", "pos": "conj", "order": 67, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
 {"id": "wd068", "type": "word", "text": "was", "zh": "什麼", "pos": "q", "order": 68, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
@@ -77,7 +77,7 @@
 {"id": "wd076", "type": "word", "text": "nicht", "zh": "不", "pos": "part", "order": 76, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
 {"id": "wd077", "type": "word", "text": "ja", "zh": "是、對", "pos": "part", "order": 77, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
 {"id": "wd078", "type": "word", "text": "nein", "zh": "不、不是", "pos": "part", "order": 78, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
-{"id": "wd079", "type": "word", "text": "doch", "zh": "（反駁否定問句）有啊、是啊；還是", "pos": "part", "order": 79, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
+{"id": "wd079", "type": "word", "text": "doch", "zh": "（反駁否定問句）有啊、是啊；還是；建議、請求裡是語氣詞：…吧", "pos": "part", "order": 79, "addedOn": "2026-12-31", "rev": 2, "checkedOn": "2027-01-02"},
 {"id": "wd080", "type": "word", "text": "bitte", "zh": "請；麻煩了；不客氣", "pos": "part", "order": 80, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
 {"id": "wd081", "type": "word", "text": "danke", "zh": "謝謝", "pos": "part", "order": 81, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
 {"id": "wd082", "type": "word", "text": "hallo", "zh": "哈囉", "pos": "part", "order": 82, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
@@ -103,7 +103,7 @@
 {"id": "wd102", "type": "word", "text": "noch", "zh": "還、再", "pos": "adv", "order": 102, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
 {"id": "wd103", "type": "word", "text": "nur", "zh": "只、才", "pos": "adv", "order": 103, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
 {"id": "wd104", "type": "word", "text": "sehr", "zh": "很、非常", "pos": "adv", "order": 104, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
-{"id": "wd105", "type": "word", "text": "gern", "zh": "喜歡、樂意（放在動詞後面）；Gern!＝好的", "pos": "adv", "forms": ["gerne"], "order": 105, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
+{"id": "wd105", "type": "word", "text": "gern", "zh": "喜歡、樂意（放在動詞後面）；Gern!＝好的；回答謝謝時＝不客氣", "pos": "adv", "forms": ["gerne"], "order": 105, "addedOn": "2026-12-31", "rev": 2, "checkedOn": "2027-01-02"},
 {"id": "wd106", "type": "word", "text": "leider", "zh": "可惜、很遺憾", "pos": "adv", "order": 106, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
 {"id": "wd107", "type": "word", "text": "hier", "zh": "這裡", "pos": "adv", "order": 107, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
 {"id": "wd108", "type": "word", "text": "dort", "zh": "那裡", "pos": "adv", "order": 108, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
@@ -187,5 +187,6 @@
 {"id": "wd186", "type": "word", "text": "achtzehn", "zh": "十八", "pos": "num", "order": 186, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
 {"id": "wd187", "type": "word", "text": "neunzehn", "zh": "十九", "pos": "num", "order": 187, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
 {"id": "wd188", "type": "word", "text": "sein", "zh": "他的、它的", "pos": "art", "forms": ["seine", "seinen", "seinem", "seiner", "seines"], "order": 188, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
-{"id": "wd189", "type": "word", "text": "lieb", "zh": "親愛的；可愛、貼心", "pos": "adj", "order": 189, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"}
+{"id": "wd189", "type": "word", "text": "lieb", "zh": "親愛的；可愛、貼心", "pos": "adj", "order": 189, "addedOn": "2026-12-31", "rev": 1, "checkedOn": "2026-12-31"},
+{"id": "wd190", "type": "word", "text": "Berlin", "zh": "柏林", "pos": "name", "order": 190, "addedOn": "2027-01-02", "rev": 1, "checkedOn": "2027-01-02"}
 ]
