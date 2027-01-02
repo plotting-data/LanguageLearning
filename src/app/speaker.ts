@@ -20,8 +20,10 @@ export interface PlayHandlers {
 }
 
 export interface Speaker {
-  speak(text: string): void;
-  playAll(texts: readonly string[], on?: PlayHandlers): void;
+  /** voice：對話裡第幾個說話者的聲音（0 或沒給是主要的聲音）。語言包有列其他說話者的聲音才有差別。 */
+  speak(text: string, voice?: number): void;
+  /** voices：每一句各是第幾個說話者的聲音，和 texts 一一對應。 */
+  playAll(texts: readonly string[], on?: PlayHandlers, voices?: readonly (number | undefined)[]): void;
   stop(): void;
   /** 這台裝置沒有這個語言的語音，所以沒有念出來。 */
   noVoice: boolean;
@@ -57,29 +59,28 @@ export function useSpeaker(lang: LangId, hints: SpeechHints | undefined): Speake
   );
 
   const speak = useCallback(
-    (text: string) => {
+    (text: string, voice?: number) => {
       const current = settingsRef.current;
       const currentHints = hintsRef.current;
       if (!current || !currentHints) return;
       run.current++;
-      if (tts.speakNow(text, speakOptions(current, lang, currentHints)) === 'no-voice') setNoVoice(true);
+      if (tts.speakNow(text, speakOptions(current, lang, currentHints, voice)) === 'no-voice') setNoVoice(true);
     },
     [tts, lang],
   );
 
   const playAll = useCallback(
-    (texts: readonly string[], on: PlayHandlers = {}) => {
+    (texts: readonly string[], on: PlayHandlers = {}, voices: readonly (number | undefined)[] = []) => {
       const current = settingsRef.current;
       const currentHints = hintsRef.current;
       if (!current || !currentHints) return;
       const token = ++run.current;
       const live = () => token === run.current;
-      const base = speakOptions(current, lang, currentHints);
       let spoken = 0;
       texts.forEach((text, index) => {
         const last = index === texts.length - 1;
         const options = {
-          ...base,
+          ...speakOptions(current, lang, currentHints, voices[index]),
           onStart: () => {
             if (live()) on.line?.(index);
           },

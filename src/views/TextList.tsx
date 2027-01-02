@@ -22,6 +22,13 @@ export interface TextListProps {
   isClass?: ((id: string) => boolean) | undefined;
   /** 這週的對話是哪一篇：在清單上標出來，排在它那一組的第一個。沒有就不標。 */
   thisWeek?: string | undefined;
+  /** 這個語言沒有逐字的註解（例如英文）：說明改成「點一行看它的中文和說明」。 */
+  glossless?: boolean | undefined;
+  /**
+   * 類型的顯示名（pack.json 的 labels.sets）。有給、文章也標了類型（sets）的話，清單照類型分組，不照難度分級。
+   * 沒給，或文章沒有標類型，照舊分兩級。
+   */
+  kinds?: Readonly<Record<string, string>> | undefined;
 }
 
 const CLASS_TITLE = '課堂的對話';
@@ -37,16 +44,18 @@ export function textKindLabel(kind: TextItem['kind']): string {
   return KIND_LABEL[kind];
 }
 
-export function TextList({ texts, hrefFor, coverage, isClass, thisWeek }: TextListProps) {
+export function TextList({ texts, hrefFor, coverage, isClass, thisWeek, glossless, kinds }: TextListProps) {
   if (texts.length === 0) return <p class="empty">還沒有文章。</p>;
 
-  const { classes, levels } = groupTexts(texts, isClass, thisWeek);
+  const { classes, kinds: byKind = [], levels } = groupTexts(texts, isClass, thisWeek, kinds);
   const rows = (list: readonly TextItem[]) =>
     list.map((text) => <TextRow key={text.id} text={text} href={hrefFor(text.id)} badge={coverage?.get(text.id)} thisWeek={text.id === thisWeek} />);
 
   return (
     <div class="stack">
-      <p class="view-note">每篇都可以讀、聽、重述；對話可以「你來說」。點文章裡的字看註解。</p>
+      <p class="view-note">
+        {glossless === true ? '每篇都可以讀、聽、重述；對話可以「你來說」。點一行看它的中文和說明。' : '每篇都可以讀、聽、重述；對話可以「你來說」。點文章裡的字看註解。'}
+      </p>
       {coverage !== undefined && (
         <p class="view-note">標示是照你已經會的字估的，只是參考。點過註解的字先算還不會；之後哪一天又讀到它而沒有點，才算會。</p>
       )}
@@ -66,6 +75,12 @@ export function TextList({ texts, hrefFor, coverage, isClass, thisWeek }: TextLi
           </div>
         </section>
       )}
+      {byKind.map(({ kind, label, texts: list }) => (
+        <section key={kind} aria-label={label}>
+          <GroupHead title={label} count={list.length} />
+          <div class="list">{rows(list)}</div>
+        </section>
+      ))}
       {levels.map(({ level, texts: list }) => {
         const title = LEVEL_TITLE[level] ?? `第 ${level} 級`;
         return (

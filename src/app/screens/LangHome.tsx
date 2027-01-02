@@ -24,10 +24,11 @@ export function LangHome({ lang }: { lang: LangId }) {
   const loaded = useLoad(
     async () => {
       const pack = await content.load(lang);
-      // 文章是為了最下面「網路上的資源」裡每個單元配的影片：只有第三步是「去看一段」的語言才有配，
-      // 其他語言（德文）不用為這個多載一個檔。
+      // 文章是為了最下面「網路上的資源」裡每個單元配的影片：第三步是「去看一段」的語言（法文）有配；
+      // 第三步是說一句的語言，pack.json 有寫 out（站外連結可以連到哪些主機）的也可能有配（英文之後的單元）。
+      // 兩個都不是的（德文）不用為這個多載一個檔。
       // 載不到就當成沒有影片：這一頁主要是「複習一輪」和各個入口，不能因為最下面那一區整頁開不起來。
-      const withVideos = pack.def.files.text !== undefined && pathPlan(pack.def.mainMode).third === 'out';
+      const withVideos = pack.def.files.text !== undefined && (pathPlan(pack.def.mainMode).third === 'out' || pack.meta.out !== undefined);
       const texts = withVideos ? await content.loadItems(lang, 'text').then((items) => items as readonly TextItem[], () => []) : [];
       return { pack, texts, summary: await summarizeLang(storage, pack, toDay(clock.now())) };
     },
@@ -67,6 +68,13 @@ export function LangHome({ lang }: { lang: LangId }) {
     summary.segmentTitle !== undefined
       ? `新題一輪最多 ${limits.newPerRound} 題，核心集之外的從週計畫「${summary.segmentTitle}」這一段來。`
       : `新題一輪最多 ${limits.newPerRound} 題。`;
+  // 新題要等它出自的那一篇聽讀過的語言（pack.json 的 review.afterText；英文）：寫明，不然會以為少了題目。
+  const afterTextNote = pack.meta.review?.afterText === true ? '一篇聽讀過之後，隔天起那一篇的新題才會進來。' : '';
+  // 沒有逐字註解的語言（英文）：讀的時候是點一行看中文和說明。
+  const readNote =
+    pack.def.lexicon === undefined
+      ? '短文和對話。每行可以播，點一行看中文和說明；也可以重述，或在對話裡當其中一個人。'
+      : '短文和對話。每行可以播，點字看註解；也可以重述，或在對話裡當其中一個人。';
   const views = VIEW_LINKS.filter((view) => pack.def.files[view.type] !== undefined);
 
   return (
@@ -88,6 +96,7 @@ export function LangHome({ lang }: { lang: LangId }) {
           </div>
           <p class="muted small">
             到期的題目混合出，最多 {limits.size} 題，核心集的先出。{fillNote}
+            {afterTextNote}
           </p>
           <a class="btn pri" href={hashFor([lang, 'round'], { src: 'due' })}>
             複習一輪
@@ -97,7 +106,7 @@ export function LangHome({ lang }: { lang: LangId }) {
         {pack.def.files.text !== undefined && (
           <section class="card stack" aria-label="讀與聽">
             <h2 class="card-title">讀與聽</h2>
-            <p class="muted small">短文和對話。每行可以播，點字看註解；也可以重述，或在對話裡當其中一個人。</p>
+            <p class="muted small">{readNote}</p>
             <a class="btn" href={hashFor([lang, 'texts'])}>
               文章
             </a>
@@ -133,7 +142,8 @@ export function LangHome({ lang }: { lang: LangId }) {
 
         {pack.def.drills.map((drill) => {
           const [all, ...scopes] = scopeRows(pack, drill, summary.states);
-          if (!all) return null;
+          // 一題都還沒有的練習不列（英文的「聽懂」在還沒有小句子的時候）：列出來點進去是空的。
+          if (!all || all.total === 0) return null;
           return (
             <section key={drill.id} aria-label={drill.label}>
               <h2 class="section-title">{drill.label}</h2>

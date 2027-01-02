@@ -8,7 +8,7 @@ import { TEST_DEF, TEST_META, TEST_NOUNS, TEST_PLAN, counterIds, fixedClock, rig
 import { hashFor, parseHash } from '../router';
 import { createContentService } from './content';
 import { prepareRound, type RoundSession } from './round';
-import { chooseVoice, ensureDefaultVoice, speakOptions, voiceInUse } from './speech';
+import { chooseVoice, ensureDefaultVoice, otherVoicesInUse, speakOptions, voiceInUse } from './speech';
 import { scopeRows, summarizeLang } from './summary';
 import { buildExport, readImport } from './transfer';
 import { DEFAULT_SETTINGS } from '../../core/types';
@@ -315,6 +315,51 @@ describe('每個語言用哪個聲音：站挑的預設，和使用者自己選�
     expect(speakOptions(settings, 'de', hints).hints).toEqual({ prefer: hints.prefer, avoid: hints.avoid });
     // 這個語言還沒有存 voice：沒有指定的，念的時候就靠線索。
     expect(speakOptions(DEFAULT_SETTINGS, 'de', hints).voiceUri).toBeUndefined();
+  });
+
+  // 對話裡每個人一個聲音：只有語言包列了其他說話者的聲音（speech.cast）的語言才有，現在是英文。
+  const EN_HINTS = { locale: 'en-GB', prefer: ['Daniel'], cast: ['Samantha', 'Karen'], sample: 'Hello' };
+
+  it('speakOptions 的第幾個說話者：語言包有列才帶，而且第 1 個起才帶', () => {
+    expect(speakOptions(DEFAULT_SETTINGS, 'en', EN_HINTS, 1)).toMatchObject({ locale: 'en-GB', cast: ['Samantha', 'Karen'], slot: 1 });
+    expect(speakOptions(DEFAULT_SETTINGS, 'en', EN_HINTS, 2)).toMatchObject({ slot: 2 });
+    // 主要的聲音（第 0 個、或沒給）：和不分聲音的語言一樣，什麼都不多帶。
+    for (const slot of [undefined, 0]) {
+      const options = speakOptions(DEFAULT_SETTINGS, 'en', EN_HINTS, slot);
+      expect(Object.keys(options).sort()).toEqual(['hints', 'locale', 'rate', 'voiceUri']);
+    }
+  });
+
+  it('沒有列其他說話者的語言（德文、法文）：多給一個號碼，出來的和沒給一模一樣', () => {
+    const settings = { ...DEFAULT_SETTINGS, voices: { de: 'uri:Anna' } };
+    for (const slot of [0, 1, 2]) expect(speakOptions(settings, 'de', hints, slot)).toEqual(speakOptions(settings, 'de', hints));
+    expect(Object.keys(speakOptions(settings, 'de', hints, 1)).sort()).toEqual(['hints', 'locale', 'rate', 'voiceUri']);
+  });
+
+  it('otherVoicesInUse：設定頁寫的是對話裡其他人會用的聲音，不含主要的那一個', () => {
+    const english = [
+      { name: 'Albert', lang: 'en-US' },
+      { name: 'Daniel', lang: 'en-GB' },
+      { name: 'Eddy (English (UK))', lang: 'en-GB' },
+      { name: 'Karen', lang: 'en-AU' },
+      { name: 'Moira', lang: 'en-IE' },
+      { name: 'Samantha', lang: 'en-US' },
+    ];
+    const voices = createTts(createMockSpeech(english).env).voices('en-GB');
+    const names = (saved?: string, others?: number) => otherVoicesInUse(voices, saved, EN_HINTS, others).map((v) => v.name);
+    expect(names()).toEqual(['Samantha', 'Karen']);
+    expect(names(undefined, 1)).toEqual(['Samantha']);
+    // 使用者自己選了 Samantha：她是主要的聲音。名單上剩下的是 Karen，再來照清單的順序（英式的 Daniel 排最前面）。
+    expect(names('uri:Samantha')).toEqual(['Karen', 'Daniel']);
+    // 只有兩個人聲：輪回來的不重複列。
+    const two = createTts(createMockSpeech([{ name: 'Daniel', lang: 'en-GB' }, { name: 'Samantha', lang: 'en-US' }]).env).voices('en-GB');
+    expect(otherVoicesInUse(two, undefined, EN_HINTS).map((v) => v.name)).toEqual(['Samantha']);
+    // 只有一個人聲、或這個語言沒有聲音：空的。
+    const one = createTts(createMockSpeech([{ name: 'Daniel', lang: 'en-GB' }, { name: 'Albert', lang: 'en-US' }]).env).voices('en-GB');
+    expect(otherVoicesInUse(one, undefined, EN_HINTS)).toEqual([]);
+    expect(otherVoicesInUse([], undefined, EN_HINTS)).toEqual([]);
+    // 語言包沒有列：不管裝置上有幾個聲音都是空的。
+    expect(otherVoicesInUse(createTts(createMockSpeech(GERMAN_VOICES).env).voices('de-DE'), undefined, hints)).toEqual([]);
   });
 });
 

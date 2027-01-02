@@ -472,7 +472,7 @@ describe('首頁：語言是一排五個小格', () => {
     await s.storage.patchSettings({ schedule: { '2': 'de', '3': 'de', '5': 'fr', '0': 'fr' } });
     await home(s);
     expect(names()).toEqual(['德文', '法文', '英文', '日文', '西文']);
-    expect(chips().map((chip) => chip.getAttribute('href'))).toEqual(['#/de', '#/fr', '#/settings', TRIP, '#/settings']);
+    expect(chips().map((chip) => chip.getAttribute('href'))).toEqual(['#/de', '#/fr', '#/en', TRIP, '#/settings']);
     expect(document.querySelector('.other-langs')).toBeNull();
   });
 
@@ -603,7 +603,8 @@ describe('法文的語言首頁、文章、設定', () => {
     renderWith(s, <Settings />);
     await waitFor(async () => expect((await s.storage.getSettings()).voices.fr).toBe('uri:Thomas'));
     const selects = (await screen.findAllByRole('combobox')) as HTMLSelectElement[];
-    expect(selects).toHaveLength(2);
+    // 有語言包的語言各一列：德文、法文、英文（這份假清單裡有一個英文的聲音）。
+    expect(selects).toHaveLength(3);
     const french = selects[1] as HTMLSelectElement;
     await waitFor(() => expect(french.value).toBe('uri:Thomas'));
     // 清單裡人聲排在前面，那一組機械聲排到後面並標出來。
