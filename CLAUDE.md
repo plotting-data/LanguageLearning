@@ -20,6 +20,9 @@ npm run validate:content && npm test && npm run build
 - 名字、公司這類個資不得出現在 `content/`、`dist/` 或 git 歷史。
   - 要改寫的項目記在 `scripts/seeds/de-overrides.json`，轉換時套用。
   - 不能出現的字串列在 `import/private-strings.txt`（只在本機）。`validate:content` 和 `build` 讀得到這份清單時會檢查。
+- 使用者自己的事也不寫進公開的文字（文件、內容、註解、commit 訊息、PR 說明）：工作、教誰、對自己的評語、之後的打算。這些不在上面那份清單上，自動檢查不會擋。
+  - 問使用者的題目如果講的是使用者自己，題目和回答只記在本機的 `out/`；公開的文字只留它們帶來的決定，也不重述拿掉的是什麼。拿不準的先問。
+  - 寫進去過的分支不能推：PR 是用 merge commit 合併的，每一筆 commit 都會公開。從 `main` 重做成乾淨的 commit 再推（`docs/ARCHITECTURE.md` 第 14 節第 45 點）。
 - 課本、講義、課堂對話的原句放在另一個不公開的 repo（`docs/CONTENT.md`「不公開的教材」），不要放進這個 repo，也不要貼進 commit 訊息或 PR。
 - 影片字幕、歌詞、節目單這類別人的原文也不放。站外的東西只放連結，而且只連上傳者自己的官方來源（主機要列在那個語言 `pack.json` 的 `out.hosts`）。
 - 登入用的鑰匙不進任何檔案，也不要請使用者貼在對話裡。
