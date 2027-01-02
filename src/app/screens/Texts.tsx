@@ -7,6 +7,7 @@ import { buildGlossIndex, lookupAt, type GlossIndex, type TextToken } from '../.
 import type { Day, LangId } from '../../core/types';
 import { TextList, type TextBadge } from '../../views/TextList';
 import { TextReader, isTextMode, type TextMode } from '../../views/TextReader';
+import { backOf, backQuery } from '../back';
 import { useApp } from '../context';
 import { useLoad } from '../hooks';
 import { hashFor } from '../router';
@@ -145,7 +146,9 @@ export function TextScreen({ lang, id, query }: { lang: LangId; id: string; quer
   const pack = loaded.status === 'ready' ? loaded.value.pack : undefined;
   const speaker = useSpeaker(lang, pack?.def.speech);
   const { gloss, recorder } = useGloss(lang);
-  const back = { href: hashFor([lang, 'texts']), label: LIST_TITLE };
+  // 從計畫頁打開的（back=plan）：返回是計畫頁；換模式的時候也帶著。其他的回文章清單。
+  const fromPlan = backOf(query) === 'plan';
+  const back = fromPlan ? { href: hashFor([lang, 'plan']), label: '計畫' } : { href: hashFor([lang, 'texts']), label: LIST_TITLE };
   // 今天自己打開來讀、聽過了沒（按過「讀完了」「聽完了」）。
   const today = toDay(clock.now());
   const logs = useLoad(() => loadTextLogs(storage, lang), [storage, lang], ['packState']);
@@ -171,7 +174,7 @@ export function TextScreen({ lang, id, query }: { lang: LangId; id: string; quer
         lang={lang}
         text={text}
         mode={mode}
-        modeHref={(next) => hashFor([lang, 'text', id], next === 'read' ? {} : { mode: next })}
+        modeHref={(next) => hashFor([lang, 'text', id], { ...(next === 'read' ? {} : { mode: next }), ...backQuery(fromPlan ? 'plan' : undefined) })}
         gloss={gloss}
         glossless={loaded.value.pack.def.lexicon === undefined}
         cast={loaded.value.pack.def.speech.cast !== undefined}

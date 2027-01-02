@@ -5,12 +5,14 @@ import { toDay } from '../../core/day';
 import type { PathStage } from '../../core/reading';
 import type { LangId } from '../../core/types';
 import { OutStep, SayStep, TextPath } from '../../views/TextPath';
+import { backLink, backOf } from '../back';
 import { useApp } from '../context';
 import { useForeground, useLoad } from '../hooks';
 import { hashFor } from '../router';
 import { recordOut, recordSaid, recordSeen } from '../services/reading';
 import { loadLangToday, type LangToday } from '../services/today';
 import { useSpeaker } from '../speaker';
+import { pathHrefs } from './Steps';
 import { useGloss } from './Texts';
 import { ViewPending, ViewShell } from './ViewShell';
 
@@ -28,6 +30,9 @@ import { ViewPending, ViewShell } from './ViewShell';
 //
 // 內容也一樣：開始做了（按過這一頁的任何東西）就固定用那一份，讀到一半在背景抓到新的不公開教材
 // 也不換篇。還沒開始的話就換：隔天從背景回來時，畫面會比雲端快一步，那時候開的還是舊的那一篇。
+//
+// 從哪裡進來就回哪裡：網址帶 back=lang 的是從語言首頁開始的，返回和最後那一顆都回語言首頁；
+// back=plan 是從計畫頁（點「現在」那一篇）進來的，回計畫頁；沒帶的是從首頁開始的（docs/ARCHITECTURE.md 25.6）。
 
 const TITLE = '今天這一篇';
 
@@ -64,7 +69,7 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function TodayScreen({ lang }: { lang: LangId }) {
+export function TodayScreen({ lang, query = {} }: { lang: LangId; query?: Readonly<Record<string, string>> }) {
   const { storage, content, clock } = useApp();
   const foreground = useForeground();
   const [today, setToday] = useState(() => toDay(clock.now()));
@@ -92,7 +97,7 @@ export function TodayScreen({ lang }: { lang: LangId }) {
   const [saveError, setSaveError] = useState<string>();
   // 點字記在進來這個畫面的那一天，和讀聽紀錄記的是同一天。
   const onLookup = recorder(setSaveError, today);
-  const home = { href: hashFor([]), label: '首頁' };
+  const back = backOf(query);
 
   const save = useCallback((work: Promise<void>) => {
     setSaveError(undefined);
@@ -102,6 +107,7 @@ export function TodayScreen({ lang }: { lang: LangId }) {
   if (loaded.status !== 'ready') return <ViewPending lang={lang} title={TITLE} state={loaded} />;
   const { texts, text, plan } = loaded.value;
   const langName = loaded.value.pack.def.name;
+  const home = back !== undefined ? backLink(lang, back, langName) : { href: hashFor([]), label: '首頁' };
   const stageNote = plan.produce ? STAGE_NOTE : QUIET_STAGE_NOTE;
   // 聽完說大意用哪個語言說：語言包開了「用這個語言說」就給它的名字。
   const gistIn = loaded.value.pack.def.gist === 'target' ? langName : undefined;
@@ -129,7 +135,7 @@ export function TodayScreen({ lang }: { lang: LangId }) {
       <>
         <p class="empty">{langName}還沒有可以聽讀的文章。</p>
         <a class="btn" href={home.href}>
-          回首頁
+          回{home.label}
         </a>
       </>,
     );
@@ -213,7 +219,7 @@ export function TodayScreen({ lang }: { lang: LangId }) {
     );
   }
 
-  // 走完了：一個結束畫面，不再給更多選項。
+  // 走完了：一個結束畫面，不再給更多選項。回去的那一顆回到開始的地方。
   // 直接從別的地方進來、今天的複習還沒做的話，唯一的按鈕是去做複習。
   const reviewLeft = loaded.value.path.steps[0]?.done === false;
   return shell(
@@ -226,12 +232,12 @@ export function TodayScreen({ lang }: { lang: LangId }) {
         聽讀的是「{mainText.title}」。{nextNote[main.stage]}
       </p>
       {reviewLeft ? (
-        <a class="btn pri" href={hashFor([lang, 'round'], { src: 'due', path: '1' })}>
+        <a class="btn pri" href={pathHrefs(lang, back).review}>
           做今天的複習
         </a>
       ) : (
         <a class="btn pri" href={home.href}>
-          回首頁
+          回{home.label}
         </a>
       )}
     </>,

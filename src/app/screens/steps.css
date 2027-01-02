@@ -1,0 +1,151 @@
+/* 三步：一步一列，寫明今天實際要做什麼（docs/ARCHITECTURE.md 25.2）。
+   做完的那一列塗色，前面的號碼換成勾。每一列的高度是固定的：字再長也不會把下面的東西往下推。
+   - 首頁：一列一行，字太長就截掉。
+   - 語言首頁（.rich）：一列兩行，上面是做什麼，下面是小字；兩篇的那一天名字佔兩行。 */
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-s);
+  background: var(--bg);
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+/* 前面的號碼；做完了換成勾。 */
+.step-mark {
+  flex: none;
+  color: var(--acc);
+  font-weight: 600;
+}
+
+.step-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.step-label,
+.step-detail {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.step-detail {
+  font-size: 12px;
+  color: var(--ink2);
+}
+
+.step.done {
+  background: var(--known-soft);
+}
+
+.step.done .step-mark {
+  color: var(--known);
+  font-weight: 700;
+}
+
+.steps.rich .step {
+  height: 58px;
+}
+
+/* 兩篇的那一天：「重述〈…〉，再聽讀〈…〉」折成兩行，最多兩行。 */
+.steps.rich .step-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+
+/* 窄一點的手機：字小一號，兩篇那一天的那一句（「重述一篇，再聽讀〈…〉」）才放得下。
+   再放不下就在最後截掉，不折行：每一列的高度不變。 */
+@media (max-width: 380px) {
+  .step {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 340px) {
+  .step {
+    gap: 6px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+
+  .step-detail {
+    font-size: 11px;
+  }
+}
+
+/* 內容還沒載入：三步那幾列的位置先留著（三列加兩個間隔），載入之後補上去時下面的東西不會往下跳。 */
+.steps-hold {
+  height: 120px;
+  border-radius: var(--radius-s);
+  background: var(--bg);
+}
+
+/* 只有一步的日子（首頁的彈性日）。 */
+.steps-hold.one {
+  height: 36px;
+}
+
+/* 三步下面固定的兩格：一行狀態字、一格按鈕。高度都不變，換的只是裡面的東西。 */
+.path-status {
+  height: 20px;
+  margin: -2px 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--known);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.path-status.bad {
+  color: var(--weak);
+}
+
+.path-slot {
+  display: flex;
+  min-height: 56px;
+}
+
+.path-slot > * {
+  flex: 1;
+}
+
+/* 都做完了：和按鈕一樣高的一塊，不是按鈕。 */
+.path-done {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  border-radius: var(--radius-s);
+  background: var(--known-soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* 那一顆主要的按鈕。 */
+.btn.big {
+  min-height: 56px;
+  font-size: 18px;
+  white-space: normal;
+  text-align: center;
+}

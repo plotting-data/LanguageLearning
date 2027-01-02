@@ -375,15 +375,22 @@ export async function prepareRound(deps: RoundDeps, pack: LoadedPack, request: R
   return new RoundSession(deps, lang, source, label, items, states);
 }
 
+/** 現在開一輪「今天的複習」會出的題裡，幾題是到期的、幾題是還沒練過的。 */
+export interface RoundMix {
+  due: number;
+  fresh: number;
+}
+
 /**
- * 現在開一輪「今天的複習」會有幾題（不含答錯之後再問的）。首頁用它寫「複習 N 題」。
+ * 現在開一輪「今天的複習」會出什麼（不含答錯之後再問的）：到期的幾題、新的幾題。
+ * 語言首頁的第一步用它寫「到期 5 題、新的 3 題」。只是數，排法和 prepareRound 一模一樣。
  * 題數只看有哪些題到期、哪些還沒練過，和抽題的亂數無關，所以這裡用固定的種子。
  */
-export async function countDueRound(storage: StorageAdapter, pack: LoadedPack, today: string): Promise<number> {
+export async function dueRoundMix(storage: StorageAdapter, pack: LoadedPack, today: string): Promise<RoundMix> {
   const states = new Map((await storage.getItemStates(pack.def.id)).map((s) => [stateKey(s.itemId, s.axis), s]));
   const limits = roundLimits(pack);
   const ready = await newItemReady(storage, pack, today);
-  return planRound({
+  const picked = planRound({
     mode: 'due',
     candidates: readyOnly(allCandidates(pack, today), states, ready),
     core: pack.meta.core?.ids ?? [],
@@ -393,8 +400,22 @@ export async function countDueRound(storage: StorageAdapter, pack: LoadedPack, t
     states,
     today,
     rng: seededRng(1),
-  }).length;
+  });
+  const fresh = picked.filter((c) => !states.has(stateKey(c.itemId, c.axis))).length;
+  return { due: picked.length - fresh, fresh };
 }
+
+/** 現在開一輪「今天的複習」會有幾題。首頁用它寫「複習 N 題」。 */
+export async function countDueRound(storage: StorageAdapter, pack: LoadedPack, today: string): Promise<number> {
+  const mix = await dueRoundMix(storage, pack, today);
+  return mix.due + mix.fresh;
+}
+
+/**
+ * 網址上不是範圍條件的參數：src 是哪一種回合；path、back 只決定做完往哪裡走（畫面在看，src/app/back.ts）。
+ * 這幾個名字不能和內容的欄位撞名：from（出自哪一篇）是內容的欄位，可以當範圍條件，所以不在這裡。
+ */
+const NOT_WHERE = new Set(['drill', 'src', 'path', 'back']);
 
 /** 網址上的查詢參數 → 要開哪一輪。?src=due 或 ?drill=de.noun&theme=furniture,objects */
 export function requestFromQuery(query: Readonly<Record<string, string>>): RoundRequest | null {
@@ -403,7 +424,7 @@ export function requestFromQuery(query: Readonly<Record<string, string>>): Round
   const where: Where = {};
   let ids: string[] | undefined;
   for (const [key, raw] of Object.entries(query)) {
-    if (key === 'drill' || key === 'src') continue;
+    if (NOT_WHERE.has(key)) continue;
     const values = raw.split(',').map((v) => v.trim()).filter(Boolean);
     if (values.length === 0) continue;
     if (key === 'ids') ids = values;

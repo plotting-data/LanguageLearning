@@ -88,12 +88,12 @@ function Screen() {
     if (second === undefined) return <LangHome lang={first} />;
     if (second === 'round') return <RoundScreen lang={first} query={route.query} />;
     // 今天的路的第二、三步：聽讀今天這一篇、說一句。
-    if (second === 'today') return <TodayScreen lang={first} />;
+    if (second === 'today') return <TodayScreen lang={first} query={route.query} />;
     // 檢視：只看、只聽，不出題。
     if (second === 'texts') return <TextsScreen lang={first} />;
     if (second === 'sentences') return <SentencesScreen lang={first} query={route.query} />;
     if (second === 'grammar') return <GrammarScreen lang={first} query={route.query} />;
-    if (second === 'errors') return <ErrorsScreen lang={first} />;
+    if (second === 'errors') return <ErrorsScreen lang={first} query={route.query} />;
     if (second === 'plan') return <PlanScreen lang={first} />;
   }
   if (hasLangPack(first) && second === 'text' && rest.length === 1) {

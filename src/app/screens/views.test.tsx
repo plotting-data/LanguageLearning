@@ -34,12 +34,60 @@ beforeEach(() => {
 });
 
 describe('德文首頁：檢視的入口與每個練習的範圍', () => {
-  it('連到文章和四個檢視', async () => {
+  it('連到文章和三個檢視；週計畫搬到計畫頁，這一頁寫新題從哪一段來', async () => {
     await open(services(), '#/de');
     expect(screen.getByRole('link', { name: '文章' }).getAttribute('href')).toBe('#/de/texts');
     const views = screen.getByRole('region', { name: '檢視' });
-    expect(within(views).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['#/de/sentences', '#/de/grammar', '#/de/errors', '#/de/plan']);
-    expect(within(views).getByText('目前：動詞衝刺')).toBeTruthy();
+    expect(within(views).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['#/de/sentences', '#/de/grammar', '#/de/errors']);
+    const plan = screen.getByRole('region', { name: '計畫到哪裡' });
+    expect(within(plan).getByRole('link', { name: '看整個計畫' }).getAttribute('href')).toBe('#/de/plan');
+    expect(within(plan).getByText('核心集之外的新題，從週計畫「動詞衝刺」這一段來。')).toBeTruthy();
+  });
+
+  it('這些入口平常收在「自己挑著練」裡；展開過之後，離開再回來還是展開的', async () => {
+    const view = await open(services(), '#/de');
+    const pick = () => document.querySelector('details.pick') as HTMLDetailsElement;
+    expect(pick().open).toBe(false);
+    expect(pick().querySelector('summary')?.textContent).toContain('自己挑著練');
+    // 單獨開一輪複習、文章、檢視、七個練習都在裡面；今天的三步和計畫到哪裡不在裡面。
+    expect(Array.from(pick().querySelectorAll('section')).map((el) => el.getAttribute('aria-label'))).toEqual([
+      '今天的複習',
+      '讀與聽',
+      '檢視',
+      '名詞性別',
+      '動詞反射',
+      '格填空',
+      '語序',
+      '時間',
+      '數字',
+      '句子',
+    ]);
+    // 不走三步、單獨開一輪今天的複習的入口還在。
+    expect(within(pick()).getByRole('link', { name: /^複習一輪/ }).getAttribute('href')).toBe('#/de/round?src=due');
+    expect(pick().contains(screen.getByRole('region', { name: '今天可以做的' }))).toBe(false);
+    expect(pick().contains(screen.getByRole('region', { name: '計畫到哪裡' }))).toBe(false);
+
+    // 點那一列展開。瀏覽器是展開之後才通知（toggle），等它通知完。
+    const toggle = async () => {
+      const details = pick();
+      const told = new Promise((resolve) => details.addEventListener('toggle', resolve, { once: true }));
+      fireEvent.click(details.querySelector('summary') as HTMLElement);
+      await told;
+    };
+    await toggle();
+    expect(pick().open).toBe(true);
+    view.unmount();
+    const again = await open(services(), '#/de');
+    expect(pick().open).toBe(true);
+    // 別的語言的不會跟著展開（這份假內容不分語言，法文的網址開的也是同一包）。
+    again.unmount();
+    const other = await open(services(), '#/fr');
+    expect(pick().open).toBe(false);
+    other.unmount();
+    // 收回去，之後的測試從收著的開始。
+    await open(services(), '#/de');
+    await toggle();
+    expect(pick().open).toBe(false);
   });
 
   it('七個練習都列出來，每個都能用「全部」開一輪', async () => {
@@ -233,9 +281,13 @@ describe('週計畫的畫面', () => {
     expect(box(/驗收：排序 10 題/).disabled).toBe(false);
     expect(box(/驗收：隨機抽一個情境/).disabled).toBe(true);
 
+    // 計畫頁上寫目前哪一段的兩個地方跟著換：收著的那一列、複習那一塊的說明。
+    expect(document.querySelector('details.old-plan > summary')?.textContent).toBe('原本的週計畫目前：語序');
+    expect(screen.getByText('核心集之外的新題，從下面週計畫「語序」這一段來。')).toBeTruthy();
+
     view.unmount();
     await open(s, '#/de');
-    expect(screen.getByText('目前：語序')).toBeTruthy();
+    expect(screen.getByText('核心集之外的新題，從週計畫「語序」這一段來。')).toBeTruthy();
   });
 
   it('每日加練：今天做過那個範圍的一輪就標出來', async () => {
@@ -244,15 +296,16 @@ describe('週計畫的畫面', () => {
     await open(s, '#/de/plan');
     const daily = screen.getByRole('region', { name: '每日加練' });
     expect(within(daily).getByText('今天做過 ✓')).toBeTruthy();
-    expect(within(daily).getByRole('link', { name: '去練 ›' }).getAttribute('href')).toBe('#/de/round?drill=de.case&artType=contr');
+    // 從計畫頁點出去的帶 back=plan：做完回這張清單。
+    expect(within(daily).getByRole('link', { name: '去練 ›' }).getAttribute('href')).toBe('#/de/round?drill=de.case&artType=contr&back=plan');
   });
 
   it('去練、去看的連結', async () => {
     await open(services(), '#/de/plan');
     const task = (label: RegExp) => box(label).closest('.task') as HTMLElement;
-    expect(within(task(/五個核心動詞$/)).getByRole('link').getAttribute('href')).toBe('#/de/round?drill=de.verb&sets=core');
-    expect(within(task(/文法：動詞第 2 位/)).getByRole('link').getAttribute('href')).toBe(`#/de/grammar?family=${encodeURIComponent('語序')}`);
-    expect(within(task(/文法：受格/)).getByRole('link').getAttribute('href')).toBe('#/de/grammar?ids=g09');
+    expect(within(task(/五個核心動詞$/)).getByRole('link').getAttribute('href')).toBe('#/de/round?drill=de.verb&sets=core&back=plan');
+    expect(within(task(/文法：動詞第 2 位/)).getByRole('link').getAttribute('href')).toBe(`#/de/grammar?family=${encodeURIComponent('語序')}&back=plan`);
+    expect(within(task(/文法：受格/)).getByRole('link').getAttribute('href')).toBe('#/de/grammar?ids=g09&back=plan');
   });
 });
 

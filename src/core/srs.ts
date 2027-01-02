@@ -111,3 +111,43 @@ export function countDue(
   for (const s of states) if (isDue(s, today) && canDrill(s)) n++;
   return n;
 }
+
+/**
+ * 「穩了」的門檻：通過了 3 天和 7 天那兩次間隔（第 3 階以上），也就是隔了一週再考還答對。
+ * 計畫頁和語言首頁用它分「穩了」和「正在記」（docs/ARCHITECTURE.md 25.5）；排到期不看它。
+ */
+export const STABLE_REPS = 3;
+
+export type Standing = 'stable' | 'learning';
+
+/** 練過的一題現在算哪一種。畢業的算穩了；弱的不管原本到第幾階都還在記。 */
+export function standingOf(state: ItemState): Standing {
+  if (state.retired !== undefined) return 'stable';
+  return state.status === 'known' && state.reps >= STABLE_REPS ? 'stable' : 'learning';
+}
+
+export interface DueForecast {
+  /** 到期日 ≤ 今天。不分逾期幾天。 */
+  today: number;
+  tomorrow: number;
+  /** 接下來一週：後天起的六天。 */
+  week: number;
+}
+
+/** 之後幾天各有幾題到期。畢業的不算；canDrill 和 countDue 的一樣，只數有練習可出的。 */
+export function dueForecast(
+  states: Iterable<ItemState>,
+  today: Day,
+  canDrill: (state: ItemState) => boolean = () => true,
+): DueForecast {
+  const tomorrow = addDays(today, 1);
+  const weekEnd = addDays(today, 7);
+  const out: DueForecast = { today: 0, tomorrow: 0, week: 0 };
+  for (const s of states) {
+    if (s.retired !== undefined || !canDrill(s)) continue;
+    if (s.due <= today) out.today++;
+    else if (s.due === tomorrow) out.tomorrow++;
+    else if (s.due <= weekEnd) out.week++;
+  }
+  return out;
+}

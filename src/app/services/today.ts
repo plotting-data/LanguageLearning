@@ -9,7 +9,7 @@ import { LANGS, hasLangPack, langName, sitePageOf, type SitePage } from '../../p
 import type { StorageAdapter } from '../../storage/adapter';
 import type { ContentService, LoadedPack } from './content';
 import { loadTextLogs } from './reading';
-import { countDueRound } from './round';
+import { dueRoundMix, type RoundMix } from './round';
 
 // 首頁要的東西，分兩份：
 //
@@ -170,6 +170,8 @@ export interface LangToday {
   logs: Map<string, TextLog>;
   /** 現在開一輪今天的複習有幾題。 */
   reviewCount: number;
+  /** 那幾題裡，到期的幾題、還沒練過的幾題。 */
+  reviewMix: RoundMix;
   reviewedToday: boolean;
   /** 今天這一篇。這個語言沒有文章就沒有。 */
   text: TodayText | undefined;
@@ -180,6 +182,8 @@ export interface LangToday {
 
 /**
  * 一個有語言包的語言今天的路。day 是哪一天；flex：那天是不是彈性日。
+ * 首頁今天那張卡照週表給 flex；語言首頁和首頁語言那幾列一律給 false：每個語言的三步不看週表，
+ * 隨時可以做（docs/ARCHITECTURE.md 第 25 節）。
  *
  * held：沿用這一份內容，不重新載。今天的畫面用它：讀到一半時在背景抓到新的不公開教材，
  * 「今天這一篇」不能因此換成另一篇；離開再進來才用新的。
@@ -196,7 +200,8 @@ export async function loadLangToday(
   const texts =
     held?.texts ?? (pack.def.files.text !== undefined ? ((await content.loadItems(lang, 'text')) as readonly TextItem[]) : []);
   const logs = await loadTextLogs(storage, lang);
-  const reviewCount = await countDueRound(storage, pack, day);
+  const reviewMix = await dueRoundMix(storage, pack, day);
+  const reviewCount = reviewMix.due + reviewMix.fresh;
   const reviewedToday = await reviewedOn(storage, lang, day);
   // pack.lead：這週的對話（不公開那一包帶的），要開新的一篇時先開它。
   const picked = texts.length > 0 ? pickToday(texts, logs, day, pack.lead) : {};
@@ -209,5 +214,5 @@ export async function loadLangToday(
     third: plan.third,
     ...(text?.main ? { text: { done: text.main.done, said: text.main.said, out: text.main.out === true } } : {}),
   });
-  return { pack, texts, logs, reviewCount, reviewedToday, text, plan, path };
+  return { pack, texts, logs, reviewCount, reviewMix, reviewedToday, text, plan, path };
 }

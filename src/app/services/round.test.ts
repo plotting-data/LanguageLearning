@@ -6,6 +6,7 @@ import { TEST_META, TEST_NOUNS, TEST_PLAN, counterIds, fixedClock, rightAnswer, 
 import {
   DUE_ROUND_LABEL,
   countDueRound,
+  dueRoundMix,
   describeScope,
   prepareRound,
   queryFromScope,
@@ -143,6 +144,27 @@ describe('今天的複習（到期模式）', () => {
     // 都練過、都還沒到期：0 題。
     await seedDue(storage, TEST_NOUNS.map((n) => n.id), addDays(TODAY, 5));
     expect(await countDueRound(storage, pack, TODAY)).toBe(0);
+  });
+
+  it('dueRoundMix：那一輪裡到期的幾題、新的幾題，和實際開出來的一樣', async () => {
+    const { deps, storage, pack } = setup();
+    expect(await dueRoundMix(storage, pack, TODAY)).toEqual({ due: 0, fresh: 3 });
+    await seedDue(storage, ['n007', 'n008']);
+    expect(await dueRoundMix(storage, pack, TODAY)).toEqual({ due: 2, fresh: 3 });
+    const session = (await prepareRound(deps, pack, { kind: 'due' })) as RoundSession;
+    expect(session.items.filter((i) => i.isNew)).toHaveLength(3);
+    expect(session.items.filter((i) => !i.isNew)).toHaveLength(2);
+    // 到期的滿一輪：不加新的。
+    await seedDue(storage, [...FURNITURE, ...FOOD, 'n013', 'n014']);
+    const full = await dueRoundMix(storage, pack, TODAY);
+    expect(full).toEqual({ due: 10, fresh: 0 });
+    // 和實際開出來的那一輪一樣：十題，沒有新題。
+    const fullSession = (await prepareRound(deps, pack, { kind: 'due' })) as RoundSession;
+    expect(fullSession.items).toHaveLength(10);
+    expect(fullSession.items.filter((i) => i.isNew)).toHaveLength(0);
+    // 只是數：沒有寫任何東西。
+    expect(await storage.listRounds('de')).toEqual([]);
+    expect(await storage.listAttempts({ lang: 'de' })).toEqual([]);
   });
 });
 
@@ -514,6 +536,22 @@ describe('網址和範圍互轉', () => {
       scope: { drill: 'de.noun', ids: ['n001', 'n002'] },
     });
     expect(requestFromQuery({ drill: 'de.noun' })).toEqual({ kind: 'scope', scope: { drill: 'de.noun' } });
+  });
+
+  it('path、back 只決定做完往哪裡走，不是範圍條件', () => {
+    expect(requestFromQuery({ src: 'due', path: '1', back: 'lang' })).toEqual({ kind: 'due' });
+    expect(requestFromQuery({ drill: 'de.noun', theme: 'food', path: '1', back: 'plan' })).toEqual({
+      kind: 'scope',
+      scope: { drill: 'de.noun', where: { theme: 'food' } },
+    });
+  });
+
+  it('from 是內容的欄位（出自哪一篇），照舊是範圍條件：不會被當成「從哪裡來」吃掉', () => {
+    const scope = { drill: 'en.chunk', where: { from: 'tx101' } };
+    expect(queryFromScope(scope)).toEqual({ drill: 'en.chunk', from: 'tx101' });
+    expect(requestFromQuery(queryFromScope(scope))).toEqual({ kind: 'scope', scope });
+    // 兩個一起帶也分得開。
+    expect(requestFromQuery({ ...queryFromScope(scope), back: 'plan' })).toEqual({ kind: 'scope', scope });
   });
 
   it('看不懂的回 null', () => {
