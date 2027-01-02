@@ -20,11 +20,14 @@
     "hosts": ["www.youtube.com"]
   },
   "resources": {
-    "hosts": ["www.youtube.com", "francaisfacile.rfi.fr", "theatre-chaillot.fr"],
+    "hosts": ["www.youtube.com", "francaisfacile.rfi.fr", "apprendre.tv5monde.com", "theatre-chaillot.fr"],
     "items": [
-      {"title": "Super Easy French（播放清單）", "url": "https://www.youtube.com/playlist?list=PLA5UIoabheFMChKPAUUNNEOd7BobVJVoQ", "note": "Easy Languages 做的法文初學者系列，影片多半在它的 Easy French 頻道；第一批六個單元配的影片是從這裡挑的。"},
-      {"title": "Easy French（YouTube 頻道）", "url": "https://www.youtube.com/@EasyFrench", "note": "在巴黎街上訪問路人的真實對話。"},
+      {"title": "Easy French：給初學者的清單（A1）", "url": "https://www.youtube.com/playlist?list=PLnazreCxpqRlvlt5Pf4qn4bUoua5nU2Im", "note": "頻道自己說剛開始學法文就從這張清單看起，講得慢。單元配的影片看完還想看，從這裡挑。"},
+      {"title": "Easy French：A2 到 B1 的清單", "url": "https://www.youtube.com/playlist?list=PLnazreCxpqRmpb4lGvzvCGXIXZkL3Nc27", "note": "上面那張看得輕鬆了再換這張。兩張有一部分影片是一樣的。"},
       {"title": "alice ayel（YouTube 頻道）", "url": "https://www.youtube.com/@aliceayel", "note": "頻道自己的說明是：幫你自然地學會法文。"},
+      {"title": "Les voisins du 12 bis（法國國際廣播電台）", "url": "https://francaisfacile.rfi.fr/fr/podcasts/les-voisins-du-12-bis-en-fran%C3%A7ais-mandarin/", "note": "法文、中文雙語的聲音連續劇：巴黎一棟樓裡幾個鄰居的故事，13 集，每集七、八分鐘。網站上的中文是簡體。"},
+      {"title": "TV5MONDE：用影片學法文", "url": "https://apprendre.tv5monde.com/en", "note": "免費的練習，用影片練聽懂法文，分 A1 到 B2。連過去是英文介面；首頁有一個 14 題的聽力程度測驗。"},
+      {"title": "Easy French（YouTube 頻道）", "url": "https://www.youtube.com/@EasyFrench", "note": "在巴黎街上訪問路人的真實對話。頻道另外分了 B1、B2 到 C1 的清單，程度上來之後看。"},
       {"title": "Journal en français facile（法國國際廣播電台）", "url": "https://francaisfacile.rfi.fr/fr/podcasts/journal-en-fran%C3%A7ais-facile/", "note": "週一到週五的新聞節目，網站上有逐字稿。是真的新聞，比較難。"},
       {"title": "夏佑國家舞蹈劇院：《Contre-nature》的介紹", "url": "https://theatre-chaillot.fr/fr/archive/2024-2025/contre-nature-rachid-ouramdane-compagnie-de-chaillot", "note": "劇院官網介紹這個作品的那一頁，是寫給法國觀眾看的，比站上的單元難。五個準備單元走完再讀。"}
     ]
