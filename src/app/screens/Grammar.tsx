@@ -1,6 +1,7 @@
 import type { ErrorPattern, Grammar } from '../../content/schema/shared';
 import type { LangId } from '../../core/types';
 import { GrammarCards } from '../../views/GrammarCards';
+import { backLink, backOf, backQuery } from '../back';
 import { useApp } from '../context';
 import { useLoad } from '../hooks';
 import { hashFor } from '../router';
@@ -27,15 +28,17 @@ export function GrammarScreen({ lang, query }: { lang: LangId; query: Readonly<R
   if (loaded.status !== 'ready') return <ViewPending lang={lang} title={TITLE} state={loaded} />;
   const { pack, cards, errors } = loaded.value;
   const errorById = new Map(errors.map((e) => [e.id, { label: e.label, count: e.examples.length }]));
+  // 從計畫頁點「去看」進來的（back=plan）：返回是計畫頁，換家族也帶著。
+  const back = backOf(query);
 
   return (
-    <ViewShell lang={lang} title={TITLE} langName={pack.def.name} noVoice={speaker.noVoice}>
+    <ViewShell lang={lang} title={TITLE} back={back === 'plan' ? backLink(lang, back, pack.def.name) : undefined} langName={pack.def.name} noVoice={speaker.noVoice}>
       <GrammarCards
         lang={lang}
         cards={cards}
         family={query.family}
         ids={idsFromQuery(query.ids)}
-        familyHref={(family) => hashFor([lang, 'grammar'], family === undefined ? {} : { family })}
+        familyHref={(family) => hashFor([lang, 'grammar'], { ...(family === undefined ? {} : { family }), ...backQuery(back) })}
         linkHref={(link) => hrefForLink(lang, link)}
         errorOf={(id) => errorById.get(id)}
         onSpeak={speaker.speak}

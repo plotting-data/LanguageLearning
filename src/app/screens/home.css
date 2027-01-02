@@ -1,14 +1,8 @@
-/* 首頁：今天、這週（同一張也是週表）、語言。手機優先；每一顆可以按的東西至少 44px 高。
-   點了什麼都不會讓別的東西移位：會換字的地方，換的都是一樣高的東西（docs/ARCHITECTURE.md 第 21 節）。 */
+/* 首頁：今天、語言（一個語言一列）、這週（同一張也是週表）。手機優先；每一顆可以按的東西至少 44px 高。
+   點了什麼都不會讓別的東西移位：會換字的地方，換的都是一樣高的東西（docs/ARCHITECTURE.md 第 21、25 節）。
+   三步那幾列和那一顆大的按鈕在 steps.css（語言首頁也用）。 */
 
 /* ───────── 今天 ───────── */
-
-.today .btn.big {
-  min-height: 56px;
-  font-size: 18px;
-  white-space: normal;
-  text-align: center;
-}
 
 .today .anchor {
   text-align: center;
@@ -53,66 +47,6 @@
   text-underline-offset: 3px;
   cursor: pointer;
   touch-action: manipulation;
-}
-
-/* 三步：固定一排三格，不折行。做完的那一格塗色。 */
-.steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-
-/* 只有一步的日子（彈性日）：那一格拉成整排。用 class，不用 :has()（iOS 15.4 之前不認得）。 */
-.steps.one {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-/* 內容還沒載入：三步那一排的位置先留著，載入之後補上去時下面的東西不會往下跳。 */
-.steps-hold {
-  min-height: 34px;
-  border-radius: var(--radius-s);
-  background: var(--bg);
-}
-
-.step {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 34px;
-  padding: 4px 4px;
-  border-radius: var(--radius-s);
-  background: var(--bg);
-  font-size: 13px;
-  line-height: 1.25;
-  color: var(--ink2);
-  text-align: center;
-}
-
-/* 前面的號碼；做完了換成勾。 */
-.step-mark {
-  flex: none;
-}
-
-.step.done {
-  background: var(--known-soft);
-  color: var(--ink);
-}
-
-.step.done .step-mark {
-  color: var(--known);
-  font-weight: 700;
-}
-
-/* 很窄的手機（320px）：字小一點，三格才不會各自折成兩行。 */
-@media (max-width: 340px) {
-  .step {
-    padding: 4px 2px;
-    font-size: 12px;
-  }
 }
 
 /* ───────── 這週（同一張也是週表）───────── */
@@ -179,68 +113,99 @@
   font-size: 14px;
 }
 
-/* ───────── 語言：一排五個小格 ───────── */
+/* ───────── 語言：一個語言一列 ───────── */
 
-.lang-chips {
+.lang-rows {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 5px;
 }
 
-.lang-chip {
+/* 每一列一樣高，兩行都不折行：「下一步」晚一點才載入，補上去的時候整列不會變高。 */
+.lang-row {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 1px;
-  min-height: 52px;
-  padding: 4px 2px;
-  border-radius: var(--radius-s);
-  border: 1px solid var(--line);
+  gap: 10px;
+  height: 56px;
+  padding: 0 14px;
   color: var(--ink);
   text-decoration: none;
-  text-align: center;
 }
 
-.chip-name {
-  font-size: 15px;
+.lang-row:active {
+  background: var(--acc-soft);
+}
+
+/* 今天碰過的那一列塗色。 */
+.lang-row.on {
+  background: var(--known-soft);
+}
+
+.lang-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.lang-name {
+  font-size: 16px;
   font-weight: 600;
-}
-
-/* 下面那一行小字留著位置：沒有字的時候格子也一樣高。
-   最多四個中文字；再長的（站內頁面的名字是登記表給的）不會跑到格子外面。 */
-.chip-note {
-  max-width: 100%;
-  min-height: 14px;
-  overflow: hidden;
-  font-size: 11px;
-  line-height: 14px;
-  color: var(--ink2);
+  line-height: 21px;
   white-space: nowrap;
+  overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* 很窄的手機（320px）：一格只有 45px 左右，四個字要小一號才放得下。 */
+/* 名字後面的小字：上次碰是幾天前。 */
+.lang-since {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink2);
+}
+
+/* 第二行：這個語言今天的下一步。沒有字的時候位置也留著；太長就截掉。 */
+.lang-next {
+  height: 18px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 很窄的手機（320px）：第二行小一號，最長的那幾句才放得下。 */
 @media (max-width: 340px) {
-  .lang-chips {
-    gap: 4px;
+  .lang-row {
+    padding: 0 12px;
   }
 
-  .lang-chip {
-    padding: 4px 0;
-  }
-
-  .chip-note {
-    font-size: 10px;
+  .lang-next {
+    font-size: 12px;
   }
 }
 
-.lang-chip.on {
-  background: var(--known-soft);
-  border-color: var(--known);
+/* 右邊的小標籤：開始、接著、做完了、打開。寬度固定，換字的時候左邊那兩行不會跟著動。 */
+.lang-tag {
+  flex: none;
+  justify-content: center;
+  min-width: 56px;
+  font-size: 13px;
+  padding: 3px 9px;
+}
+
+.lang-row .lang-tag:not(.known) {
+  background: var(--acc-soft);
+  border-color: transparent;
+  color: var(--acc);
+}
+
+/* 還沒載入：位置先留著，看不到。 */
+.lang-tag.hold {
+  visibility: hidden;
 }
 
 /* 不公開的教材要重新登入時的一行小字：放在最下面，不搶「開始」。 */

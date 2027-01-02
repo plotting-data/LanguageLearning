@@ -1,6 +1,7 @@
 import type { ErrorPattern, Grammar } from '../../content/schema/shared';
 import type { LangId } from '../../core/types';
 import { ErrorPatterns } from '../../views/ErrorPatterns';
+import { backLink, backOf } from '../back';
 import { useApp } from '../context';
 import { useLoad } from '../hooks';
 import { hashFor } from '../router';
@@ -12,7 +13,7 @@ import { ViewPending, ViewShell } from './ViewShell';
 
 const TITLE = '錯誤模式';
 
-export function ErrorsScreen({ lang }: { lang: LangId }) {
+export function ErrorsScreen({ lang, query = {} }: { lang: LangId; query?: Readonly<Record<string, string>> }) {
   const { content, storage } = useApp();
   const loaded = useLoad(
     async () => {
@@ -30,7 +31,8 @@ export function ErrorsScreen({ lang }: { lang: LangId }) {
   const titles = new Map(cards.map((card) => [card.id, card.title]));
 
   return (
-    <ViewShell lang={lang} title={TITLE} langName={pack.def.name}>
+    // 從計畫頁點「去看」進來的（back=plan）：返回是計畫頁。
+    <ViewShell lang={lang} title={TITLE} back={backOf(query) === 'plan' ? backLink(lang, 'plan', pack.def.name) : undefined} langName={pack.def.name}>
       <ErrorPatterns
         lang={lang}
         rows={overview.rows}

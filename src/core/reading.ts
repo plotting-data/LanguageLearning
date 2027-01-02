@@ -229,6 +229,81 @@ export function pickToday(
   return out;
 }
 
+/** 一篇文章在今天的路上走到哪。計畫頁用（docs/ARCHITECTURE.md 第 25 節）。 */
+export interface TextJourney {
+  id: string;
+  /** 三次裡做過哪幾次，照 first、again、retell 的順序。 */
+  done: PathStage[];
+  /** 下一次做什麼。三次都做過就沒有。 */
+  next: PathStage | undefined;
+  /** next 是 retell 時：還要幾天才排得到，0 是可以做了。其他時候沒有。 */
+  wait?: number;
+  /** 第一次在路上做它的那一天。還沒開過就沒有。 */
+  openedOn: Day | undefined;
+  /** 今天在路上做過它（不管是哪一次）。 */
+  today: boolean;
+  /** 自己從文章清單打開、讀過或聽過。這種紀錄不影響它在路上走到哪。 */
+  free: boolean;
+}
+
+/**
+ * 每一篇在路上走到哪，照「走的順序」排：
+ * - 開始過的在前：照第一次做的那一天，同一天的照 order。
+ * - 還沒開的接在後面：照今天的路會開它們的順序（lead，再來是沒標 listOnly 的，照 order；和 pickToday 同一個排法）。
+ * - 標了 listOnly、又沒在路上開始過的不列：今天的路不會自己開它。
+ *
+ * 只是把紀錄讀出來給人看；今天做哪一篇還是 pickToday 決定。
+ */
+export function textJourneys(
+  texts: readonly TextLike[],
+  logs: ReadonlyMap<string, TextLog>,
+  today: Day,
+  lead: readonly string[] = [],
+): TextJourney[] {
+  const ordered = [...texts].sort((a, b) => a.order - b.order);
+  const byId = new Map(ordered.map((t) => [t.id, t]));
+  const journey = (text: TextLike): TextJourney => {
+    const log = logs.get(text.id);
+    const seen = pathSeen(log);
+    const done = PATH_STAGES.filter((stage) => seen.some((entry) => entry.stage === stage));
+    const reached = done[done.length - 1];
+    const next: PathStage | undefined = reached === undefined ? 'first' : reached === 'first' ? 'again' : reached === 'again' ? 'retell' : undefined;
+    const out: TextJourney = {
+      id: text.id,
+      done,
+      next,
+      openedOn: seen[0]?.day,
+      today: seen.some((entry) => entry.day === today),
+      free: (log?.seen ?? []).some((entry) => entry.stage === 'free'),
+    };
+    if (next === 'retell') {
+      const again = seen.filter((entry) => entry.stage === 'again');
+      const last = again[again.length - 1];
+      if (last) out.wait = Math.max(0, RETELL_AFTER_DAYS - diffDays(last.day, today));
+    }
+    return out;
+  };
+
+  const all = ordered.map(journey);
+  const opened = all
+    .filter((j) => j.openedOn !== undefined)
+    .sort((a, b) => {
+      const da = a.openedOn as Day;
+      const db = b.openedOn as Day;
+      return da < db ? -1 : da > db ? 1 : (byId.get(a.id) as TextLike).order - (byId.get(b.id) as TextLike).order;
+    });
+  const unopened = new Map(all.filter((j) => j.openedOn === undefined).map((j) => [j.id, j]));
+  const queue = [...lead.filter((id) => byId.has(id)), ...ordered.filter((t) => t.listOnly !== true && !lead.includes(t.id)).map((t) => t.id)];
+  const waiting: TextJourney[] = [];
+  for (const id of queue) {
+    const j = unopened.get(id);
+    if (!j) continue;
+    waiting.push(j);
+    unopened.delete(id);
+  }
+  return [...opened, ...waiting];
+}
+
 /** 讀到這一篇的日子（可以點字的那幾種）：first，以及自己打開來讀的。 */
 export function readDays(log: TextLog | undefined): Day[] {
   const days = new Set<Day>();

@@ -1,5 +1,4 @@
 import { useRef, useState } from 'preact/hooks';
-import type { DayStep } from '../../core/daily';
 import { toDay, weekdayOf } from '../../core/day';
 import { WEEK_ORDER, cycleSlot, nextSlot, slotOf } from '../../core/schedule';
 import type { LangId, ScheduleSlot } from '../../core/types';
@@ -8,23 +7,28 @@ import { useApp } from '../context';
 import { useCloudStatus, useForeground, useLoad } from '../hooks';
 import { hashFor } from '../router';
 import { needsSignIn } from '../services/cloud';
-import { roundLimits } from '../services/round';
-import { loadHome, loadLangToday, type HomeModel, type LangRow, type LangToday } from '../services/today';
+import { nextLine, startedToday } from '../services/steps';
+import { loadHome, loadLangToday, type HomeModel, type LangRow } from '../services/today';
+import { PathAction, PathDone, PathFrame, StepList, pathHrefs } from './Steps';
 import './home.css';
 
 // 首頁：今天是哪個語言，一顆按鈕，進去是固定的三步（LEARNING.md 第三節）。
 //
-// 由上到下三塊：今天、這週（同一張也是週表）、語言。點了什麼都不會讓別的東西移位
-// （docs/ARCHITECTURE.md 第 21 節）：
+// 由上到下三塊：今天、語言（一個語言一列，寫它今天的下一步）、這週（同一張也是週表）。
+// 每個語言的三步隨時可以做：首頁最大的那一顆是週表排到的語言，別的語言從它那一列進語言首頁開始
+// （docs/ARCHITECTURE.md 第 25 節）。
+//
+// 點了什麼都不會讓別的東西移位（第 21 節）：
 // - 改週表的時候，今天那張卡停在進入修改前的樣子，按「改好了」才換。今天是哪個語言一換，
 //   那張卡的高度就不一樣；不停住的話，正在點的那七格會跟著往上或往下跑。
-// - 會換字的地方（三步、週表下面那一行、語言小格下面那一行）換的都是一樣高的東西。
+// - 語言那幾列不看週表，永遠是同樣五個、同樣的順序、一樣高。
+// - 會換字的地方（三步、語言那幾列、週表下面那一行）換的都是一樣高的東西；晚一點才載入的字，位置先留著。
 // 不放練習的目錄、大的分數、累計的到期數；想自己挑練習從語言首頁進去。
 //
 // - 今天做到哪一步是從紀錄推導的（services/today.ts）。這個畫面只寫兩種東西：「今天碰過」和週表。
 // - 回到前景就重算：手機上這個站常常整晚留在記憶體裡，隔天打開不能還是昨天的畫面。
 // - 按鈕不等內容：「今天：德文」和按鈕只靠使用者的資料就出得來；三步的細節（今天幾題、
-//   聽讀做到哪）要等內容載入，晚一點才補上。
+//   哪一篇）要等內容載入，晚一點才補上。語言那幾列也一樣：整列先可以按，「下一步」晚一點才補上。
 
 const WEEKDAY_NAME = ['日', '一', '二', '三', '四', '五', '六'] as const;
 
@@ -37,43 +41,7 @@ function slotShort(slot: ScheduleSlot): string {
   return [...slotName(slot)][0] ?? '';
 }
 
-/**
- * 三步的名字。第一步寫今天幾題：到一輪的上限就寫上限（德文 10），不到就寫實際的數字。
- * 不寫累計的到期數。今天沒有題可出時，第一步直接算做完，寫明原因。
- * 第三步看這個語言的主模式：說一句，或去看一段。
- *
- * 每一個都要短：三格排成一排，320 寬的手機上一格只放得下六個字左右，再長就折成兩行，
- * 那一排變高，下面的東西跟著跳。
- */
-function stepLabel(step: DayStep, path: LangToday): string {
-  if (step.id === 'text') return '聽讀一篇';
-  if (step.id === 'say') return '說一句';
-  if (step.id === 'out') return '去看一段';
-  if (!step.done) return `複習 ${Math.min(path.reviewCount, roundLimits(path.pack).size)} 題`;
-  return path.reviewedToday ? '複習' : '沒有到期';
-}
-
-const STEP_NUMBER = ['①', '②', '③'] as const;
-
-/** 做完的那一格，前面的號碼換成勾：不只靠底色分。 */
-function Steps({ path }: { path: LangToday }) {
-  const steps = path.path.steps;
-  return (
-    <ol class={`steps${steps.length === 1 ? ' one' : ''}`} aria-label="今天的步驟">
-      {steps.map((step, i) => (
-        <li key={step.id} class={`step${step.done ? ' done' : ''}`}>
-          <span class="step-mark" aria-hidden="true">
-            {step.done ? '✓' : STEP_NUMBER[i]}
-          </span>
-          <span>{stepLabel(step, path)}</span>
-          <span class="sr-only">{step.done ? '（做完了）' : '（還沒做）'}</span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-/** 有語言包的語言：三步和那一顆按鈕。 */
+/** 有語言包的語言：三步和那一顆按鈕。三步的字和按鈕在 Steps.tsx，語言首頁用的是同一份。 */
 function PathBody({ model, foreground }: { model: HomeModel; foreground: number }) {
   const { storage, content } = useApp();
   const { lang, flex } = model.suggestion;
@@ -83,65 +51,39 @@ function PathBody({ model, foreground }: { model: HomeModel; foreground: number 
     // meta：登入後在背景抓到新的不公開教材時，今天的路跟著重算。
     ['itemState', 'rounds', 'packState', 'meta'],
   );
-  const review = hashFor([lang, 'round'], { src: 'due', path: '1' });
-  const text = hashFor([lang, 'today']);
+  const { review, text } = pathHrefs(lang);
 
   if (loaded.status !== 'ready') {
     // 內容還沒載入（或載不到）：先用使用者的資料就知道的事決定按鈕，不讓人等。
     return (
       <div class="stack today-pending">
-        {/* 三步那一排的位置先留著：載入之後補上去的時候，下面的東西不會往下跳。 */}
-        <div class="steps-hold" aria-hidden="true" />
-        {loaded.status === 'error' && <p class="notice bad">內容沒有載入：{loaded.error.message}</p>}
-        {!model.reviewedToday && (
-          <a class="btn pri big" href={review}>
-            開始
-          </a>
-        )}
-        {model.reviewedToday && flex && <p class="notice good">今天做完了。</p>}
-        {model.reviewedToday && !flex && (
-          <>
-            <p class="notice good">今天算數了。</p>
+        {/* 三步那幾列的位置先留著：載入之後補上去的時候，下面的東西不會往下跳。彈性日只有一列。 */}
+        <div class={`steps-hold${flex ? ' one' : ''}`} aria-hidden="true" />
+        {/* 下面兩格和載入之後的一樣高：載不到的時候，說明寫在那一行狀態字裡，不另外多一塊。 */}
+        <PathFrame
+          status={loaded.status === 'error' ? `內容沒有載入：${loaded.error.message}` : model.reviewedToday && !flex ? '今天算數了。' : undefined}
+          bad={loaded.status === 'error'}
+        >
+          {!model.reviewedToday && (
+            <a class="btn pri big" href={review}>
+              開始
+            </a>
+          )}
+          {model.reviewedToday && flex && <PathDone />}
+          {model.reviewedToday && !flex && (
             <a class="btn pri big" href={text}>
               接著今天的下一步
             </a>
-          </>
-        )}
+          )}
+        </PathFrame>
       </div>
     );
   }
 
-  const { path } = loaded.value;
-  // 新題要等那一篇聽讀過的語言（pack.json 的 review.afterText；英文）：沒有題可以複習是常態，第一天就是。
-  // 第一步照規則直接算做完，但今天什麼都還沒做的時候不說「今天算數了」：做了聽讀才說。
-  // 沒有開這一條的語言（德文、法文）照舊。
-  const nothingYet =
-    loaded.value.pack.meta.review?.afterText === true && !loaded.value.reviewedToday && loaded.value.text?.main?.done !== true;
   return (
     <>
-      <Steps path={loaded.value} />
-      {path.allDone && <p class="notice good">今天做完了。</p>}
-      {!path.allDone && path.counted && path.next !== 'review' && !nothingYet && <p class="notice good">今天算數了。</p>}
-      {path.next === 'review' && (
-        <a class="btn pri big" href={review}>
-          開始
-        </a>
-      )}
-      {path.next === 'text' && (
-        <a class="btn pri big" href={text}>
-          接著聽今天這一篇
-        </a>
-      )}
-      {path.next === 'say' && (
-        <a class="btn pri big" href={text}>
-          接著說一句
-        </a>
-      )}
-      {path.next === 'out' && (
-        <a class="btn pri big" href={text}>
-          接著去看一段
-        </a>
-      )}
+      <StepList today={loaded.value} />
+      <PathAction today={loaded.value} lang={lang} />
     </>
   );
 }
@@ -333,65 +275,116 @@ function WeekCard({
   );
 }
 
-/**
- * 語言小格下面那一行小字：有語言包的寫上次碰是幾天前，沒有的寫它開的是什麼。
- * 最多四個中文字的寬度：一格在 320 寬的手機上只有 45px 左右。
- */
-function chipNote(row: LangRow): string {
-  if (row.daysSince === 0) return '今天碰過';
-  if (row.hasPack) return row.daysSince === undefined ? '' : `${row.daysSince} 天前`;
-  return row.sitePage !== undefined ? row.sitePage.label : '舊頁面';
+/** 名字後面的小字：上次碰是幾天前。今天碰過的那一列另外塗色。沒有任何紀錄就不寫。 */
+function sinceNote(row: LangRow): string {
+  if (row.daysSince === undefined) return '';
+  return row.daysSince === 0 ? '今天碰過' : `${row.daysSince} 天前`;
 }
 
-/** 讀螢幕的人聽到的：語言、碰過沒有、按了會開什麼。 */
-function chipLabel(row: LangRow): string {
-  const touched = row.daysSince === 0 ? '，今天碰過' : '';
-  if (row.hasPack) return row.daysSince === undefined || row.daysSince === 0 ? `${row.name}${touched}` : `${row.name}，上次是 ${row.daysSince} 天前`;
-  if (row.sitePage !== undefined) return `${row.name}${touched}，開${row.sitePage.label}`;
-  return row.oldPage !== undefined ? `${row.name}${touched}，開舊頁面` : `${row.name}${touched}，到設定貼上舊頁面的網址`;
+/** 讀螢幕的人聽到的一句話：語言、上次碰是幾天前、下一步或按了會開什麼。畫面上那幾段字黏在一起念不清楚。 */
+function rowLabel(row: LangRow, what: string): string {
+  return [row.name, sinceNote(row), what].filter((part) => part !== '').join('，');
 }
 
-/**
- * 語言：一排五個小格，永遠是同樣五個、同樣的順序（packs/registry.ts 的 LANGS）。
- * 有語言包的到語言首頁；站裡有一頁可以開的（日文的行前八天）在同一個視窗開它；
- * 其他的開貼過的舊頁面（新分頁），沒貼就到設定。
- */
-function LangChips({ rows }: { rows: readonly LangRow[] }) {
+function RowName({ row }: { row: LangRow }) {
+  const since = sinceNote(row);
   return (
-    <nav class="card stack" aria-label="語言">
-      <h2 class="card-title">語言</h2>
-      <ul class="lang-chips">
-        {rows.map((row) => {
-          const body = (
-            <>
-              <span class="chip-name">{row.name}</span>
-              <span class="chip-note">{chipNote(row)}</span>
-            </>
-          );
-          const cls = `lang-chip${row.daysSince === 0 ? ' on' : ''}`;
-          const label = chipLabel(row);
-          return (
-            <li key={row.lang}>
-              {row.hasPack ? (
-                <a class={cls} href={hashFor([row.lang])} aria-label={label}>
-                  {body}
-                </a>
-              ) : row.sitePage !== undefined ? (
-                <a class={cls} href={sitePageHref(row.sitePage)} aria-label={label}>
-                  {body}
-                </a>
-              ) : row.oldPage !== undefined ? (
-                <a class={cls} href={row.oldPage} target="_blank" rel="noopener noreferrer" aria-label={label}>
-                  {body}
-                </a>
-              ) : (
-                <a class={cls} href={hashFor(['settings'])} aria-label={label}>
-                  {body}
-                </a>
-              )}
-            </li>
-          );
-        })}
+    <span class="lang-name">
+      {row.name}
+      {since !== '' && <span class="lang-since">{since}</span>}
+    </span>
+  );
+}
+
+/**
+ * 有語言包的語言那一列：到語言首頁。第二行寫這個語言今天的下一步，照完整的三步算，不看週表
+ * （和語言首頁最上面那張卡同一份）。
+ *
+ * 下一步要等那個語言的內容載入：整列不等它就可以按，那一行和右邊標籤的位置先留著。
+ * 載不到就空著，不擋別的。不寫累計的到期數：第一步寫的是這一輪出幾題。
+ */
+function PackRow({ row, day, foreground }: { row: LangRow; day: string; foreground: number }) {
+  const { storage, content } = useApp();
+  const loaded = useLoad(
+    () => loadLangToday({ storage, content }, row.lang, day, false),
+    [storage, content, row.lang, day, foreground],
+    ['itemState', 'rounds', 'packState', 'meta'],
+  );
+  const today = loaded.status === 'ready' ? loaded.value : undefined;
+  const done = today?.path.allDone === true;
+  const next = today ? nextLine(today) : '';
+  return (
+    <a class={`lang-row${row.daysSince === 0 ? ' on' : ''}`} href={hashFor([row.lang])} aria-label={rowLabel(row, next)}>
+      <span class="lang-main">
+        <RowName row={row} />
+        <span class="lang-next">{next}</span>
+      </span>
+      {today ? (
+        <span class={`pill lang-tag${done ? ' known' : ''}`}>{done ? '做完了' : startedToday(today) ? '接著' : '開始'}</span>
+      ) : (
+        <span class="pill lang-tag hold" aria-hidden="true" />
+      )}
+    </a>
+  );
+}
+
+/**
+ * 還沒有語言包的語言那一列：站裡有一頁可以開的（日文的行前八天）在同一個視窗開它；
+ * 其他的開貼過的舊頁面（新分頁），沒貼就到設定。第二行寫它開的是什麼。
+ */
+function OtherRow({ row }: { row: LangRow }) {
+  const cls = `lang-row${row.daysSince === 0 ? ' on' : ''}`;
+  const chev = (
+    <span class="chev" aria-hidden="true">
+      ›
+    </span>
+  );
+  if (row.sitePage !== undefined) {
+    return (
+      <a class={cls} href={sitePageHref(row.sitePage)} aria-label={rowLabel(row, `開${row.sitePage.label}`)}>
+        <span class="lang-main">
+          <RowName row={row} />
+          <span class="lang-next">{row.sitePage.label}</span>
+        </span>
+        <span class="pill lang-tag">打開</span>
+      </a>
+    );
+  }
+  if (row.oldPage !== undefined) {
+    return (
+      <a class={cls} href={row.oldPage} target="_blank" rel="noopener noreferrer" aria-label={rowLabel(row, '開舊頁面（新分頁）')}>
+        <span class="lang-main">
+          <RowName row={row} />
+          <span class="lang-next">舊頁面（開新分頁）</span>
+        </span>
+        {chev}
+      </a>
+    );
+  }
+  return (
+    <a class={cls} href={hashFor(['settings'])} aria-label={rowLabel(row, '到設定貼上舊頁面的網址')}>
+      <span class="lang-main">
+        <RowName row={row} />
+        <span class="lang-next">到設定貼上舊頁面的網址</span>
+      </span>
+      {chev}
+    </a>
+  );
+}
+
+/**
+ * 語言：一個語言一列，永遠是同樣五個、同樣的順序（packs/registry.ts 的 LANGS），不看週表。
+ * 每個語言今天都可以做：整列是一個連結，有語言包的到它的語言首頁，最上面就是今天的三步。
+ * 列裡沒有按鈕：「今天碰過」只在今天那張卡上記。
+ */
+function LangRows({ rows, day, foreground }: { rows: readonly LangRow[]; day: string; foreground: number }) {
+  return (
+    <nav aria-label="語言">
+      <h2 class="section-title">每個語言，今天都可以做</h2>
+      <ul class="list lang-rows">
+        {rows.map((row) => (
+          <li key={row.lang}>{row.hasPack ? <PackRow row={row} day={day} foreground={foreground} /> : <OtherRow row={row} />}</li>
+        ))}
       </ul>
     </nav>
   );
@@ -461,6 +454,7 @@ export function Home() {
         {loaded.status === 'ready' && (
           <>
             <TodayCard model={(editing ? heldToday.current : undefined) ?? loaded.value} held={editing} foreground={foreground} onTouch={onTouch} />
+            <LangRows rows={loaded.value.rows} day={loaded.value.today} foreground={foreground} />
             <WeekCard
               model={loaded.value}
               editing={editing}
@@ -470,7 +464,6 @@ export function Home() {
               }}
               onCycle={onCycle}
             />
-            <LangChips rows={loaded.value.rows} />
           </>
         )}
         <CloudNote />

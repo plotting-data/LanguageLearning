@@ -4,6 +4,7 @@ import { toDay } from '../../core/day';
 import { effectiveOk, finalResults, isRoundComplete, newItemScore, roundScore } from '../../core/round';
 import { suggestFor } from '../../core/schedule';
 import type { LangId, Status } from '../../core/types';
+import { backLink, backOf, backQuery } from '../back';
 import { useApp } from '../context';
 import { useSettings } from '../hooks';
 import { hashFor } from '../router';
@@ -25,6 +26,9 @@ import './round.css';
 //
 // 網址帶 path=1 的是「今天的路」的第一步：結算頁主要的按鈕是接第二步（聽今天這一篇），
 // 「只重測錯題」放在旁邊。彈性日只有第一步，所以主要的按鈕是「今天先到這裡」。
+// 多帶 back=lang 的是從語言首頁開始的：離開、做完回語言首頁，而且不看週表，主要的按鈕一律是接第二步
+// （每個語言的三步隨時可以做，docs/ARCHITECTURE.md 25.6）。back=plan 是從計畫頁開始的，回計畫頁；
+// 不是今天的路的一輪（指定範圍）帶了 back=plan 也一樣回計畫頁。back 只決定往哪裡走，出哪些題、記什麼都一樣。
 
 type Stage =
   | { kind: 'loading' }
@@ -235,18 +239,25 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
 
   // 今天的路的第一步：做完之後往哪裡走。
   const onPath = query.path !== undefined;
+  const back = backOf(query);
   const suggestion = suggestFor(settings?.schedule ?? {}, toDay(clock.now()));
-  const textHref = onPath && stage.pack.def.files.text !== undefined ? hashFor([lang, 'today']) : undefined;
+  const textHref = onPath && stage.pack.def.files.text !== undefined ? hashFor([lang, 'today'], backQuery(back)) : undefined;
   const path: PathNext | undefined = onPath
-    ? { textHref, textIsMain: textHref !== undefined && !suggestion.flex && suggestion.lang === lang }
+    ? {
+        textHref,
+        textIsMain: textHref !== undefined && (back !== undefined || (!suggestion.flex && suggestion.lang === lang)),
+        exit: back !== undefined ? backLink(lang, back, stage.pack.def.name) : { href: hashFor([]), label: '首頁' },
+      }
     : undefined;
+  // 不是今天的路的一輪：預設回語言首頁；從計畫頁點「去練」進來的回計畫頁。
+  const home = backLink(lang, back === 'plan' ? 'plan' : 'lang', stage.pack.def.name);
 
   if (stage.kind === 'empty') {
     return (
       <div class="page">
         <header class="topbar">
-          <a class="back" href={path ? hashFor([]) : hashFor([lang])}>
-            ‹ {path ? '首頁' : stage.pack.def.name}
+          <a class="back" href={path ? path.exit.href : home.href}>
+            ‹ {path ? path.exit.label : home.label}
           </a>
         </header>
         <p class="empty">
@@ -260,8 +271,8 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
         {path ? (
           <PathButtons path={path} />
         ) : (
-          <a class="btn" href={hashFor([lang])}>
-            回{stage.pack.def.name}
+          <a class="btn" href={home.href}>
+            回{home.label}
           </a>
         )}
       </div>
@@ -274,11 +285,11 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
   if (state.phase === 'summary') {
     return (
       <Summary
-        lang={lang}
         pack={stage.pack}
         session={active}
         saveError={saveError}
         path={path}
+        home={home}
         onMark={onMark}
         onRetest={() =>
           void start({
@@ -313,7 +324,7 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
   return (
     <div class="page round">
       <header class="topbar">
-        <a class="back" href={path ? hashFor([]) : hashFor([lang])} aria-label="離開這一輪">
+        <a class="back" href={path ? path.exit.href : home.href} aria-label="離開這一輪">
           ‹ 離開
         </a>
         <span class="title round-label">{active.scopeLabel}</span>
@@ -388,13 +399,15 @@ export function RoundScreen({ lang, query }: { lang: LangId; query: Readonly<Rec
 interface PathNext {
   /** 聽今天這一篇的網址。這個語言沒有文章就沒有。 */
   textHref: string | undefined;
-  /** 接第二步是不是主要的按鈕。彈性日只有第一步，所以不是。 */
+  /** 接第二步是不是主要的按鈕。首頁的彈性日只有第一步，所以不是；從語言首頁開始的一律是。 */
   textIsMain: boolean;
+  /** 離開、今天先到這裡回哪裡：從首頁開始的回首頁，從語言首頁開始的回那個語言，從計畫頁開始的回計畫頁。 */
+  exit: { href: string; label: string };
 }
 
 /** 今天的路：第一步之後的兩顆按鈕。每個畫面只有一顆主要的。 */
 function PathButtons({ path, children }: { path: PathNext; children?: ComponentChildren }) {
-  const home = hashFor([]);
+  const home = path.exit.href;
   if (path.textHref !== undefined && path.textIsMain) {
     return (
       <div class="stack">
@@ -424,18 +437,19 @@ function PathButtons({ path, children }: { path: PathNext; children?: ComponentC
 }
 
 interface SummaryProps {
-  lang: LangId;
   pack: LoadedPack;
   session: RoundSession;
   saveError: string | undefined;
   /** 這一輪是今天的路的第一步。 */
   path: PathNext | undefined;
+  /** 不是今天的路的一輪，做完回哪裡：語言首頁，或從計畫頁進來的回計畫頁。 */
+  home: { href: string; label: string };
   onMark(index: number, mark: Status): void;
   onRetest(): void;
   onAgain(): void;
 }
 
-function Summary({ lang, pack, session, saveError, path, onMark, onRetest, onAgain }: SummaryProps) {
+function Summary({ pack, session, saveError, path, home, onMark, onRetest, onAgain }: SummaryProps) {
   // 分數只算不是新題的。新題另外一行：第一次見面答不出來不算弱。
   const { correct, total } = roundScore(session.state);
   const fresh = newItemScore(session.state);
@@ -462,8 +476,8 @@ function Summary({ lang, pack, session, saveError, path, onMark, onRetest, onAga
   return (
     <div class="page">
       <header class="topbar">
-        <a class="back" href={path ? hashFor([]) : hashFor([lang])}>
-          ‹ {path ? '首頁' : pack.def.name}
+        <a class="back" href={path ? path.exit.href : home.href}>
+          ‹ {path ? path.exit.label : home.label}
         </a>
         <span class="title round-label">{session.scopeLabel}</span>
       </header>
@@ -545,8 +559,8 @@ function Summary({ lang, pack, session, saveError, path, onMark, onRetest, onAga
             <button type="button" class={wrong > 0 ? 'btn' : 'btn pri'} onClick={onAgain}>
               再一輪
             </button>
-            <a class="btn" href={hashFor([lang])}>
-              回{pack.def.name}
+            <a class="btn" href={home.href}>
+              回{home.label}
             </a>
           </div>
         )}

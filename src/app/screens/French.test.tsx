@@ -418,7 +418,7 @@ describe('首頁：排到法文的那一天', () => {
     await s.storage.patchSettings({ schedule: { '3': 'fr' } });
     await home(s);
     expect(screen.getByRole('heading', { name: '今天：法文' })).toBeTruthy();
-    expect(steps()).toEqual(['① 複習 2 題（還沒做）', '② 聽讀一篇（還沒做）', '③ 去看一段（還沒做）']);
+    expect(steps()).toEqual(['① 複習 2 題（還沒做）', '② 聽讀〈在咖啡館〉（還沒做）', '③ 去看一段（還沒做）']);
     expect(document.querySelectorAll('.today .btn.pri')).toHaveLength(1);
     expect(screen.getByRole('link', { name: '開始' }).getAttribute('href')).toBe('#/fr/round?src=due&path=1');
     expect(screen.queryByText('舊頁面', { selector: '.today .pill' })).toBeNull();
@@ -454,20 +454,20 @@ describe('首頁：排到法文的那一天', () => {
     const s = services();
     await s.storage.patchSettings({ schedule: { '3': 'de' } });
     await home(s);
-    expect(steps().map((t) => t.replace(/（.*$/, ''))).toEqual(['① 複習 3 題', '② 聽讀一篇', '③ 說一句']);
+    expect(steps().map((t) => t.replace(/（.*$/, ''))).toEqual(['① 複習 3 題', '② 聽讀〈L1 · 從哪裡來〉', '③ 說一句']);
   });
 });
 
-describe('首頁：語言是一排五個小格', () => {
+describe('首頁：語言一個語言一列', () => {
   async function home(s: TestServices) {
     renderWith(s, <Home />);
     await screen.findByRole('heading', { name: /^今天：/ });
   }
-  const chips = () => Array.from(document.querySelectorAll('.lang-chip'));
-  const names = () => chips().map((chip) => chip.querySelector('.chip-name')?.textContent);
+  const chips = () => Array.from(document.querySelectorAll('.lang-row'));
+  const names = () => chips().map((chip) => chip.querySelector('.lang-name')?.firstChild?.textContent);
   const TRIP = `${import.meta.env.BASE_URL}trip/ja/index.html`;
 
-  it('週表排了德文和法文：五格照樣都在，法文連到法文首頁，日文開行前八天', async () => {
+  it('週表排了德文和法文：五列照樣都在，法文連到法文首頁，日文開行前八天', async () => {
     const s = services();
     await s.storage.patchSettings({ schedule: { '2': 'de', '3': 'de', '5': 'fr', '0': 'fr' } });
     await home(s);
@@ -476,15 +476,17 @@ describe('首頁：語言是一排五個小格', () => {
     expect(document.querySelector('.other-langs')).toBeNull();
   });
 
-  it('一整週都排日文：還是五格；今天那張卡和日文那一格都開行前八天', async () => {
+  it('一整週都排日文：還是五列；今天那張卡和日文那一列都開行前八天', async () => {
     const s = services();
     await s.storage.patchSettings({ schedule: { '0': 'ja', '1': 'ja', '2': 'ja', '3': 'ja', '4': 'ja', '5': 'ja', '6': 'ja' } });
     await home(s);
     expect(names()).toEqual(['德文', '法文', '英文', '日文', '西文']);
     expect(screen.getByRole('link', { name: '開行前八天' }).getAttribute('href')).toBe(TRIP);
-    const ja = screen.getByRole('link', { name: '日文，開行前八天' });
+    const ja = chips()[3] as Element;
     expect(ja.getAttribute('href')).toBe(TRIP);
     expect(ja.hasAttribute('target')).toBe(false);
+    // 不是今天排到的語言也寫下一步：法文那一列照完整的三步算。
+    await waitFor(() => expect(chips()[1]?.querySelector('.lang-next')?.textContent).toBe('下一步：複習 2 題'));
   });
 
   it('週表那七格寫的是法文的「法」；修改時點得到法文', async () => {
@@ -502,11 +504,19 @@ describe('首頁：語言是一排五個小格', () => {
 });
 
 describe('法文的語言首頁、文章、設定', () => {
-  it('語言首頁：今天的複習最多 12 題、新題 2 題；有文章；沒有句子庫那一塊；練習叫「聽懂」', async () => {
+  it('語言首頁：今天可以做的三步（第三步是去看一段）；有文章；沒有句子庫那一塊；練習叫「聽懂」', async () => {
     const s = services();
     renderWith(s, <LangHome lang="fr" />);
     expect(await screen.findByRole('heading', { name: '法文' })).toBeTruthy();
-    expect(screen.getByText(/最多 12 題，核心集的先出。新題一輪最多 2 題。/)).toBeTruthy();
+    const today = screen.getByRole('region', { name: '今天可以做的' });
+    expect(Array.from(today.querySelectorAll('.step-label')).map((el) => el.textContent)).toEqual(['複習 2 題', '聽讀〈在咖啡館〉', '去看一段']);
+    expect(Array.from(today.querySelectorAll('.step-detail')).map((el) => el.textContent)).toEqual([
+      '新的 2 題',
+      '第一次：先讀大意，再聽、讀、再聽',
+      '開一段站外的影片，看完回來按「看了」',
+    ]);
+    // 從語言首頁開始的：做完、離開回這一頁。
+    expect(within(today).getByRole('link', { name: '開始' }).getAttribute('href')).toBe('#/fr/round?src=due&path=1&back=lang');
     expect(screen.getByRole('link', { name: '文章' }).getAttribute('href')).toBe('#/fr/texts');
     expect(screen.queryByRole('heading', { name: '看' })).toBeNull();
     expect(screen.getByRole('heading', { name: '聽懂' })).toBeTruthy();
@@ -587,7 +597,7 @@ describe('法文的語言首頁、文章、設定', () => {
     expect(region.querySelector('details')).toBeNull();
   });
 
-  it('德文的語言首頁：測試用的那一包沒有寫資源，就沒有那一區；也不會為了它去載文章', async () => {
+  it('德文的語言首頁：測試用的那一包沒有寫資源，就沒有那一區；文章只載一次（今天的三步要用）', async () => {
     const loads: string[] = [];
     const de = deContent();
     const spy: ContentService = { load: (lang) => de.load(lang), loadItems: (lang, type) => (loads.push(type), de.loadItems(lang, type)) };
@@ -595,7 +605,7 @@ describe('法文的語言首頁、文章、設定', () => {
     renderWith(s, <LangHome lang="de" />);
     expect(await screen.findByRole('heading', { name: '德文' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: '網路上的資源' })).toBeNull();
-    expect(loads).not.toContain('text');
+    expect(loads.filter((type) => type === 'text')).toHaveLength(1);
   });
 
   it('設定：法文的聲音預設是照名字挑的 Thomas，不是機械聲；試聽念法文', async () => {

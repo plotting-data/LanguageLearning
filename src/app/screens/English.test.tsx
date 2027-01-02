@@ -9,6 +9,7 @@ import { EN_CHUNKS, EN_META, EN_TEXTS, enContent, enLoaded, threeContent } from 
 import { makeServices, renderWith, type TestServices } from '../../test/harness';
 import { Home } from './Home';
 import { LangHome } from './LangHome';
+import { PlanScreen } from './Plan';
 import { RoundScreen } from './Round';
 import { Settings } from './Settings';
 import { TextScreen, TextsScreen } from './Texts';
@@ -470,7 +471,7 @@ describe('首頁：排到英文的那一天', () => {
     await s.storage.patchSettings({ schedule: { '3': 'en' } });
     await home(s);
     expect(screen.getByRole('heading', { name: '今天：英文' })).toBeTruthy();
-    expect(steps()).toEqual(['✓ 沒有到期（做完了）', '② 聽讀一篇（還沒做）', '③ 說一句（還沒做）']);
+    expect(steps()).toEqual(['✓ 沒有到期（做完了）', '② 聽讀〈這週過得怎麼樣〉（還沒做）', '③ 說一句（還沒做）']);
     expect(document.querySelectorAll('.today .btn.pri')).toHaveLength(1);
     expect(screen.getByRole('link', { name: '接著聽今天這一篇' }).getAttribute('href')).toBe('#/en/today');
     // 今天什麼都還沒做：不說「今天算數了」。這週那一格也還沒有紀錄。
@@ -486,7 +487,8 @@ describe('首頁：排到英文的那一天', () => {
     await seen(s, 'tx901', [{ day: '2026-12-29', stage: 'first', said: true }]);
     await home(s);
     // tx901 帶四題（三個說法、一個聽得懂就好的句子），新題一輪最多三題。
-    expect(steps()).toEqual(['① 複習 3 題（還沒做）', '② 聽讀一篇（還沒做）', '③ 說一句（還沒做）']);
+    // 昨天聽讀過的那一篇，今天是第二次：只聽。
+    expect(steps()).toEqual(['① 複習 3 題（還沒做）', '② 只聽〈這週過得怎麼樣〉（還沒做）', '③ 說一句（還沒做）']);
     expect(screen.getByRole('link', { name: '開始' }).getAttribute('href')).toBe('#/en/round?src=due&path=1');
     expect(screen.queryByText('今天算數了。')).toBeNull();
   });
@@ -496,19 +498,23 @@ describe('首頁：排到英文的那一天', () => {
     await s.storage.patchSettings({ schedule: { '3': 'en' } });
     await seen(s, 'tx901', [{ day: TODAY, stage: 'first' }]);
     await home(s);
-    expect(steps()).toEqual(['✓ 沒有到期（做完了）', '✓ 聽讀一篇（做完了）', '③ 說一句（還沒做）']);
+    expect(steps()).toEqual(['✓ 沒有到期（做完了）', '✓ 聽讀〈這週過得怎麼樣〉（做完了）', '③ 說一句（還沒做）']);
     expect(screen.getByRole('link', { name: '接著說一句' }).getAttribute('href')).toBe('#/en/today');
     // 聽讀做了，今天有紀錄了：這時候才說「今天算數了」。
     expect(screen.getByText('今天算數了。')).toBeTruthy();
   });
 
-  it('語言那一排：英文那一格連到英文首頁，下面寫上次是幾天前', async () => {
+  it('語言那幾列：英文那一列連到英文首頁，名字後面寫上次是幾天前，第二行是今天的下一步', async () => {
     const s = all();
     await seen(s, 'tx901', [{ day: '2026-12-28', stage: 'first' }]);
     await home(s);
-    const chip = screen.getByRole('link', { name: '英文，上次是 2 天前' });
-    expect(chip.getAttribute('href')).toBe('#/en');
-    expect(chip.getAttribute('target')).toBeNull();
+    const row = document.querySelectorAll('.lang-row')[2] as Element;
+    expect(row.getAttribute('href')).toBe('#/en');
+    expect(row.getAttribute('target')).toBeNull();
+    expect(row.querySelector('.lang-since')?.textContent).toBe('2 天前');
+    // 週表是空的（彈性日），英文照樣有完整的三步：那一篇前天聽讀過，它的說法今天進複習。
+    await waitFor(() => expect(row.querySelector('.lang-next')?.textContent).toBe('下一步：複習 3 題'));
+    expect(row.querySelector('.lang-tag')?.textContent).toBe('開始');
   });
 });
 
@@ -521,27 +527,49 @@ describe('英文首頁：還沒有題目的練習、新題什麼時候進來', (
     expect(document.body.textContent).not.toContain('0／0');
   });
 
-  it('今天的複習那一塊寫明新題要等那一篇聽讀過；讀與聽寫的是點一行看中文和說明', async () => {
+  it('第一天沒有題：語言首頁的第一步寫明新題要等那一篇聽讀過，按鈕直接帶去聽讀；讀與聽寫的是點一行看中文和說明', async () => {
     const s = services();
     renderWith(s, <LangHome lang="en" />);
     await screen.findByRole('heading', { name: '英文' });
-    const review = screen.getByRole('region', { name: '今天的複習' });
-    expect(review.querySelector('p')?.textContent?.replace(/\s+/g, '')).toBe(
-      '到期的題目混合出，最多10題，核心集的先出。新題一輪最多3題。一篇聽讀過之後，隔天起那一篇的新題才會進來。',
-    );
+    const today = screen.getByRole('region', { name: '今天可以做的' });
+    const first = today.querySelector('.step') as Element;
+    expect(first.classList.contains('done')).toBe(true);
+    expect(first.querySelector('.step-label')?.textContent).toBe('沒有到期');
+    expect(first.querySelector('.step-detail')?.textContent).toBe('聽讀過一篇之後，隔天起才有題');
+    expect(within(today).getByRole('link', { name: '接著聽今天這一篇' }).getAttribute('href')).toBe('#/en/today?back=lang');
+    // 今天什麼都還沒做：不說「今天算數了」。
+    expect(within(today).queryByText('今天算數了。')).toBeNull();
     expect(screen.getByRole('region', { name: '讀與聽' }).querySelector('p')?.textContent).toBe(
       '短文和對話。每行可以播，點一行看中文和說明；也可以重述，或在對話裡當其中一個人。',
     );
   });
 
-  it('德文首頁的那兩段字照舊', async () => {
+  it('計畫頁的複習那一塊寫明一輪怎麼出、新題要等那一篇聽讀過（原本寫在語言首頁）', async () => {
+    const s = services();
+    renderWith(s, <PlanScreen lang="en" />);
+    const review = await screen.findByRole('region', { name: '複習' });
+    const notes = Array.from(review.querySelectorAll('.plan-note')).map((el) => el.textContent);
+    expect(notes).toEqual([
+      '今天的複習一輪最多 10 題：到期的題目混合出，核心集的先出。新題一輪最多 3 題。',
+      '一篇聽讀過之後，隔天起那一篇的新題才會進來。',
+      '穩了：隔了一週再考還答對的。還沒見過：核心集裡還沒出過的。',
+    ]);
+    // 英文沒有週計畫：最下面沒有那一塊。
+    expect(document.querySelector('details.old-plan')).toBeNull();
+  });
+
+  it('德文的那幾段字照舊：新題不用等聽讀；讀與聽寫的是點字看註解', async () => {
     const s = makeServices({ overrides: { content: deContent() } });
-    renderWith(s, <LangHome lang="de" />);
+    const home = renderWith(s, <LangHome lang="de" />);
     await screen.findByRole('heading', { name: '德文' });
-    expect(screen.getByRole('region', { name: '今天的複習' }).querySelector('p')?.textContent).not.toContain('聽讀過之後');
     expect(screen.getByRole('region', { name: '讀與聽' }).querySelector('p')?.textContent).toBe(
       '短文和對話。每行可以播，點字看註解；也可以重述，或在對話裡當其中一個人。',
     );
+    home.unmount();
+    renderWith(s, <PlanScreen lang="de" />);
+    const review = await screen.findByRole('region', { name: '複習' });
+    expect(review.textContent).toContain('今天的複習一輪最多 10 題：到期的題目混合出，核心集的先出。新題一輪最多 3 題。');
+    expect(review.textContent).not.toContain('聽讀過之後');
   });
 
   it('從語言首頁開一輪今天的複習、還沒有題：寫明新題要等那一篇聽讀過', async () => {

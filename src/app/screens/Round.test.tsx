@@ -375,6 +375,40 @@ describe('回合畫面：今天的路的第一步', () => {
     expect(screen.getByRole('link', { name: '離開這一輪' }).getAttribute('href')).toBe('#/de');
   });
 
+  it('從語言首頁開始的（back=lang）：答完之後結算頁的返回和「今天先到這裡」都回語言首頁；重測也還記得', async () => {
+    const services = await dueServices();
+    renderWith(services, <RoundScreen lang="de" query={{ src: 'due', path: '1', back: 'lang' }} />);
+    await ready();
+    expect(screen.getByRole('link', { name: '離開這一輪' }).getAttribute('href')).toBe('#/de');
+    for (let i = 0; i < 6; i++) {
+      await answer(i !== 0);
+      pressEnter();
+    }
+    expect(await screen.findByText('今天算數了。')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '‹ 德文' }).getAttribute('href')).toBe('#/de');
+    expect(screen.getByRole('link', { name: '今天先到這裡' }).getAttribute('href')).toBe('#/de');
+    // 只重測錯題：新的一輪還是同一個網址的，離開一樣回語言首頁。
+    fireEvent.click(screen.getByRole('button', { name: '只重測錯題（1 題）' }));
+    await ready();
+    expect(screen.getByRole('link', { name: '離開這一輪' }).getAttribute('href')).toBe('#/de');
+  });
+
+  it('從計畫頁點「去練」的一輪（back=plan）：結算頁回計畫頁', async () => {
+    const services = await dueServices();
+    renderWith(services, <RoundScreen lang="de" query={{ drill: 'de.noun', theme: 'furniture', back: 'plan' }} />);
+    await ready();
+    for (let i = 0; i < 6; i++) {
+      await answer(true);
+      pressEnter();
+    }
+    expect((await screen.findByRole('link', { name: '回計畫' })).getAttribute('href')).toBe('#/de/plan');
+    expect(screen.getByRole('link', { name: '‹ 計畫' }).getAttribute('href')).toBe('#/de/plan');
+    // 再一輪：同一個範圍，還是家具那幾題。
+    fireEvent.click(screen.getByRole('button', { name: '再一輪' }));
+    await ready();
+    expect(FURNITURE.map((n) => n.id)).toContain(currentNoun().id);
+  });
+
   it('沒有 path 的一輪照舊：只重測錯題、再一輪、回德文', async () => {
     const services = await dueServices();
     await playRound(services, [false, true, true, true, true, true]);

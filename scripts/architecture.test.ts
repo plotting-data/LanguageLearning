@@ -251,6 +251,12 @@ describe('硬規則', () => {
         f === 'src/app/screens/Today.tsx' ||
         f === 'src/app/services/today.ts' ||
         f === 'src/app/services/reading.ts' ||
+        // 語言首頁、計畫頁和它們的字與數字：今天可以做什麼、做到哪裡，也都是從紀錄推導的。
+        f === 'src/app/screens/LangHome.tsx' ||
+        f === 'src/app/screens/Plan.tsx' ||
+        f === 'src/app/screens/Steps.tsx' ||
+        f === 'src/app/services/steps.ts' ||
+        f === 'src/app/services/progress.ts' ||
         // 可理解度：已會字集從紀錄推導，不看花了多久。
         f === 'src/app/services/coverage.ts',
     );
@@ -295,6 +301,10 @@ describe('硬規則', () => {
     expect(strip2(read('src/app/services/today.ts'))).not.toMatch(/\b(set\w+|patch\w+|touch|record\w+|save\w+)\(/);
     // 可理解度只讀不寫：點字紀錄和讀聽紀錄一樣，由 services/reading.ts 寫。
     expect(strip2(read('src/app/services/coverage.ts'))).not.toMatch(/\b(set\w+|patch\w+|touch|record\w+|save\w+)\(/);
+    // 計畫做到哪、三步的字也只讀不寫：數字和字都是從紀錄算出來給人看的。
+    for (const file of ['src/app/services/progress.ts', 'src/app/services/steps.ts']) {
+      expect(strip2(read(file)), file).not.toMatch(/\b(set\w+|patch\w+|touch|record\w+|save\w+)\(/);
+    }
   });
 
   it('檢視不記點字：只通知外面（onLookup），紀錄由 app 那一層寫', () => {
