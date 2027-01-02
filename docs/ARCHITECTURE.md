@@ -854,6 +854,12 @@ hash 路由（GitHub Pages 沒有 SPA fallback，這樣 deep link 不會 404）�
 - `scripts/lib/scripts.test.ts` 會驗 repo 裡真正的 `content/`。
 - `scripts/architecture.test.ts` 擋模組邊界與硬規則。
 - 畫面測試共用 `src/test/harness.tsx`（記憶體儲存、假語音、固定時鐘與亂數）。
+- **畫面測試的收尾**（`src/test/setup-dom.ts`、`src/test/dom-teardown.ts`）：一個測試結束時，Preact 不能留著還沒跑的 effect 或清理。
+  - 為什麼：Preact 把 effect、還有卸載時 effect 的清理，排到「下一個畫面之後」才跑（等 rAF，另外放一個 35 毫秒的計時器）；測試用的函式庫卸載時又沒有包在 act 裡。一個測試檔跑完，環境會把 `document` 這些全域的東西收掉；最後一個測試排的清理如果落在那之後才跑，就是一個沒有人接的錯（`ReferenceError: document is not defined`），測試全過、`npm test` 卻失敗。會不會撞上要看誰先到，所以是偶發的。2027-01-02 一次只改文件的合併，部署就這樣失敗過（來源是 `Round.test.tsx`，回合畫面那個 keydown 的清理），重跑才過。
+  - 做法：測試裡 Preact 不等畫面，排到下一輪事件迴圈就跑（`options.requestAnimationFrame`）；每個測試結束時在 act 裡卸載，再等一輪事件迴圈。站的程式沒有為了這個改。
+  - `src/test/dom-teardown.test.tsx` 守著：卸載回來時清理已經跑完、下一個測試開始前上一個的清理已經跑完、不在 act 裡的更新不去叫 `requestAnimationFrame`、測試中途被拿掉的元件也清得到。改之前其中三條是失敗的。
+  - 改的時候做過一個實驗（沒有留在 repo 裡）：每個測試檔跑完之後，把全域的 `document` 拿走 80 毫秒再放回去，當成環境被收掉。用原本的收尾，29 個畫面測試檔裡有 5 個冒出同一個錯，一共 6 個（`Cloud`、`views`、`Today`、`Round`、`Round.mixed`），所以不是回合畫面才有的問題；用新的收尾，一個都沒有。
+  - 用假的計時器（`vi.useFakeTimers`）的測試要在結束前換回真的，不然收尾會等不到。現在沒有這種測試。
 - 「不公開的東西進不了 repo」的規則用編出來的假資料試（`scripts/lib/scripts.test.ts`）：整包、單獨一篇對話、單獨一句、欄位換順序、像鑰匙的字串、把那個 repo 放進這個資料夾。
 - **時區：** GitHub 上跑測試的電腦是 UTC。碰到時間的測試不能把換算好的 UTC 時間寫死，要從假時鐘算；改到這類測試時用 `TZ=UTC npm test` 再跑一次。
 - 雲端用 `src/test/cloud-fixtures.ts` 的假服務：照 GitHub 實測過的樣子回應（401、403、404、304、ETag），可以隨時切成離線、鑰匙失效、卡住不回。`screens/Cloud.test.tsx` 用真的內容服務和雲端服務，把沒登入、離線、登入失效、卡住、內容壞掉五種情況的三步各走一遍。
