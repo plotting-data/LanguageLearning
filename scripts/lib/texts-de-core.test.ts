@@ -185,7 +185,7 @@ describe('build-de-texts.ts：重跑組稿', () => {
     cpSync(resolve('content/de'), dir, { recursive: true });
     const target = join(dir, 'texts.json');
     const before = readFileSync(target, 'utf8');
-    expect((JSON.parse(before) as unknown[]).length).toBe(12);
+    expect((JSON.parse(before) as unknown[]).length).toBe(20);
 
     // 沒加 --force：不寫。
     expect(() => cli(['--dir', dir])).toThrow();
@@ -193,7 +193,7 @@ describe('build-de-texts.ts：重跑組稿', () => {
 
     const out = cli(['--dir', dir, '--force']);
     expect(out).toContain('組出 2 篇');
-    expect(out).toContain('另外 10 篇不在組稿表上，原樣留著');
+    expect(out).toContain('另外 18 篇不在組稿表上，原樣留著');
     expect(readFileSync(target, 'utf8')).toBe(before);
   });
 });

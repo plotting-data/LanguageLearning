@@ -147,8 +147,12 @@ describe('content/ 的驗證', () => {
       errors: count('errors'),
     }).toEqual({ nouns: 308, verbs: 103, cases: 78, orders: 41, times: 24, numbers: 30, sentences: 34, grammar: 55, errors: 19 });
     const ids = (name: string) => (files[name] as { id: string }[]).map((x) => x.id);
-    // 文章不在舊資料裡：tx016、tx017 是 1B 從我寫的句子組的，id 沿用原本的；tx018 起是 1C 寫的原創短文。
-    expect(ids('texts')).toEqual(['tx016', 'tx017', 'tx018', 'tx019', 'tx020', 'tx021', 'tx022', 'tx023', 'tx024', 'tx025', 'tx026', 'tx027']);
+    // 文章不在舊資料裡：tx016、tx017 是 1B 從我寫的句子組的，id 沿用原本的；tx018 起是原創短文。
+    // 檔案照 order 排：tx028 到 tx035（補 A1 後半的八篇）後來才寫，但排在最前面先開（scripts/lib/content-de.test.ts）。
+    expect(ids('texts')).toEqual([
+      ...['tx028', 'tx029', 'tx030', 'tx031', 'tx032', 'tx033', 'tx034', 'tx035'],
+      ...['tx016', 'tx017', 'tx018', 'tx019', 'tx020', 'tx021', 'tx022', 'tx023', 'tx024', 'tx025', 'tx026', 'tx027'],
+    ]);
     // 基礎字表也不在舊資料裡，是 1C 加的。
     expect(ids('words')[0]).toBe('wd001');
     expect(count('words')).toBeGreaterThan(150);
@@ -354,7 +358,8 @@ describe('content/ 的驗證', () => {
     for (const name of DE_FILES) writeFileSync(join(de, `${name}.json`), readFileSync(resolve('content/de', `${name}.json`)));
     const texts = JSON.parse(readFileSync(join(de, 'texts.json'), 'utf8')) as { id: string; lines: { text: string; zh: string; note?: string }[] }[];
     const lines = () => validateContentDir(root).flatMap((r) => r.issues.map((issue) => formatIssue(r.lang, issue)));
-    const first = texts[0]!;
+    // 拿一篇沒有新字的短文來動手腳（下面會整篇換成沒有說話者的行，對話不行）。不看它在檔案裡排第幾。
+    const first = texts.find((t) => t.id === 'tx016')!;
     const original = first.lines;
     const save = () => writeFileSync(join(de, 'texts.json'), JSON.stringify(texts));
 
@@ -409,9 +414,10 @@ describe('content/ 的驗證', () => {
   it('repo 裡的原創短文（tx018 起）：對話和短文各半，每篇都有關鍵字和說哪一句', () => {
     const { files } = readPackDir(resolve('content/de'));
     const texts = (files.texts as { id: string; kind: string; keywords?: string[]; say?: { line: number }; lines: { from?: string }[] }[]).filter((t) => t.id >= 'tx018');
-    expect(texts).toHaveLength(10);
-    expect(texts.filter((t) => t.kind === 'dialogue')).toHaveLength(5);
-    expect(texts.filter((t) => t.kind === 'prose')).toHaveLength(5);
+    // 1C 的十篇，加上補 A1 後半的八篇。
+    expect(texts).toHaveLength(18);
+    expect(texts.filter((t) => t.kind === 'dialogue')).toHaveLength(9);
+    expect(texts.filter((t) => t.kind === 'prose')).toHaveLength(9);
     for (const t of texts) {
       expect(t.keywords?.length ?? 0, t.id).toBeGreaterThanOrEqual(5);
       expect(t.keywords?.length ?? 0, t.id).toBeLessThanOrEqual(8);

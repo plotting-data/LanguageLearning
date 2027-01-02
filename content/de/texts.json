@@ -1,5 +1,235 @@
 [
   {
+    "id": "tx028",
+    "type": "text",
+    "title": "上週末做了什麼",
+    "kind": "dialogue",
+    "level": 1,
+    "lines": [
+      {"speaker": "A", "text": "Hallo! Wie war dein Wochenende?", "zh": "哈囉！你週末過得怎麼樣？"},
+      {"speaker": "B", "text": "Sehr schön, danke. Am Samstag habe ich lange geschlafen.", "zh": "很好，謝謝。星期六我睡到很晚。", "note": "habe … geschlafen＝睡了。講過去的事，大部分的動詞用 haben 加過去分詞，過去分詞放在句尾。"},
+      {"speaker": "A", "text": "Und dann? Was hast du gemacht?", "zh": "然後呢？你做了什麼？"},
+      {"speaker": "B", "text": "Ich habe mit meiner Schwester gefrühstückt. Dann haben wir in der Stadt eingekauft.", "zh": "我和我姊姊吃了早餐。然後我們在市區買了東西。", "note": "gefrühstückt：frühstücken 不是可分動詞，ge 加在最前面。eingekauft：可分動詞 einkaufen 的過去分詞，ge 夾在中間（ein-ge-kauft）。"},
+      {"speaker": "A", "text": "Was hast du gekauft?", "zh": "你買了什麼？"},
+      {"speaker": "B", "text": "Ich habe ein Buch gekauft. Und du? Was hast du am Wochenende gemacht?", "zh": "我買了一本書。你呢？你週末做了什麼？"},
+      {"speaker": "A", "text": "Ich habe am Samstag gearbeitet. Aber am Sonntag habe ich Freunde getroffen.", "zh": "我星期六去上班了。不過星期天我和朋友見了面。", "note": "getroffen：treffen 的過去分詞，不規則。"},
+      {"speaker": "B", "text": "Schön! Was habt ihr gemacht?", "zh": "真好！你們做了什麼？"},
+      {"speaker": "A", "text": "Wir haben zusammen gekocht und einen Film gesehen.", "zh": "我們一起煮飯，還看了一部電影。"},
+      {"speaker": "B", "text": "Hat dir der Film gefallen?", "zh": "你喜歡那部電影嗎？", "note": "gefallen 的過去分詞也是 gefallen。dir＝你（第三格）：「電影讓你喜歡」。"},
+      {"speaker": "A", "text": "Ja, sehr. Wir haben viel gelacht.", "zh": "喜歡，很喜歡。我們笑個不停。"}
+    ],
+    "keywords": ["Wie war dein Wochenende?", "lange geschlafen", "Was hast du gemacht?", "eingekauft", "Freunde getroffen", "einen Film gesehen", "Hat dir … gefallen?"],
+    "say": {
+      "line": 2,
+      "hint": "換成你上週末做的一件事：Am Samstag habe ich …（先選用 haben 的事：gekocht、gekauft、gearbeitet…）"
+    },
+    "order": 8,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "tx029",
+    "type": "text",
+    "title": "昨天的一天",
+    "kind": "prose",
+    "level": 1,
+    "lines": [
+      {"text": "Gestern war Samstag. Ich habe bis neun Uhr geschlafen.", "zh": "昨天是星期六。我睡到九點。", "note": "habe … geschlafen＝睡了：haben 加過去分詞講過去的事，這裡的 habe 不是「有」。"},
+      {"text": "Dann habe ich Kaffee gekocht und ein Brötchen mit Käse gegessen.", "zh": "然後我煮了咖啡，吃了一個夾起司的小圓麵包。", "note": "gegessen：essen 的過去分詞，不規則。"},
+      {"text": "Am Vormittag habe ich mein Zimmer aufgeräumt.", "zh": "上午我整理了房間。", "note": "aufgeräumt：可分動詞 aufräumen 的過去分詞（auf-ge-räumt）。"},
+      {"text": "Mittags habe ich meine Mutter angerufen. Wir haben lange telefoniert.", "zh": "中午我打了電話給我媽媽。我們講了很久。", "note": "angerufen：可分動詞 anrufen 的過去分詞（an-ge-rufen）。telefoniert：-ieren 結尾的動詞，過去分詞不加 ge。"},
+      {"text": "Am Nachmittag habe ich im Supermarkt eingekauft: Gemüse, Obst und Fisch.", "zh": "下午我在超市買了東西：蔬菜、水果和魚。"},
+      {"text": "Am Abend habe ich für meine Freunde gekocht. Das Essen hat allen gut geschmeckt.", "zh": "晚上我煮飯給朋友吃。大家都覺得很好吃。", "note": "allen＝大家（第三格）：「這頓飯讓大家覺得好吃」。"},
+      {"text": "Dann haben wir Musik gehört und viel geredet.", "zh": "然後我們聽音樂，聊了很多。"},
+      {"text": "Ich habe nicht gearbeitet und keine E-Mails gelesen.", "zh": "我沒有工作，也沒有看任何電子郵件。"},
+      {"text": "Das war ein schöner Tag!", "zh": "真是美好的一天！"}
+    ],
+    "keywords": ["bis neun Uhr geschlafen", "Kaffee gekocht", "aufgeräumt", "angerufen", "eingekauft", "gut geschmeckt", "Musik gehört"],
+    "say": {
+      "line": 1,
+      "hint": "換成你昨天星期幾、睡到幾點：Gestern war … Ich habe bis … Uhr geschlafen.（七點半口語說 bis halb acht，halb 後面不加 Uhr）"
+    },
+    "order": 9,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "tx030",
+    "type": "text",
+    "title": "出差回來",
+    "kind": "dialogue",
+    "level": 1,
+    "lines": [
+      {"speaker": "A", "text": "Hallo Tom! Du bist zurück. Wie war die Dienstreise?", "zh": "哈囉 Tom！你回來了。出差怎麼樣？"},
+      {"speaker": "B", "text": "Gut, aber ich bin sehr müde. Am Montag bin ich mit dem Zug nach Berlin gefahren.", "zh": "很好，不過我很累。星期一我搭火車去了柏林。", "note": "bin … gefahren＝去了（搭車）。從一個地方移動到另一個地方的動詞（fahren、gehen、kommen、fliegen…），Perfekt 用 sein，不用 haben。"},
+      {"speaker": "A", "text": "Bist du gut angekommen?", "zh": "你順利到了嗎？"},
+      {"speaker": "B", "text": "Ja, aber der Zug ist eine Stunde zu spät abgefahren. Ich bin erst am Abend angekommen.", "zh": "有，不過火車晚了一個小時才開。我晚上才到。", "note": "erst＝才（比預期的晚）：erst am Abend＝到晚上才。"},
+      {"speaker": "A", "text": "Oh nein! Und am Dienstag?", "zh": "喔，不會吧！那星期二呢？"},
+      {"speaker": "B", "text": "Am Dienstag bin ich früh aufgestanden und zu einem Kunden gegangen.", "zh": "星期二我很早起床，去了一位客戶那裡。", "note": "aufgestanden：aufstehen 的過去分詞。起床是狀態改變（躺著→起來），也用 sein。einem Kunden＝一位客戶（單數，字形和複數一樣）：der Kunde 這類陽性名詞，單數除了主格都加 -n（einen Kunden、einem Kunden）。"},
+      {"speaker": "A", "text": "Wie lange bist du in Berlin geblieben?", "zh": "你在柏林待了多久？", "note": "geblieben：bleiben 的過去分詞。bleiben 沒有移動，但也用 sein，要另外記。"},
+      {"speaker": "B", "text": "Drei Tage. Gestern bin ich nach Hause gekommen.", "zh": "三天。昨天我回到家。"},
+      {"speaker": "A", "text": "Und heute bist du schon im Büro!", "zh": "結果你今天就已經在辦公室了！"},
+      {"speaker": "B", "text": "Ja, leider. Jetzt brauche ich einen Kaffee.", "zh": "對啊，真可惜。我現在需要一杯咖啡。"},
+      {"speaker": "A", "text": "Ich komme mit. Ich lade dich ein!", "zh": "我跟你去。我請你！", "note": "Ich lade dich ein＝我請你（einladen 是邀請，也是請客）。"}
+    ],
+    "keywords": ["Wie war die Dienstreise?", "mit dem Zug … gefahren", "Bist du gut angekommen?", "zu spät abgefahren", "früh aufgestanden", "Wie lange bist du … geblieben?", "nach Hause gekommen"],
+    "say": {
+      "line": 2,
+      "hint": "換成你上次出門：Am … bin ich mit dem／der … nach … gefahren.（nach 接城市和不帶冠詞的國家；美國是 in die USA；搭飛機是 mit dem Flugzeug … geflogen）"
+    },
+    "order": 10,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "tx031",
+    "type": "text",
+    "title": "去湖邊的一天",
+    "kind": "prose",
+    "level": 1,
+    "lines": [
+      {"text": "Am Sonntag sind Lena und ich an den See gefahren.", "zh": "星期天 Lena 和我去了湖邊。", "note": "sind … gefahren＝去了。Lena und ich 等於 wir，所以用 sind；只有自己就是 bin ich … gefahren。"},
+      {"text": "Wir sind früh aufgestanden und um acht Uhr mit dem Bus abgefahren.", "zh": "我們很早起床，八點搭公車出發。", "note": "abgefahren：abfahren 也可以說人（搭車）出發。"},
+      {"text": "Der Bus ist um neun Uhr angekommen.", "zh": "公車九點到了。"},
+      {"text": "Zuerst sind wir zwei Stunden gewandert. Dann sind wir im See geschwommen.", "zh": "我們先健行了兩個小時。然後在湖裡游泳。", "note": "gewandert、geschwommen（schwimmen 的過去分詞，不規則）：健行、游泳都是移動，用 sein。"},
+      {"text": "Das Wasser war sehr kalt!", "zh": "水非常冷！", "note": "kalt＝冷。"},
+      {"text": "Mittags haben wir Brötchen gegessen und Saft getrunken.", "zh": "中午我們吃了小圓麵包，喝了果汁。", "note": "吃、喝不是移動，用 haben。"},
+      {"text": "Am Nachmittag ist der Bruder von Lena mit dem Fahrrad gekommen.", "zh": "下午 Lena 的哥哥騎腳踏車來了。"},
+      {"text": "Wir sind bis sechs Uhr geblieben.", "zh": "我們待到六點。"},
+      {"text": "Am Abend sind wir müde nach Hause gekommen.", "zh": "晚上我們累累地回到家。"},
+      {"text": "Ich bin sofort ins Bett gegangen.", "zh": "我馬上就上床睡覺了。"}
+    ],
+    "keywords": ["an den See gefahren", "früh aufgestanden", "angekommen", "gewandert", "geschwommen", "bis sechs Uhr geblieben", "nach Hause gekommen"],
+    "say": {
+      "line": 1,
+      "hint": "換成你上次出去玩：Am … bin ich nach … gefahren.（城市和大部分的國家用 nach；去湖邊 an den See、去海邊 ans Meer、去山上 in die Berge）"
+    },
+    "order": 11,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "tx032",
+    "type": "text",
+    "title": "請問車站怎麼走",
+    "kind": "dialogue",
+    "level": 2,
+    "lines": [
+      {"speaker": "A", "text": "Entschuldigung! Wie komme ich zum Bahnhof?", "zh": "不好意思！請問我要怎麼去火車站？"},
+      {"speaker": "B", "text": "Zum Bahnhof? Das ist nicht weit. Gehen Sie hier geradeaus.", "zh": "火車站？不遠。您從這裡直走。", "note": "geradeaus＝直直往前（geradeaus gehen＝直走）。Gehen Sie …＝請您走…：對 Sie 的命令式，動詞在最前面，Sie 要說出來，跟在動詞後面。"},
+      {"speaker": "A", "text": "Geradeaus, gut. Und dann?", "zh": "直走，好。然後呢？", "note": "geradeaus＝直直往前、直走。"},
+      {"speaker": "B", "text": "Gehen Sie dann links. Dort sehen Sie schon den Bahnhof.", "zh": "然後您左轉。到那裡您就看得到火車站了。", "note": "links＝左邊、往左。"},
+      {"speaker": "A", "text": "Kann ich auch mit dem Bus fahren?", "zh": "我也可以搭公車嗎？"},
+      {"speaker": "B", "text": "Ja. Nehmen Sie den Bus Nummer zwölf. Die Haltestelle ist dort, neben dem Café.", "zh": "可以。您搭十二號公車。站牌在那裡，咖啡廳旁邊。"},
+      {"speaker": "A", "text": "Und wo muss ich aussteigen?", "zh": "那我要在哪裡下車？"},
+      {"speaker": "B", "text": "Steigen Sie am Museum aus. Gehen Sie dann rechts. Dort ist der Bahnhof.", "zh": "您在博物館下車。然後您右轉。火車站就在那裡。", "note": "rechts＝右邊、往右。Steigen Sie … aus：可分動詞 aussteigen 的命令式，aus 放句尾。"},
+      {"speaker": "A", "text": "Wie lange dauert das?", "zh": "那要多久？"},
+      {"speaker": "B", "text": "Zu Fuß zehn Minuten, mit dem Bus nur fünf.", "zh": "走路十分鐘，搭公車只要五分鐘。", "note": "der Fuß＝腳。zu Fuß＝走路。"},
+      {"speaker": "A", "text": "Dann gehe ich zu Fuß. Vielen Dank!", "zh": "那我用走的。非常感謝！", "note": "zu Fuß＝走路。"},
+      {"speaker": "B", "text": "Gern. Schönen Tag noch!", "zh": "不客氣。祝您有美好的一天！", "note": "Gern.＝不客氣（回答謝謝時說，也說 Gern geschehen）。Schönen Tag noch!＝祝您接下來這一天愉快（白天道別的固定說法）。"}
+    ],
+    "keywords": ["Wie komme ich zum Bahnhof?", "Gehen Sie hier geradeaus.", "links", "rechts", "Nehmen Sie den Bus.", "Steigen Sie … aus.", "zu Fuß"],
+    "say": {
+      "line": 2,
+      "hint": "替別人指路：Gehen Sie hier geradeaus／links／rechts.（要換地點：der、das 的地方說 Zum …?，die 的說 Zur …?）"
+    },
+    "order": 12,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "tx033",
+    "type": "text",
+    "title": "留給室友的紙條",
+    "kind": "prose",
+    "level": 2,
+    "lines": [
+      {"text": "Hallo Tom!", "zh": "哈囉 Tom！"},
+      {"text": "Ich bin bis Sonntag bei meinen Eltern. Kannst du mir helfen?", "zh": "我到星期天都在我爸媽家。你可以幫我嗎？"},
+      {"text": "Mach bitte am Abend die Fenster zu.", "zh": "晚上請把窗戶關上。", "note": "Mach … zu：zumachen（關上）的命令式（對 du）。du machst 去掉 -st，也不說 du。die Fenster 是複數（單數 das Fenster，字形一樣）。"},
+      {"text": "Kauf bitte am Freitag Brot und Milch. Das Geld ist in der Küche.", "zh": "星期五請買麵包和牛奶。錢在廚房。", "note": "Kauf：kaufen 的命令式（對 du）。"},
+      {"text": "Am Samstag kommt meine Schwester. Sie bringt Obst mit. Nimm dir bitte etwas!", "zh": "星期六我姊姊會來。她會帶水果來。你拿一些去吃吧！", "note": "Nimm：nehmen 的命令式（對 du）。du nimmst → Nimm。nimm dir etwas＝自己拿一些。"},
+      {"text": "Im Kühlschrank sind Käse, Eier und ein Kuchen. Iss bitte alles!", "zh": "冰箱裡有起司、蛋和一個蛋糕。請把它們都吃完！", "note": "Iss：essen 的命令式（對 du）。字幹以 s 結尾，du isst 的字尾只有 -t，所以去掉 -t。"},
+      {"text": "Hast du Fragen? Dann ruf mich an.", "zh": "有問題嗎？那就打電話給我。", "note": "ruf … an：anrufen（打電話）的命令式（對 du）。"},
+      {"text": "Warte am Sonntag nicht mit dem Essen: Ich komme spät.", "zh": "星期天不用等我吃飯：我會很晚到。", "note": "Warte：warten 的命令式（對 du）。字幹以 t 或 d 結尾的動詞留著 -e：du wartest → Warte。mit dem Essen warten＝先不開動，等人到了再吃。"},
+      {"text": "Und arbeite nicht zu viel!", "zh": "還有，不要工作太多！", "note": "arbeite：arbeiten 的命令式（對 du），和 Warte 一樣留著 -e。"},
+      {"text": "Danke für deine Hilfe! Bis Sonntag!", "zh": "謝謝你幫忙！星期天見！"},
+      {"text": "Lena", "zh": "Lena"}
+    ],
+    "keywords": ["Kannst du mir helfen?", "Mach bitte … zu.", "Kauf bitte …", "Nimm dir bitte etwas!", "Iss bitte alles!", "Ruf mich an.", "Arbeite nicht zu viel!"],
+    "say": {
+      "line": 4,
+      "hint": "請人幫你買東西：Kauf bitte … und …（不加冠詞最簡單：Brot、Milch、Obst；要說「一個」，陽性是 einen：einen Kuchen）"
+    },
+    "order": 13,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "tx034",
+    "type": "text",
+    "title": "挑生日禮物",
+    "kind": "dialogue",
+    "level": 2,
+    "lines": [
+      {"speaker": "A", "text": "Meine Mutter hat am Samstag Geburtstag. Ich brauche noch ein Geschenk.", "zh": "我媽媽星期六生日。我還需要一個禮物。"},
+      {"speaker": "B", "text": "Wie gefällt dir diese Tasche?", "zh": "你覺得這個包包怎麼樣？", "note": "gefällt dir＝你喜歡（字面：讓你喜歡）。喜歡的人用第三格：mir、dir、ihr。"},
+      {"speaker": "A", "text": "Sie ist schön, aber sie ist zu teuer.", "zh": "很漂亮，可是太貴了。"},
+      {"speaker": "B", "text": "Und die Uhr hier? Die ist billiger.", "zh": "那這支錶呢？這個比較便宜。", "note": "Die ist …＝這個…：口語指東西時常用 der／die／das 代替 er／sie／es。billiger＝比較便宜。比較級大多是形容詞加 -er（teuer 是 teurer）。"},
+      {"speaker": "A", "text": "Nein, die Uhr gefällt mir nicht so gut. Die Tasche gefällt mir besser.", "zh": "不，這支錶我沒那麼喜歡。我比較喜歡那個包包。", "note": "besser＝比較好：gut 的比較級，不規則。gefällt mir besser＝我比較喜歡。"},
+      {"speaker": "B", "text": "Was mag deine Mutter denn lieber: Bücher oder Musik?", "zh": "那你媽媽比較喜歡什麼：書還是音樂？", "note": "lieber＝比較喜歡：gern 的比較級，不規則。denn 在問句中間是語氣詞，不是「因為」：讓問題聽起來比較自然（那…呢？）。"},
+      {"speaker": "A", "text": "Sie liest gern, aber Musik hört sie noch lieber.", "zh": "她喜歡看書，不過更喜歡聽音樂。", "note": "noch lieber＝更喜歡：noch 加比較級＝更…。"},
+      {"speaker": "B", "text": "Dann lade sie doch zu einem Konzert ein!", "zh": "那就請她去聽一場音樂會吧！", "note": "lade … ein：einladen 的命令式（對 du）。du lädst 的 ä 在命令式變回 a；字幹以 d 結尾，通常要有 -e（和 warte、arbeite 一樣）。doch 在這裡是語氣詞，把命令變成建議：「…吧」；和回答否定問句的 Doch! 不是同一個用法。"},
+      {"speaker": "A", "text": "Gute Idee! Das ist besser als eine Tasche.", "zh": "好主意！這比包包好。", "note": "besser als …＝比…好。「比」用 als。"},
+      {"speaker": "B", "text": "Und das ist ein schönes Geschenk!", "zh": "而且這是很棒的禮物！"},
+      {"speaker": "A", "text": "Ja, und ich komme mit. Das gefällt mir am besten!", "zh": "對，而且我也一起去。這個我最喜歡！", "note": "am besten＝最好：gut 的最高級。gefällt mir am besten＝我最喜歡。"}
+    ],
+    "keywords": ["Wie gefällt dir …?", "zu teuer", "billiger", "gefällt mir besser", "lieber", "zu einem Konzert", "besser als", "am besten"],
+    "say": {
+      "line": 5,
+      "hint": "拿兩樣東西比一比：Der／Die／Das … gefällt mir besser.（先用單數的東西；複數是 … gefallen mir besser）"
+    },
+    "order": 14,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
+    "id": "tx035",
+    "type": "text",
+    "title": "新的工作",
+    "kind": "prose",
+    "level": 2,
+    "lines": [
+      {"text": "Ich bin Tom.", "zh": "我是 Tom。"},
+      {"text": "Seit März habe ich einen neuen Job.", "zh": "從三月起我有一份新工作。", "note": "seit März＝從三月到現在。這份工作現在還在做，所以用現在式（habe），不用過去式。"},
+      {"text": "Die neue Firma ist kleiner als die alte, aber das Büro ist schöner.", "zh": "新公司比舊的小，但是辦公室比較漂亮。", "note": "kleiner als …＝比…小；schöner＝比較漂亮。比較級大多是形容詞加 -er，「比」用 als。有幾個常用的要變音：alt → älter、groß → größer。"},
+      {"text": "Ich habe jetzt mehr Arbeit, aber ich verdiene auch mehr.", "zh": "我現在工作比較多，不過賺得也比較多。", "note": "mehr＝比較多：viel 的比較級，不規則。"},
+      {"text": "Leider ist die Firma nicht in der Stadt. Ich fahre jetzt eine Stunde mit dem Zug.", "zh": "可惜公司不在市區。我現在要搭一個小時的火車。"},
+      {"text": "Früher bin ich mit dem Fahrrad gefahren.", "zh": "以前我是騎腳踏車去的。", "note": "früher 在這一句是「以前」（後面 müder als früher 那一句也是）。它也是 früh 的比較級「比較早」：下一句的 früher aufstehen＝比較早起床。"},
+      {"text": "Ich stehe jetzt früher auf und komme später nach Hause.", "zh": "我現在比較早起床，也比較晚回家。", "note": "früher＝比較早，später＝比較晚。"},
+      {"text": "Meine neuen Kollegen helfen mir viel.", "zh": "我的新同事幫我很多。"},
+      {"text": "Der neue Chef redet weniger als der alte, und das gefällt mir besser.", "zh": "新老闆的話比以前的老闆少，這一點我比較喜歡。", "note": "weniger＝比較少：wenig 的比較級。"},
+      {"text": "Am Abend bin ich müder als früher, aber ich bin zufrieden.", "zh": "晚上我比以前累，不過我很滿足。", "note": "müder＝比較累（müde 只加 -r）。als früher＝比以前。"},
+      {"text": "Der neue Job ist besser.", "zh": "新工作比較好。"}
+    ],
+    "keywords": ["kleiner als", "schöner", "mehr Arbeit", "früher … später", "weniger als", "gefällt mir besser", "müder als früher"],
+    "say": {
+      "line": 3,
+      "hint": "拿兩樣東西比一比：… ist kleiner／schöner／besser als …（als 後面和前面同一格：der／die／das；groß → größer、alt → älter）"
+    },
+    "order": 15,
+    "addedOn": "2027-01-02",
+    "rev": 1,
+    "checkedOn": "2027-01-02"
+  },
+  {
     "id": "tx016",
     "type": "text",
     "title": "自我介紹",
